@@ -59,4 +59,4 @@ No backend secrets are required for the offline-first single-player version. Nev
 The initial release is offline-capable single-player. Do not add multiplayer, accounts, remote matchmaking, or server infrastructure until the owner explicitly approves a later phase.
 
 ## Status
-Stage 02 (visual system + UI shell) complete. Gameplay is **not** implemented yet — the battlefield is a visual preview. See `docs/PROGRESS-LOG.md` and `docs/QA-MATRIX.md`.
+Stage 03 (core simulation) complete: a playable test map with Sun economy, 3 plants, 3 zombies, 5 waves, lane carts, win/lose, pause and restart. Other plants/zombies, special abilities and real levels come in Stages 04–06. See `docs/PROGRESS-LOG.md` and `docs/QA-MATRIX.md`.

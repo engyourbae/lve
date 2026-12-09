@@ -21,7 +21,7 @@ test('alur inti: judul → pilih lingkungan → pratinjau → jeda, tanpa error'
 
   await page.getByRole('button', { name: /Main · Adventure/ }).click();
   await page.locator('.stage-card').nth(0).click();
-  await page.getByRole('button', { name: 'Mulai pratinjau' }).click();
+  await page.getByRole('button', { name: 'Mulai peta uji' }).click();
   await expect(page.locator('canvas')).toBeVisible();
   await page.getByRole('button', { name: 'Lewati' }).click();
 

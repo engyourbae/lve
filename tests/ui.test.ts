@@ -110,7 +110,7 @@ describe('layar', () => {
     expect(cards).toHaveLength(7);
     cards[3]!.click();
     expect(document.querySelector('.overlay [role=dialog]')!.textContent).toContain('Efek lingkungan');
-    (Array.from(document.querySelectorAll('.dialog__actions button')).find((b) => b.textContent === 'Mulai pratinjau') as HTMLElement).click();
+    (Array.from(document.querySelectorAll('.dialog__actions button')).find((b) => b.textContent === 'Mulai peta uji') as HTMLElement).click();
     expect(calls).toEqual(['play:s4']);
   });
   it('router: berpindah layar, memanggil destroy, mengatur kelas app--play', () => {
