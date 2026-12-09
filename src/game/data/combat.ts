@@ -50,15 +50,26 @@ export const SIM = {
 export type PlantBehavior =
   | { kind: 'producer'; hp: number; firstAfter: number; every: number; value: number }
   | { kind: 'shooter'; hp: number; interval: number; damage: number; projectileSpeed: number; arm: number }
-  | { kind: 'wall'; hp: number };
+  | { kind: 'wall'; hp: number }
+  /** Kemampuan berkala. range = kolom di depan; radius = percikan; chain = jumlah target. */
+  | { kind: 'heal'; hp: number; interval: number; amount: number }
+  | { kind: 'strike'; hp: number; interval: number; damage: number; range: number; chain?: number; radius?: number; slow?: number; slowTime?: number; ult?: Ultimate };
 
+export interface Ultimate { every: number; damage: number; minTargets: number }
 export type PlantCombatDef = PlantBehavior & { id: PlantId };
 
 /** Tanaman yang sudah punya perilaku nyata di Stage 03. Sisanya (Stage 04) tidak ada di loadout peta uji. */
 export const PLANT_COMBAT: readonly PlantCombatDef[] = [
   { id: 'suryasprout', kind: 'producer', hp: 300, firstAfter: 6, every: 12, value: 25 },
   { id: 'barabiji', kind: 'shooter', hp: 300, interval: 1.4, damage: 20, projectileSpeed: 5.5, arm: 0.6 },
-  { id: 'pakuperisai', kind: 'wall', hp: 1200 }
+  { id: 'pakuperisai', kind: 'wall', hp: 1200 },
+  { id: 'embunmadu', kind: 'heal', hp: 300, interval: 4, amount: 60 },
+  { id: 'akarjerat', kind: 'strike', hp: 350, interval: 2, damage: 8, range: 2.5, chain: 9, slow: 0.5, slowTime: 2.5 },
+  { id: 'petirpandan', kind: 'strike', hp: 300, interval: 2, damage: 25, range: 5, chain: 3 },
+  { id: 'meriamnangka', kind: 'strike', hp: 300, interval: 6, damage: 120, range: 9, radius: 1.2 },
+  { id: 'kabutmelati', kind: 'strike', hp: 300, interval: 2.5, damage: 15, range: 3, chain: 9, slow: 0.8, slowTime: 1.5 },
+  { id: 'rotanranger', kind: 'shooter', hp: 250, interval: 2.2, damage: 35, projectileSpeed: 8, arm: 1 },
+  { id: 'lutio', kind: 'strike', hp: 900, interval: 1.2, damage: 45, range: 6, radius: 0.6, ult: { every: 30, damage: 300, minTargets: 3 } }
 ];
 export const PLANT_COMBAT_BY_ID: ReadonlyMap<PlantId, PlantCombatDef> = new Map(PLANT_COMBAT.map((p) => [p.id, p]));
 

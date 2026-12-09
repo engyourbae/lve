@@ -28,3 +28,8 @@ Core simulation. New pure-TS `src/game/sim/` (Simulation, Grid, FixedStepClock, 
 Decisions: lane cart named "Gerobak pengaman" (original); values in `data/combat.ts` are provisional test-map numbers (BALANCE.md). Removed the Stage 02 "Pratinjau UI" menu entries that were not real.
 Bugs found by tests/QA: (1) win triggered while last zombie still `dying` → cleanup skipped after win (accepted: instant victory; view owns death animation); (2) pause menu close unpaused before a follow-up confirm dialog → fixed with re-pause + `onCancel`; (3) banner animation overrode its centering transform → dedicated keyframes.
 Playtest: bot wins 8/8 seeds in ~200 s; idle player loses 8/8 (~115–150 s). Live UI run reached wave 5/5 with HUD, hits, eating, carts and toasts all working; the final victory dialog was NOT observed in the browser (the background run was killed by the sandbox before the end) — victory/defeat dialogs are covered by unit tests of the event flow only.
+
+## Stage 04 — Plant roster (sebagian) — 2026-12-10
+- Selesai: perilaku 10 tanaman (data di combat.ts), slow, heal, splash, chain, ultimate Luti'o otomatis (cd 30 dtk, min. 3 zombie), Luti'o terbuka mulai gelombang 3.
+- Diuji: tests/plants.test.ts lewat tsx + shim vitest. Vitest asli, suite lama, build, dan browser BELUM dijalankan (tanpa node_modules/jaringan).
+- Belum: ensiklopedia, art/animasi khusus kemampuan, sound event ID, indikator cooldown ultimate, uji dominasi/balance.

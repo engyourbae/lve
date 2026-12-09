@@ -7,8 +7,10 @@ import type { SimMapDef } from '../sim/waves';
 export const TEST_MAP: SimMapDef = {
   id: 'peta-uji',
   name: 'Peta Uji',
-  loadout: ['suryasprout', 'barabiji', 'pakuperisai'],
+  loadout: ['suryasprout', 'barabiji', 'pakuperisai',
+    'embunmadu', 'akarjerat', 'petirpandan', 'meriamnangka', 'kabutmelati', 'rotanranger', 'lutio'],
   startSun: 150,
+  unlock: { lutio: 3 },
   skySun: true,
   waves: [
     { at: 18, spawns: [{ zid: 'abdul', count: 2, gap: 5 }] },

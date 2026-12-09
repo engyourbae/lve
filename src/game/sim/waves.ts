@@ -15,6 +15,8 @@ export interface SimMapDef {
   id: string;
   name: string;
   loadout: readonly PlantId[];
+  /** Gelombang minimal agar tanaman bisa ditanam. */
+  unlock?: Partial<Record<PlantId, number>>;
   startSun: number;
   /** Sun dari langit (lingkungan malam akan mematikannya di Stage 06). */
   skySun: boolean;

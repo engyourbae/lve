@@ -47,3 +47,6 @@ Units: columns, seconds, HP. Card cost/cooldown come from `data/plants.ts` (sing
 | Joko | 640 | 0.14 col/s, bite 40 / 0.6 s |
 Economy: start 150 Sun, sky Sun 25 every 7–10 s (first 5 s), ground life 9 s, cap 9990, remove refund 50%. Lane cart: one per lane, 7 col/s, kills everything it touches.
 Evidence: scripted bot wins 8/8 seeds (~200 s); idle loses 8/8. Not tuned for fun — only for "winnable and losable". Real balance is Stage 09.
+
+## Stage 04
+Statistik tanaman baru di src/game/data/combat.ts bersifat SEMENTARA (belum diuji balance).

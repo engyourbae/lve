@@ -1,4 +1,5 @@
 import { PLANT_COMBAT_BY_ID, SIM, ZOMBIE_COMBAT_BY_ID, plantCooldown, plantCost, validateCombatData } from '../data/combat';
+import type { PlantBehavior } from '../data/combat';
 import type { PlantId } from '../data/plants';
 import { Grid } from './grid';
 import { Rng } from './rng';
@@ -105,7 +106,7 @@ export class Simulation {
     };
     if (this.status !== 'running') return fail('not-running');
     if (this.paused) return fail('paused');
-    if (!this.inLoadout(plant)) return fail('not-available');
+    if (!this.inLoadout(plant) || this.waveStarted < (this.map.unlock?.[plant] ?? 0)) return fail('not-available');
     if (!this.grid.inBounds(row, col)) return fail('out-of-bounds');
     if (!this.grid.isEmpty(row, col)) return fail('occupied');
     if (this.cooldownLeft(plant) > 0) return fail('cooldown');
@@ -114,8 +115,8 @@ export class Simulation {
 
     const def = PLANT_COMBAT_BY_ID.get(plant)!;
     const id = this.nextId++;
-    const timer = def.kind === 'producer' ? def.firstAfter : def.kind === 'shooter' ? def.arm : 0;
-    this.plants.set(id, { id, plant, row, col, hp: def.hp, maxHp: def.hp, life: 'alive', dyingLeft: 0, timer, placedAt: this.time });
+    const timer = def.kind === 'producer' ? def.firstAfter : def.kind === 'shooter' ? def.arm : def.kind === 'wall' ? 0 : def.interval;
+    this.plants.set(id, { id, plant, row, col, hp: def.hp, maxHp: def.hp, life: 'alive', dyingLeft: 0, timer, placedAt: this.time, ultTimer: def.kind === 'strike' && def.ult ? def.ult.every : undefined });
     this.grid.occupy(row, col, id);
     this.sun -= cost;
     this.cooldowns.set(plant, plantCooldown(plant));
@@ -254,7 +255,42 @@ export class Simulation {
           this.projectiles.set(id, { id, row: p.row, x, speed: def.projectileSpeed, damage: def.damage, from: p.id });
           this.emit({ type: 'projectile-fired', id, from: p.id, row: p.row, x });
         }
+      } else if (def.kind === 'heal') {
+        p.timer = Math.max(0, p.timer - dt);
+        if (p.timer > 0) continue;
+        const hurt = [...this.plants.values()].filter((o) => o.life === 'alive' && o.hp < o.maxHp && Math.abs(o.row - p.row) <= 1 && Math.abs(o.col - p.col) <= 1);
+        if (!hurt.length) continue;
+        for (const o of hurt) o.hp = Math.min(o.maxHp, o.hp + def.amount);
+        p.timer = def.interval;
+        this.emit({ type: 'ability', id: p.id, plant: p.plant, kind: 'heal' });
+      } else if (def.kind === 'strike') {
+        this.strike(p, def, dt);
       }
+    }
+  }
+
+  private strike(p: PlantEntity, def: Extract<PlantBehavior, { kind: 'strike' }>, dt: number): void {
+    const seen = () => [...this.zombies.values()].filter((z) => z.life === 'alive' && z.x <= SIM.targetableX);
+    if (def.ult) {
+      p.ultTimer = Math.max(0, (p.ultTimer ?? def.ult.every) - dt);
+      const all = seen();
+      if (p.ultTimer <= 0 && all.length >= def.ult.minTargets) {
+        p.ultTimer = def.ult.every;
+        this.emit({ type: 'ability', id: p.id, plant: p.plant, kind: 'ultimate' });
+        for (const z of all) this.damageZombie(z, def.ult.damage, 'projectile');
+      }
+    }
+    p.timer = Math.max(0, p.timer - dt);
+    if (p.timer > 0) return;
+    const ahead = seen().filter((z) => z.row === p.row && z.x >= p.col && z.x <= p.col + 0.5 + def.range).sort((a, b) => a.x - b.x);
+    const first = ahead[0];
+    if (!first) return;
+    const hits = def.radius ? seen().filter((z) => z.row === first.row && Math.abs(z.x - first.x) <= def.radius!) : ahead.slice(0, def.chain ?? 1);
+    p.timer = def.interval;
+    this.emit({ type: 'ability', id: p.id, plant: p.plant, kind: 'attack' });
+    for (const z of hits) {
+      if (def.slow) { z.slow = Math.min(def.slow, z.slowLeft ? z.slow ?? 1 : 1); z.slowLeft = Math.max(z.slowLeft ?? 0, def.slowTime ?? 0); }
+      this.damageZombie(z, def.damage, 'projectile');
     }
   }
 
@@ -307,6 +343,7 @@ export class Simulation {
     for (const z of [...this.zombies.values()]) {
       if (z.life !== 'alive') continue;
       const def = ZOMBIE_COMBAT_BY_ID.get(z.zid)!;
+      if (z.slowLeft) z.slowLeft = Math.max(0, z.slowLeft - dt);
       const col = Math.floor(z.x);
       const pid = this.grid.get(z.row, col);
       const plant = pid === undefined ? undefined : this.plants.get(pid);
@@ -320,7 +357,7 @@ export class Simulation {
         }
       } else {
         z.eating = null;
-        z.x -= def.speed * dt;
+        z.x -= def.speed * dt * (z.slowLeft ? z.slow ?? 1 : 1);
       }
       const g = this.guards[z.row]!;
       if (z.x <= SIM.guardTriggerX && g.state === 'ready') {
@@ -386,8 +423,8 @@ export class Simulation {
     const r = (n: number) => Math.round(n * 1e6);
     const parts = [
       this.tick, this.sun, this.status, this.paused ? 1 : 0, this.rng.state, this.waveStarted,
-      ...[...this.plants.values()].flatMap((p) => ['P', p.id, p.plant, p.row, p.col, p.hp, p.life, r(p.timer)]),
-      ...[...this.zombies.values()].flatMap((z) => ['Z', z.id, z.zid, z.row, r(z.x), z.hp, z.life, z.eating ?? 0]),
+      ...[...this.plants.values()].flatMap((p) => ['P', p.id, p.plant, p.row, p.col, p.hp, p.life, r(p.timer), r(p.ultTimer ?? 0)]),
+      ...[...this.zombies.values()].flatMap((z) => ['Z', z.id, z.zid, z.row, r(z.x), z.hp, z.life, z.eating ?? 0, r(z.slowLeft ?? 0)]),
       ...[...this.projectiles.values()].flatMap((p) => ['B', p.id, p.row, r(p.x)]),
       ...[...this.suns.values()].flatMap((s) => ['S', s.id, s.value, r(s.x), r(s.y), r(s.age)]),
       ...this.guards.flatMap((g) => ['G', g.state, r(g.x)]),

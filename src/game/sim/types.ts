@@ -12,6 +12,7 @@ export interface PlantEntity {
   hp: number; maxHp: number; life: Lifecycle; dyingLeft: number;
   /** Timer serangan (penembak) atau produksi (produsen), detik. */
   timer: number;
+  ultTimer?: number;
   placedAt: number;
 }
 
@@ -19,6 +20,7 @@ export interface ZombieEntity {
   id: EntityId; zid: ZombieId; row: number; x: number;
   hp: number; maxHp: number; life: Lifecycle; dyingLeft: number;
   eating: EntityId | null; biteTimer: number; wave: number;
+  slowLeft?: number; slow?: number;
 }
 
 export interface ProjectileEntity {
@@ -69,6 +71,7 @@ export type GameEvent =
   | { type: 'wave-completed'; wave: number; total: number }
   | { type: 'stage-won' }
   | { type: 'stage-lost'; row: number }
-  | { type: 'paused'; paused: boolean };
+  | { type: 'paused'; paused: boolean }
+  | { type: 'ability'; id: EntityId; plant: PlantId; kind: 'attack' | 'heal' | 'ultimate' };
 
 export type EventOf<T extends GameEvent['type']> = Extract<GameEvent, { type: T }>;
