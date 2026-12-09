@@ -83,3 +83,13 @@ lve/
 - Phaser **4.2.1** (npm `latest` dist-tag, verified) replaces the earlier "Phaser 3" wording. Phaser 3 final is 3.90.0 if a downgrade is ever needed.
 - Added: `src/app/{shell,SettingsPanel,settings,fallback,pwa}.ts`, `src/game/createGame.ts`, `src/game/scenes/BootScene.ts`, `src/game/data/config.ts`.
 - Service worker registers in production only, mode `prompt` (update waits until tabs close; update UI = Stage 08).
+
+## Amendment 2026-12-09 (Stage 02)
+- **UI in DOM, battlefield in Phaser.** `src/app/` = router + screens (`title`, `stages`, `play`, `credits`) + `ui/` (dialog, PlantCard, Toast, dom helper). `src/game/` = data, art pipeline, scenes, systems. Bridge: `src/game/bridge.ts` (`PreviewBridge`, typed events) is the only DOM↔Phaser channel.
+- **Art pipeline:** Canvas2D drawers (`art/drawPlants.ts`, `drawZombies.ts`, `background.ts`) → `art/sprites.ts` caches 128×128@2× canvases → used both as DOM card images (`toDataURL`) and Phaser textures (`textures.addCanvas` in `BootScene`). Replacing with PNG files later only touches `sprites.ts`/`BootScene`.
+- **Animation foundation:** pure pose functions in `art/animation.ts` (idle/walk/hurt/attack/die, reduced-motion aware) applied by `entities/Actor.ts`. No tweens → deterministic and testable.
+- **Layout:** `systems/layout.ts` pure geometry (9×5 grid, house + spawn margins), rebuilt on resize; background re-rendered per size.
+- **Weather:** `systems/weather.ts` fixed-size pools (rain ≤ 90, fireflies 16, mist 6, leaves 10); frozen under reduced motion/pause.
+- **Phaser lifecycle:** game created lazily via dynamic import when entering gameplay; destroyed on leaving (`game.destroy(true)`); Phaser stays in the main bundle chunk graph as a lazy chunk.
+- **Preview mode:** gameplay screen is explicitly labelled "Pratinjau visual"; Sun (200), wave (0/N), house (100%) are static placeholders; card placement shows a notice instead of placing. Real implementation: Stage 03.
+- **Rotation rule:** do not rotate Phaser images (see QA-MATRIX known issue 1).
