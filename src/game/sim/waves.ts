@@ -1,0 +1,67 @@
+import type { PlantId } from '../data/plants';
+import type { ZombieId } from '../data/zombies';
+
+export interface SpawnSpec {
+  zid: ZombieId;
+  count: number;
+  /** Lajur tetap; jika kosong dipilih acak (RNG berbiji) saat spawn. */
+  row?: number;
+  /** Jeda antar spawn (detik). */
+  gap: number;
+}
+export interface WaveDef { at: number; big?: boolean; spawns: readonly SpawnSpec[] }
+
+export interface SimMapDef {
+  id: string;
+  name: string;
+  loadout: readonly PlantId[];
+  startSun: number;
+  /** Sun dari langit (lingkungan malam akan mematikannya di Stage 06). */
+  skySun: boolean;
+  waves: readonly WaveDef[];
+}
+
+export interface ScheduledSpawn { t: number; wave: number; zid: ZombieId; row: number | null }
+export interface WaveStart { wave: number; at: number; big: boolean }
+export interface Schedule { spawns: ScheduledSpawn[]; starts: WaveStart[]; perWave: number[] }
+
+/** Lead time peringatan sebelum gelombang besar (detik). */
+export const WARNING_LEAD = 3;
+
+/** Kompilasi definisi gelombang → daftar spawn terurut. Murni & deterministik. */
+export function compileSchedule(map: SimMapDef): Schedule {
+  const spawns: ScheduledSpawn[] = [];
+  const starts: WaveStart[] = [];
+  const perWave: number[] = [];
+  map.waves.forEach((w, wi) => {
+    const wave = wi + 1;
+    starts.push({ wave, at: w.at, big: !!w.big });
+    let t = w.at, n = 0;
+    for (const s of w.spawns) {
+      for (let i = 0; i < s.count; i++) {
+        spawns.push({ t, wave, zid: s.zid, row: s.row ?? null });
+        t += s.gap; n++;
+      }
+    }
+    perWave.push(n);
+  });
+  // urutan stabil: waktu naik, lalu urutan definisi
+  const order = spawns.map((s, i) => ({ s, i })).sort((a, b) => a.s.t - b.s.t || a.i - b.i);
+  return { spawns: order.map((o) => o.s), starts, perWave };
+}
+
+/** Validasi struktur jadwal (melempar jika salah). */
+export function validateMap(map: SimMapDef, rows: number): void {
+  if (map.waves.length === 0) throw new Error(`${map.id}: tidak ada gelombang`);
+  let prev = -Infinity;
+  for (const [i, w] of map.waves.entries()) {
+    if (!(w.at > prev)) throw new Error(`${map.id}: gelombang ${i + 1} harus dimulai setelah gelombang sebelumnya`);
+    prev = w.at;
+    if (w.spawns.length === 0) throw new Error(`${map.id}: gelombang ${i + 1} kosong`);
+    for (const s of w.spawns) {
+      if (!(s.count >= 1) || !(s.gap >= 0)) throw new Error(`${map.id}: spawn tidak valid di gelombang ${i + 1}`);
+      if (s.row !== undefined && (!Number.isInteger(s.row) || s.row < 0 || s.row >= rows)) throw new Error(`${map.id}: lajur di luar batas`);
+    }
+  }
+  if (map.loadout.length === 0) throw new Error(`${map.id}: loadout kosong`);
+}

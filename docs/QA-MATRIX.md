@@ -35,3 +35,10 @@ Viewports: 360×800 (touch), 800×600, 1440×900. Flow per viewport: title → s
 1. **WebGL rotation clipping**: in headless Chromium (SwiftShader) rotated Phaser images lose a triangle. Canvas renderer rendered correctly but is too slow at 1440×900 in software. Workaround: no sprite rotation (sway = lateral shift + squash). Re-test on a real GPU in Stage 07.
 2. Not tested: real phone, real Chrome Stable, PWA install/offline, live resize/orientation change, screen reader, high-DPI (Phaser canvas renders at 1× DPR → slightly soft on retina).
 3. Hurt flash relies on tint FILL mode; visually confirmed only by unit test of pose, not by pixel check.
+
+## Stage 03 evidence (2026-12-10)
+- Unit: 92 tests pass (33 simulation: grid bounds/occupancy, placement reasons, cooldown, refund, sky/plant Sun, targeting, swept projectile, death/cleanup, eating, carts, win/lose, waves, pause, clock clamp, RNG, deterministic replay, restart/dispose; bot full-round on 6 seeds both outcomes).
+- Browser (headless Chromium 158 via playwright-core, 800×600): tutorial holds the sim at t=0; plant → Sun 150→50 and card disabled; occupied cell toast; pause dialog; Ulangi → Sun back to 150 and card ready. Live bot reached wave 5/5. 0 page errors.
+- Mobile 360×800: no horizontal overflow; all visible buttons ≥ 44×44.
+- NOT verified: victory/defeat dialog in a live browser, real Chrome Stable, real touch devices, performance on low-end phones (no FPS measurement), sound (Stage 07), keyboard-only board placement (no keyboard board cursor yet — Stage 10 accessibility), e2e spec `e2e/gameplay.spec.ts` written but not run with @playwright/test (browser download blocked; same flow run via playwright-core).
+- Known limits: all environments use the same test map; environment effects (night/rain/fog) not applied; only 3 of 10 plants and 3 of 12 zombies have behaviour.

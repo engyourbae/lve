@@ -1,0 +1,400 @@
+import { PLANT_COMBAT_BY_ID, SIM, ZOMBIE_COMBAT_BY_ID, plantCooldown, plantCost, validateCombatData } from '../data/combat';
+import type { PlantId } from '../data/plants';
+import { Grid } from './grid';
+import { Rng } from './rng';
+import type {
+  EntityId, GameEvent, GuardEntity, PlaceResult, PlantEntity, ProjectileEntity, RemoveResult,
+  SimStatus, SunEntity, SunSource, ZombieEntity
+} from './types';
+import { WARNING_LEAD, compileSchedule, validateMap, type Schedule, type SimMapDef } from './waves';
+
+export interface SimConfig { map: SimMapDef; seed: number }
+export interface SimStats { zombiesDefeated: number; sunCollected: number; plantsPlaced: number; plantsLost: number }
+
+type Listener = (e: GameEvent) => void;
+
+/**
+ * Inti aturan permainan. TIDAK mengenal Phaser/DOM: seluruh keadaan ada di sini, maju lewat `step(dt)`,
+ * dan perubahan dilaporkan sebagai `GameEvent`. Deterministik untuk (map, seed, urutan perintah).
+ */
+export class Simulation {
+  readonly grid = new Grid(SIM.rows, SIM.cols);
+  readonly map: SimMapDef;
+  readonly seed: number;
+  private rng: Rng;
+
+  status: SimStatus = 'running';
+  paused = false;
+  time = 0;
+  tick = 0;
+  sun: number;
+  readonly stats: SimStats = { zombiesDefeated: 0, sunCollected: 0, plantsPlaced: 0, plantsLost: 0 };
+
+  readonly plants = new Map<EntityId, PlantEntity>();
+  readonly zombies = new Map<EntityId, ZombieEntity>();
+  readonly projectiles = new Map<EntityId, ProjectileEntity>();
+  readonly suns = new Map<EntityId, SunEntity>();
+  readonly guards: GuardEntity[];
+  private cooldowns = new Map<PlantId, number>();
+
+  private nextId = 1;
+  private schedule: Schedule;
+  private spawnIdx = 0;
+  private waveStarted = 0;
+  private waveSpawned: number[];
+  private waveAlive: number[];
+  private waveDone: boolean[];
+  private warned: boolean[];
+  private skyTimer = SIM.skyFirstAt;
+  private listeners = new Set<Listener>();
+  private disposed = false;
+
+  constructor(cfg: SimConfig) {
+    validateCombatData();
+    validateMap(cfg.map, SIM.rows);
+    for (const id of cfg.map.loadout) if (!PLANT_COMBAT_BY_ID.has(id)) throw new Error(`Loadout berisi tanaman tanpa perilaku: ${id}`);
+    this.map = cfg.map; this.seed = cfg.seed >>> 0;
+    this.rng = new Rng(this.seed);
+    this.sun = cfg.map.startSun;
+    this.schedule = compileSchedule(cfg.map);
+    const n = cfg.map.waves.length;
+    this.waveSpawned = new Array<number>(n).fill(0);
+    this.waveAlive = new Array<number>(n).fill(0);
+    this.waveDone = new Array<boolean>(n).fill(false);
+    this.warned = new Array<boolean>(n).fill(false);
+    this.guards = Array.from({ length: SIM.rows }, (_, row) => ({ row, state: 'ready' as const, x: -0.2 }));
+    for (const id of cfg.map.loadout) this.cooldowns.set(id, 0);
+  }
+
+  // ===== Berlangganan =====
+  on(fn: Listener): () => void { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; }
+  private emit(e: GameEvent): void { for (const fn of [...this.listeners]) fn(e); }
+
+  /** Bersihkan semua entitas & pendengar. Setelah ini instance tidak dipakai lagi. */
+  dispose(): void {
+    this.disposed = true;
+    this.listeners.clear();
+    this.plants.clear(); this.zombies.clear(); this.projectiles.clear(); this.suns.clear(); this.grid.clear();
+  }
+
+  // ===== Kueri =====
+  get totalWaves(): number { return this.map.waves.length; }
+  get wavesStarted(): number { return this.waveStarted; }
+  get wavesCompleted(): number { return this.waveDone.filter(Boolean).length; }
+  get guardsReady(): number { return this.guards.filter((g) => g.state === 'ready').length; }
+  cooldownLeft(p: PlantId): number { return this.cooldowns.get(p) ?? 0; }
+  inLoadout(p: PlantId): boolean { return this.map.loadout.includes(p); }
+  canAfford(p: PlantId): boolean { return this.sun >= plantCost(p); }
+
+  /** Tingkat ancaman per lajur: 0 aman, 1 zombie terlihat, 2 dekat rumah / pengaman habis. */
+  laneThreats(): number[] {
+    const t = new Array<number>(SIM.rows).fill(0);
+    for (const z of this.zombies.values()) {
+      if (z.life !== 'alive' || z.x > SIM.targetableX) continue;
+      const lvl = z.x <= 3.5 || this.guards[z.row]?.state === 'spent' ? 2 : 1;
+      t[z.row] = Math.max(t[z.row] ?? 0, lvl);
+    }
+    return t;
+  }
+
+  // ===== Perintah =====
+  place(plant: PlantId, row: number, col: number): PlaceResult {
+    const fail = (reason: Extract<PlaceResult, { ok: false }>['reason']): PlaceResult => {
+      this.emit({ type: 'placement-rejected', plant, row, col, reason });
+      return { ok: false, reason };
+    };
+    if (this.status !== 'running') return fail('not-running');
+    if (this.paused) return fail('paused');
+    if (!this.inLoadout(plant)) return fail('not-available');
+    if (!this.grid.inBounds(row, col)) return fail('out-of-bounds');
+    if (!this.grid.isEmpty(row, col)) return fail('occupied');
+    if (this.cooldownLeft(plant) > 0) return fail('cooldown');
+    const cost = plantCost(plant);
+    if (this.sun < cost) return fail('insufficient-sun');
+
+    const def = PLANT_COMBAT_BY_ID.get(plant)!;
+    const id = this.nextId++;
+    const timer = def.kind === 'producer' ? def.firstAfter : def.kind === 'shooter' ? def.arm : 0;
+    this.plants.set(id, { id, plant, row, col, hp: def.hp, maxHp: def.hp, life: 'alive', dyingLeft: 0, timer, placedAt: this.time });
+    this.grid.occupy(row, col, id);
+    this.sun -= cost;
+    this.cooldowns.set(plant, plantCooldown(plant));
+    this.stats.plantsPlaced++;
+    this.emit({ type: 'resource-changed', sun: this.sun, delta: -cost, reason: 'place' });
+    this.emit({ type: 'plant-placed', id, plant, row, col, cost });
+    return { ok: true, id, cost };
+  }
+
+  /** Cabut tanaman: kembalikan `refundRatio` × biaya (dibulatkan ke bawah). Cooldown kartu tidak diubah. */
+  remove(row: number, col: number): RemoveResult {
+    if (this.status !== 'running') return { ok: false, reason: 'not-running' };
+    if (this.paused) return { ok: false, reason: 'paused' };
+    if (!this.grid.inBounds(row, col)) return { ok: false, reason: 'out-of-bounds' };
+    const id = this.grid.get(row, col);
+    const p = id === undefined ? undefined : this.plants.get(id);
+    if (!p || p.life !== 'alive') return { ok: false, reason: 'empty' };
+    const refund = Math.floor(plantCost(p.plant) * SIM.refundRatio);
+    this.grid.release(row, col, p.id);
+    this.plants.delete(p.id);
+    this.addSun(refund, 'refund');
+    this.emit({ type: 'plant-removed', id: p.id, plant: p.plant, row, col, refund });
+    return { ok: true, refund };
+  }
+
+  collectSun(id: EntityId): number {
+    if (this.status !== 'running' || this.paused) return 0;
+    const s = this.suns.get(id);
+    if (!s) return 0;
+    this.suns.delete(id);
+    this.stats.sunCollected += s.value;
+    this.emit({ type: 'sun-collected', id, value: s.value, x: s.x, y: s.y });
+    this.addSun(s.value, 'collect');
+    return s.value;
+  }
+
+  collectAllSun(): number {
+    let total = 0;
+    for (const id of [...this.suns.keys()]) total += this.collectSun(id);
+    return total;
+  }
+
+  setPaused(paused: boolean): void {
+    if (this.status !== 'running' || this.paused === paused) return;
+    this.paused = paused;
+    this.emit({ type: 'paused', paused });
+  }
+
+  private addSun(delta: number, reason: 'collect' | 'refund' | 'start'): void {
+    const before = this.sun;
+    this.sun = Math.min(SIM.maxSun, this.sun + delta);
+    this.emit({ type: 'resource-changed', sun: this.sun, delta: this.sun - before, reason });
+  }
+
+  // ===== Langkah simulasi =====
+  step(dt: number = SIM.step): void {
+    if (this.disposed || this.status !== 'running' || this.paused || !(dt > 0)) return;
+    this.time += dt; this.tick++;
+
+    for (const [k, v] of this.cooldowns) if (v > 0) this.cooldowns.set(k, Math.max(0, v - dt));
+
+    this.updateSky(dt);
+    this.updateWaves();
+    this.updatePlants(dt);
+    this.updateProjectiles(dt);
+    this.updateZombies(dt);
+    this.updateGuards(dt);
+    if (this.status !== 'running') return;
+    this.updateSuns(dt);
+    this.cleanup(dt);
+    this.checkWaveCompletion();
+  }
+
+  private updateSky(dt: number): void {
+    this.skyTimer -= dt;
+    if (this.skyTimer > 0) return;
+    this.skyTimer += this.rng.range(SIM.skyEvery[0], SIM.skyEvery[1]);
+    if (!this.map.skySun) return;
+    const x = this.rng.range(0.5, SIM.cols - 0.5);
+    const toY = this.rng.range(0.3, SIM.rows - 0.4);
+    this.spawnSun('sky', x, -0.9, toY, SIM.sunValue, SIM.skyFallTime);
+  }
+
+  private spawnSun(source: SunSource, x: number, fromY: number, toY: number, value: number, fall: number): void {
+    const id = this.nextId++;
+    this.suns.set(id, { id, source, value, x, y: fromY, fromY, toY, fall, age: 0, life: SIM.sunGroundLife });
+    this.emit({ type: 'sun-spawned', id, source, row: Math.max(0, Math.min(SIM.rows - 1, Math.floor(toY))) });
+  }
+
+  private updateWaves(): void {
+    const { starts, spawns } = this.schedule;
+    for (const w of starts) {
+      const i = w.wave - 1;
+      if (w.big && !this.warned[i] && this.time >= w.at - WARNING_LEAD) {
+        this.warned[i] = true;
+        this.emit({ type: 'wave-warning', wave: w.wave, total: this.totalWaves, in: WARNING_LEAD });
+      }
+      if (w.wave > this.waveStarted && this.time >= w.at) {
+        this.waveStarted = w.wave;
+        this.emit({ type: 'wave-started', wave: w.wave, total: this.totalWaves, big: w.big });
+      }
+    }
+    while (this.spawnIdx < spawns.length && spawns[this.spawnIdx]!.t <= this.time) {
+      const s = spawns[this.spawnIdx++]!;
+      const def = ZOMBIE_COMBAT_BY_ID.get(s.zid);
+      if (!def) throw new Error(`Zombie tanpa data tempur: ${s.zid}`);
+      const row = s.row ?? this.rng.int(SIM.rows);
+      const id = this.nextId++;
+      this.zombies.set(id, { id, zid: s.zid, row, x: SIM.spawnX, hp: def.hp, maxHp: def.hp, life: 'alive', dyingLeft: 0, eating: null, biteTimer: 0, wave: s.wave });
+      this.waveSpawned[s.wave - 1]!++; this.waveAlive[s.wave - 1]!++;
+      this.emit({ type: 'zombie-spawned', id, zid: s.zid, row, wave: s.wave });
+    }
+  }
+
+  private hasTarget(p: PlantEntity): boolean {
+    for (const z of this.zombies.values()) if (z.life === 'alive' && z.row === p.row && z.x > p.col + 0.5 && z.x <= SIM.targetableX) return true;
+    return false;
+  }
+
+  private updatePlants(dt: number): void {
+    for (const p of [...this.plants.values()]) {
+      if (p.life !== 'alive') continue;
+      const def = PLANT_COMBAT_BY_ID.get(p.plant)!;
+      if (def.kind === 'producer') {
+        p.timer -= dt;
+        if (p.timer <= 0) {
+          p.timer += def.every;
+          this.spawnSun('plant', p.col + 0.5 + this.rng.range(-0.25, 0.25), p.row + 0.15, p.row + 0.72, def.value, SIM.plantSunPopTime);
+        }
+      } else if (def.kind === 'shooter') {
+        p.timer = Math.max(0, p.timer - dt);
+        if (p.timer <= 0 && this.hasTarget(p)) {
+          p.timer = def.interval;
+          const id = this.nextId++;
+          const x = p.col + 0.8;
+          this.projectiles.set(id, { id, row: p.row, x, speed: def.projectileSpeed, damage: def.damage, from: p.id });
+          this.emit({ type: 'projectile-fired', id, from: p.id, row: p.row, x });
+        }
+      }
+    }
+  }
+
+  private updateProjectiles(dt: number): void {
+    for (const pr of [...this.projectiles.values()]) {
+      const prev = pr.x;
+      pr.x += pr.speed * dt;
+      let hit: ZombieEntity | null = null;
+      for (const z of this.zombies.values()) {
+        if (z.life !== 'alive' || z.row !== pr.row || z.x > SIM.targetableX) continue;
+        if (pr.x >= z.x - SIM.zombieHalfWidth && prev <= z.x + SIM.zombieHalfWidth && (!hit || z.x < hit.x)) hit = z;
+      }
+      if (hit) {
+        this.projectiles.delete(pr.id);
+        this.emit({ type: 'projectile-hit', id: pr.id, zombie: hit.id, damage: pr.damage, row: pr.row, x: pr.x });
+        this.damageZombie(hit, pr.damage, 'projectile');
+      } else if (pr.x > SIM.cols + 0.3) {
+        this.projectiles.delete(pr.id);
+        this.emit({ type: 'projectile-expired', id: pr.id });
+      }
+    }
+  }
+
+  private damageZombie(z: ZombieEntity, amount: number, by: 'projectile' | 'guard'): void {
+    if (z.life !== 'alive') return;
+    const dealt = Math.min(amount, z.hp);
+    z.hp -= dealt;
+    this.emit({ type: 'zombie-damaged', id: z.id, amount: dealt, by });
+    if (z.hp <= 0) {
+      z.hp = 0; z.life = 'dying'; z.dyingLeft = SIM.dyingTime; z.eating = null;
+      this.waveAlive[z.wave - 1]!--;
+      this.stats.zombiesDefeated++;
+      this.emit({ type: 'zombie-defeated', id: z.id, zid: z.zid, row: z.row, x: z.x, by });
+    }
+  }
+
+  private damagePlant(p: PlantEntity, amount: number, by: EntityId): void {
+    if (p.life !== 'alive') return;
+    p.hp -= amount;
+    this.emit({ type: 'plant-damaged', id: p.id, amount, by });
+    if (p.hp <= 0) {
+      p.hp = 0; p.life = 'dying'; p.dyingLeft = SIM.dyingTime;
+      this.grid.release(p.row, p.col, p.id);
+      this.stats.plantsLost++;
+      this.emit({ type: 'plant-died', id: p.id, plant: p.plant, row: p.row, col: p.col });
+    }
+  }
+
+  private updateZombies(dt: number): void {
+    for (const z of [...this.zombies.values()]) {
+      if (z.life !== 'alive') continue;
+      const def = ZOMBIE_COMBAT_BY_ID.get(z.zid)!;
+      const col = Math.floor(z.x);
+      const pid = this.grid.get(z.row, col);
+      const plant = pid === undefined ? undefined : this.plants.get(pid);
+      if (plant && plant.life === 'alive' && z.x - col <= SIM.biteReach) {
+        if (z.eating !== plant.id) { z.eating = plant.id; z.biteTimer = def.biteInterval * 0.5; }
+        z.biteTimer -= dt;
+        while (z.biteTimer <= 0 && plant.life === 'alive') {
+          z.biteTimer += def.biteInterval;
+          this.emit({ type: 'zombie-bite', id: z.id, plant: plant.id, damage: def.biteDamage });
+          this.damagePlant(plant, def.biteDamage, z.id);
+        }
+      } else {
+        z.eating = null;
+        z.x -= def.speed * dt;
+      }
+      const g = this.guards[z.row]!;
+      if (z.x <= SIM.guardTriggerX && g.state === 'ready') {
+        g.state = 'rolling'; g.x = -0.2;
+        this.emit({ type: 'guard-triggered', row: z.row });
+      }
+      if (z.x <= SIM.breachX && g.state === 'spent') {
+        this.status = 'lost';
+        this.emit({ type: 'stage-lost', row: z.row });
+        return;
+      }
+    }
+  }
+
+  private updateGuards(dt: number): void {
+    for (const g of this.guards) {
+      if (g.state !== 'rolling') continue;
+      g.x += SIM.guardSpeed * dt;
+      for (const z of this.zombies.values()) {
+        if (z.life === 'alive' && z.row === g.row && z.x <= g.x + SIM.guardReach) this.damageZombie(z, z.hp, 'guard');
+      }
+      if (g.x > SIM.cols + 1) { g.state = 'spent'; this.emit({ type: 'guard-finished', row: g.row }); }
+    }
+  }
+
+  private updateSuns(dt: number): void {
+    for (const s of [...this.suns.values()]) {
+      s.age += dt;
+      s.y = s.fromY + (s.toY - s.fromY) * Math.min(1, s.age / s.fall);
+      if (s.age >= s.fall + s.life) { this.suns.delete(s.id); this.emit({ type: 'sun-expired', id: s.id }); }
+    }
+  }
+
+  private cleanup(dt: number): void {
+    for (const p of [...this.plants.values()]) {
+      if (p.life !== 'dying') continue;
+      p.dyingLeft -= dt;
+      if (p.dyingLeft <= 0) { this.plants.delete(p.id); this.emit({ type: 'entity-removed', kind: 'plant', id: p.id }); }
+    }
+    for (const z of [...this.zombies.values()]) {
+      if (z.life !== 'dying') continue;
+      z.dyingLeft -= dt;
+      if (z.dyingLeft <= 0) { this.zombies.delete(z.id); this.emit({ type: 'entity-removed', kind: 'zombie', id: z.id }); }
+    }
+  }
+
+  private checkWaveCompletion(): void {
+    for (let i = 0; i < this.totalWaves; i++) {
+      if (this.waveDone[i] || this.waveStarted < i + 1) continue;
+      if (this.waveSpawned[i] === this.schedule.perWave[i] && this.waveAlive[i] === 0) {
+        this.waveDone[i] = true;
+        this.emit({ type: 'wave-completed', wave: i + 1, total: this.totalWaves });
+      }
+    }
+    if (this.waveDone.every(Boolean)) {
+      this.status = 'won';
+      this.emit({ type: 'stage-won' });
+    }
+  }
+
+  /** Hash keadaan (FNV-1a) untuk uji replay deterministik. */
+  stateHash(): string {
+    const r = (n: number) => Math.round(n * 1e6);
+    const parts = [
+      this.tick, this.sun, this.status, this.paused ? 1 : 0, this.rng.state, this.waveStarted,
+      ...[...this.plants.values()].flatMap((p) => ['P', p.id, p.plant, p.row, p.col, p.hp, p.life, r(p.timer)]),
+      ...[...this.zombies.values()].flatMap((z) => ['Z', z.id, z.zid, z.row, r(z.x), z.hp, z.life, z.eating ?? 0]),
+      ...[...this.projectiles.values()].flatMap((p) => ['B', p.id, p.row, r(p.x)]),
+      ...[...this.suns.values()].flatMap((s) => ['S', s.id, s.value, r(s.x), r(s.y), r(s.age)]),
+      ...this.guards.flatMap((g) => ['G', g.state, r(g.x)]),
+      ...[...this.cooldowns.entries()].flatMap(([k, v]) => ['C', k, r(v)])
+    ].join('|');
+    let h = 0x811c9dc5;
+    for (let i = 0; i < parts.length; i++) { h ^= parts.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return h.toString(16).padStart(8, '0');
+  }
+}

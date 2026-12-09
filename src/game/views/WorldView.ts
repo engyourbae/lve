@@ -1,0 +1,228 @@
+import Phaser from 'phaser';
+import { PLANT_BY_ID } from '../data/plants';
+import { ZOMBIE_BY_ID } from '../data/zombies';
+import { SIM } from '../data/combat';
+import { Actor } from '../entities/Actor';
+import type { Simulation } from '../sim/Simulation';
+import type { EntityId, GameEvent } from '../sim/types';
+import { cellCenter, cellRect, type BoardLayout } from '../systems/layout';
+import type { FxPool } from '../systems/fxPool';
+
+interface Flying { img: Phaser.GameObjects.Image; t: number; x0: number; y0: number; s0: number }
+export interface ViewFlags { reduced: boolean }
+
+const FLY_MS = 380;
+const MAX_FLYING = 12;
+const hpColor = (r: number): number => (r > 0.6 ? 0x7ee081 : r > 0.3 ? 0xffd24a : 0xff5a5a);
+
+/**
+ * Lapisan tampilan simulasi: memetakan entitas Simulation → objek Phaser (aktor, proyektil, Sun, gerobak, bar HP).
+ * Tidak memuat aturan permainan; hanya membaca keadaan sim dan bereaksi pada GameEvent.
+ */
+export class WorldView {
+  private plants = new Map<EntityId, Actor>();
+  private zombies = new Map<EntityId, Actor>();
+  private projectiles = new Map<EntityId, Phaser.GameObjects.Image>();
+  private suns = new Map<EntityId, Phaser.GameObjects.Image>();
+  private guards: Phaser.GameObjects.Image[] = [];
+  private danger: Phaser.GameObjects.Image[] = [];
+  private flying: Flying[] = [];
+  private bars: Phaser.GameObjects.Graphics;
+  private layout!: BoardLayout;
+  private sim!: Simulation;
+
+  constructor(private scene: Phaser.Scene, private fx: FxPool) {
+    this.bars = scene.add.graphics().setDepth(35);
+  }
+
+  get counts(): { plants: number; zombies: number; projectiles: number; suns: number; flying: number } {
+    return { plants: this.plants.size, zombies: this.zombies.size, projectiles: this.projectiles.size, suns: this.suns.size, flying: this.flying.length };
+  }
+
+  private foot(row: number): number { const rc = cellRect(this.layout, row, 0); return rc.y + rc.h * 0.94; }
+
+  /** Bangun ulang semua tampilan dari keadaan simulasi (awal, resize, restart). */
+  reset(sim: Simulation, layout: BoardLayout, now: number): void {
+    this.destroyViews();
+    this.sim = sim; this.layout = layout;
+    const l = layout;
+    for (let r = 0; r < SIM.rows; r++) {
+      const g = this.scene.add.image(l.x0 - l.houseW * 0.55, this.foot(r), 'fx:cart').setOrigin(0.5, 0.92).setDepth(10 + r + 0.4);
+      g.setDisplaySize(l.cell * 0.95, l.cell * 0.95 * (72 / 112));
+      this.guards.push(g);
+      const d = this.scene.add.image(l.x0 + l.cell * 0.28, this.foot(r) - l.cell * 0.62, 'fx:danger').setDepth(36).setVisible(false);
+      d.setDisplaySize(l.cell * 0.34, l.cell * 0.34);
+      this.danger.push(d);
+    }
+    for (const p of sim.plants.values()) this.addPlant(p.id, p.plant, p.row, p.col, now, p.life === 'dying');
+    for (const z of sim.zombies.values()) this.addZombie(z.id, z.zid, z.row, now, z.life === 'dying');
+    for (const s of sim.suns.values()) this.addSun(s.id);
+  }
+
+  private addPlant(id: EntityId, plant: string, row: number, col: number, now: number, dying = false): void {
+    const d = PLANT_BY_ID.get(plant as never)!;
+    const l = this.layout;
+    const a = new Actor(this.scene, { kind: 'plant', id: plant, anim: d.anim, hitbox: d.hitbox }, now);
+    const c = cellCenter(l, row, col);
+    a.place(c.x, this.foot(row), l.cell * 1.12 * (plant === 'lutio' ? 1.12 : 1));
+    a.setDepth(10 + row);
+    if (dying) a.play('die', now);
+    this.plants.set(id, a);
+  }
+
+  private addZombie(id: EntityId, zid: string, row: number, now: number, dying = false): void {
+    const d = ZOMBIE_BY_ID.get(zid as never)!;
+    const l = this.layout;
+    const z = this.sim.zombies.get(id);
+    const a = new Actor(this.scene, { kind: 'zombie', id: zid, anim: d.anim, hitbox: d.hitbox, walkPeriod: d.walkPeriod }, now);
+    a.place(l.x0 + (z?.x ?? SIM.spawnX) * l.cell, this.foot(row), l.cell * 1.12 * d.displayScale);
+    a.setDepth(10 + row + 0.2);
+    if (dying) a.play('die', now);
+    this.zombies.set(id, a);
+  }
+
+  private addSun(id: EntityId): void {
+    const img = this.scene.add.image(-99, -99, 'fx:sun').setDepth(30);
+    img.setDisplaySize(this.layout.cell * 0.78, this.layout.cell * 0.78);
+    this.suns.set(id, img);
+  }
+
+  /** Reaksi visual terhadap peristiwa simulasi. */
+  handle(e: GameEvent, now: number, f: ViewFlags): void {
+    const l = this.layout;
+    switch (e.type) {
+      case 'plant-placed': {
+        this.addPlant(e.id, e.plant, e.row, e.col, now);
+        this.plants.get(e.id)?.play('attack', now);
+        const c = cellCenter(l, e.row, e.col);
+        this.fx.burst(c.x, this.foot(e.row), { tint: 0xc9a063, count: 8, speed: l.cell * 1.1, size: l.cell * 0.28, life: 420 }, f.reduced);
+        break;
+      }
+      case 'plant-removed': {
+        const a = this.plants.get(e.id); this.plants.delete(e.id);
+        if (a) { this.fx.burst(a.px, a.py, { tint: 0xc9a063, count: 10, speed: l.cell * 1.2, size: l.cell * 0.3, life: 450 }, f.reduced); a.destroy(); }
+        break;
+      }
+      case 'plant-damaged': this.plants.get(e.id)?.play('hurt', now); break;
+      case 'plant-died': {
+        const a = this.plants.get(e.id);
+        if (a) { a.play('die', now); this.fx.burst(a.px, a.py - l.cell * 0.4, { tint: 0x9bbf6a, count: 10, speed: l.cell * 1.3, size: l.cell * 0.3, life: 600 }, f.reduced); }
+        break;
+      }
+      case 'sun-spawned': this.addSun(e.id); break;
+      case 'sun-collected': {
+        const img = this.suns.get(e.id); this.suns.delete(e.id);
+        if (!img) break;
+        if (this.flying.length >= MAX_FLYING) this.flying.shift()?.img.destroy();
+        this.flying.push({ img, t: 0, x0: img.x, y0: img.y, s0: img.scaleX });
+        img.setDepth(45);
+        break;
+      }
+      case 'sun-expired': { const img = this.suns.get(e.id); this.suns.delete(e.id); img?.destroy(); break; }
+      case 'projectile-fired': {
+        const img = this.scene.add.image(l.x0 + e.x * l.cell, this.projY(e.row), 'fx:seed').setDepth(10 + e.row + 0.5);
+        img.setDisplaySize(l.cell * 0.36, l.cell * 0.36 * 0.6);
+        this.projectiles.set(e.id, img);
+        const owner = this.plants.get(e.from); owner?.play('attack', now);
+        break;
+      }
+      case 'projectile-hit': case 'projectile-expired': {
+        const img = this.projectiles.get(e.id); this.projectiles.delete(e.id); img?.destroy();
+        if (e.type === 'projectile-hit') this.fx.burst(l.x0 + e.x * l.cell, this.projY(e.row), { tint: 0xff9a4a, count: 5, speed: l.cell * 0.9, size: l.cell * 0.2, life: 300 }, f.reduced);
+        break;
+      }
+      case 'zombie-spawned': this.addZombie(e.id, e.zid, e.row, now); break;
+      case 'zombie-damaged': if (e.by === 'projectile') this.zombies.get(e.id)?.play('hurt', now); break;
+      case 'zombie-bite': this.zombies.get(e.id)?.play('attack', now); break;
+      case 'zombie-defeated': {
+        const a = this.zombies.get(e.id);
+        if (a) { a.play('die', now); this.fx.burst(a.px, a.py - l.cell * 0.45, { tint: e.by === 'guard' ? 0xffd24a : 0xcfe8b0, count: 12, speed: l.cell * 1.5, size: l.cell * 0.36, life: 650 }, f.reduced); }
+        break;
+      }
+      case 'entity-removed': {
+        const m = e.kind === 'zombie' ? this.zombies : this.plants;
+        const a = m.get(e.id); m.delete(e.id); a?.destroy();
+        break;
+      }
+      default: break;
+    }
+  }
+
+  private projY(row: number): number { const rc = cellRect(this.layout, row, 0); return rc.y + rc.h * 0.36; }
+
+  /** Pilih Sun terdekat dari titik (px) dalam radius sentuh yang nyaman; null jika tidak ada. */
+  sunAt(px: number, py: number): EntityId | null {
+    const l = this.layout;
+    const r = Math.max(l.cell * 0.5, SIM.sunPickRadius * l.cell, 26);
+    let best: EntityId | null = null, bd = r * r;
+    for (const s of this.sim.suns.values()) {
+      const dx = l.x0 + s.x * l.cell - px, dy = l.y0 + s.y * l.cell - py, d = dx * dx + dy * dy;
+      if (d <= bd) { bd = d; best = s.id; }
+    }
+    return best;
+  }
+
+  /** Sinkronkan posisi/bar tiap frame. `frozen` = jeda/tidak bergerak. */
+  sync(now: number, dtMs: number, f: ViewFlags, frozen: boolean): void {
+    const l = this.layout, sim = this.sim;
+    // Sun
+    for (const s of sim.suns.values()) {
+      const img = this.suns.get(s.id); if (!img) continue;
+      const pulse = f.reduced ? 1 : 1 + 0.06 * Math.sin(now / 240 + s.id);
+      const fade = s.age > s.fall + s.life - 2 ? 0.45 + 0.55 * Math.abs(Math.sin(now / 90)) : 1;
+      img.setPosition(l.x0 + s.x * l.cell, l.y0 + s.y * l.cell).setScale((l.cell * 0.78 / 96) * pulse).setAlpha(f.reduced ? 1 : fade);
+    }
+    for (let i = this.flying.length - 1; i >= 0; i--) {
+      const fl = this.flying[i]!;
+      fl.t += frozen ? 0 : dtMs;
+      const k = Math.min(1, fl.t / FLY_MS), e = 1 - (1 - k) * (1 - k);
+      fl.img.setPosition(fl.x0 + (28 - fl.x0) * e, fl.y0 + (10 - fl.y0) * e).setScale(fl.s0 * (1 - 0.6 * e)).setAlpha(1 - 0.3 * e);
+      if (k >= 1) { fl.img.destroy(); this.flying.splice(i, 1); }
+    }
+    // Proyektil
+    for (const p of sim.projectiles.values()) this.projectiles.get(p.id)?.setPosition(l.x0 + p.x * l.cell, this.projY(p.row));
+    // Zombie
+    for (const z of sim.zombies.values()) {
+      const a = this.zombies.get(z.id); if (!a) continue;
+      if (z.life === 'alive') { a.moveX(l.x0 + z.x * l.cell); a.setRest(z.eating !== null ? 'idle' : 'walk'); }
+    }
+    for (const a of this.plants.values()) a.update(now, f.reduced || frozen);
+    for (const a of this.zombies.values()) a.update(now, f.reduced || frozen);
+    // Gerobak pengaman
+    for (const g of sim.guards) {
+      const img = this.guards[g.row]; if (!img) continue;
+      if (g.state === 'spent') img.setVisible(false);
+      else img.setVisible(true).setX(g.state === 'ready' ? l.x0 - l.houseW * 0.55 : l.x0 + g.x * l.cell);
+    }
+    // Penanda bahaya lajur
+    const threats = sim.laneThreats();
+    this.danger.forEach((d, r) => {
+      const lvl = threats[r] ?? 0;
+      d.setVisible(lvl >= 2).setAlpha(f.reduced ? 1 : 0.55 + 0.45 * Math.abs(Math.sin(now / 160)));
+    });
+    // Bar HP (hanya yang terluka)
+    const b = this.bars; b.clear();
+    const bw = l.cell * 0.5, bh = Math.max(3, l.cell * 0.07);
+    const bar = (a: Actor, hp: number, max: number) => {
+      if (hp >= max || hp <= 0) return;
+      const r = hp / max, x = a.px - bw / 2, y = a.py - a.displaySize * 0.9;
+      b.fillStyle(0x0b1328, 0.85).fillRect(x - 1, y - 1, bw + 2, bh + 2);
+      b.fillStyle(hpColor(r), 1).fillRect(x, y, bw * r, bh);
+    };
+    for (const p of sim.plants.values()) { if (p.life === 'alive') { const a = this.plants.get(p.id); if (a) bar(a, p.hp, p.maxHp); } }
+    for (const z of sim.zombies.values()) { if (z.life === 'alive') { const a = this.zombies.get(z.id); if (a) bar(a, z.hp, z.maxHp); } }
+  }
+
+  private destroyViews(): void {
+    this.plants.forEach((a) => a.destroy()); this.plants.clear();
+    this.zombies.forEach((a) => a.destroy()); this.zombies.clear();
+    this.projectiles.forEach((i) => i.destroy()); this.projectiles.clear();
+    this.suns.forEach((i) => i.destroy()); this.suns.clear();
+    this.flying.forEach((f) => f.img.destroy()); this.flying = [];
+    this.guards.forEach((g) => g.destroy()); this.guards = [];
+    this.danger.forEach((g) => g.destroy()); this.danger = [];
+    this.bars.clear();
+  }
+
+  destroy(): void { this.destroyViews(); this.bars.destroy(); }
+}

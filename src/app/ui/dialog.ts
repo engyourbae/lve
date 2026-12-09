@@ -56,11 +56,11 @@ export function openDialog(o: DialogOptions): DialogHandle {
   return { close, root: overlay };
 }
 
-export function confirmDialog(o: { title: string; message: string; confirmLabel: string; cancelLabel?: string; danger?: boolean; onConfirm: () => void }): DialogHandle {
+export function confirmDialog(o: { title: string; message: string; confirmLabel: string; cancelLabel?: string; danger?: boolean; onConfirm: () => void; onCancel?: () => void }): DialogHandle {
   return openDialog({
     title: o.title, body: o.message,
     actions: [
-      { label: o.cancelLabel ?? 'Batal', kind: 'ghost', autofocus: true },
+      { label: o.cancelLabel ?? 'Batal', kind: 'ghost', autofocus: true, onClick: o.onCancel },
       { label: o.confirmLabel, kind: o.danger ? 'danger' : 'primary', onClick: o.onConfirm }
     ]
   });

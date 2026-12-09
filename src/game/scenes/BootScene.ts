@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { ALL_SPRITES, renderShadow, renderSprite, spriteKey, SHADOW_KEY } from '../art/sprites';
 import { renderFxTextures } from '../art/background';
+import { renderGameFxTextures } from '../art/gameFx';
 
 /** Menghasilkan semua tekstur dari pipeline sprite (Canvas2D) lalu memulai Battlefield. */
 export class BootScene extends Phaser.Scene {
@@ -14,7 +15,7 @@ export class BootScene extends Phaser.Scene {
       }
     }
     if (!this.textures.exists(SHADOW_KEY)) this.textures.addCanvas(SHADOW_KEY, renderShadow());
-    for (const [k, cv] of Object.entries(renderFxTextures())) if (!this.textures.exists(k)) this.textures.addCanvas(k, cv);
+    for (const [k, cv] of Object.entries({ ...renderFxTextures(), ...renderGameFxTextures() })) if (!this.textures.exists(k)) this.textures.addCanvas(k, cv);
     this.scene.start('battlefield');
   }
 }

@@ -47,6 +47,14 @@ export class PlantCard {
     cancelAnimationFrame(this.cdTimer);
     this.cdTimer = requestAnimationFrame(tick);
   }
+  /** Cooldown dari simulasi: sisa 0..1 (0 = siap). Mengatur status & overlay sekaligus. */
+  setCooldown(fraction: number): void {
+    const f = Math.max(0, Math.min(1, fraction));
+    const was = this.cooling;
+    this.cooling = f > 0;
+    this.setCooldownFraction(f);
+    if (was !== this.cooling) this.sync();
+  }
   setCooldownFraction(f: number): void { this.cd.style.setProperty('--cd', String(Math.max(0, Math.min(1, f)))); }
   destroy(): void { cancelAnimationFrame(this.cdTimer); }
 

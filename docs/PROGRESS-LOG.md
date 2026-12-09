@@ -4,7 +4,7 @@
 |---|---|---|---|---|
 | 01 | Foundation and repo setup | Complete with caveat (browser smoke test not run: Chromium download blocked in sandbox) | typecheck ✓, 14 unit tests ✓, build ✓, preview asset check ✓ (HTTP 200); see `docs/QA-MATRIX.md` | `LvE-Stage-01.zip` |
 | 02 | Art direction and UI shell | Complete with caveats (see QA-MATRIX) | typecheck ✓, 57 unit/UI tests ✓, build ✓, headless Chromium 158 flow at 3 viewports ✓ (0 console errors) | `LvE-Stage-02.zip` |
-| 03 | Core simulation | Not started | — | — |
+| 03 | Core simulation | Complete with caveats (see QA-MATRIX) | typecheck ✓, 92 unit tests ✓ (33 sim + bot full-round), build ✓, headless Chromium UI flow ✓ (0 page errors), 360×800 no overflow/targets ≥44 | `LvE-Stage-03.zip` |
 | 04 | Plant roster and abilities | Not started | — | — |
 | 05 | Zombie roster and AI | Not started | — | — |
 | 06 | Levels and progression | Not started | — | — |
@@ -22,3 +22,9 @@ Audit: `docs/STAGE-01-AUDIT.md`. Dependencies pinned and verified against npm re
 Visual system + UI shell. Scope: title, stage select + briefing, gameplay HUD, plant-card tray, pause/confirm/victory/defeat dialogs, tutorial, credits, local-player panel, settings dropdown (adds screen shake + fullscreen), design tokens, procedural original sprites for 10 plants and 12 zombies, layered battlefield for 7 environments, weather, animation foundation. NOT included (by design): combat, real Sun economy, placement, waves — Stage 03+.
 Decisions: DOM for UI / Phaser only for the battlefield; Canvas2D sprite pipeline shared by DOM cards and Phaser textures; sprite rotation disabled (WebGL clipping under SwiftShader, see ARCHITECTURE); `Pratinjau` labels wherever data is not yet real.
 Bug found and fixed during QA: `diePose` alpha floating-point residue (1e-16) → clamped.
+
+## Stage 03 — 2026-12-10
+Core simulation. New pure-TS `src/game/sim/` (Simulation, Grid, FixedStepClock, seeded Rng, wave compiler) with typed `GameEvent`s; `GameSession` replaces the Stage 02 preview bridge; `WorldView` + `FxPool` render sim state in Phaser. Playable test map (`data/testmap.ts`): 5 lanes × 9 cols, 3 plants (SuryaSprout, BaraBiji, PakuPerisai), 3 placeholder zombies (Abdul, Udin, Joko), 5 waves. Implemented: Sun economy (sky + plant, collect, expiry, cap), card cooldowns, placement validation with exact failure reasons, remove tool (50% refund), targeting, swept projectile collision, damage/death/cleanup, zombie eating, lane carts (one-use emergency defense), wave schedule + big-wave warning, win/lose, pause (incl. auto-pause on hidden tab), restart (fresh Simulation), deterministic replay hash.
+Decisions: lane cart named "Gerobak pengaman" (original); values in `data/combat.ts` are provisional test-map numbers (BALANCE.md). Removed the Stage 02 "Pratinjau UI" menu entries that were not real.
+Bugs found by tests/QA: (1) win triggered while last zombie still `dying` → cleanup skipped after win (accepted: instant victory; view owns death animation); (2) pause menu close unpaused before a follow-up confirm dialog → fixed with re-pause + `onCancel`; (3) banner animation overrode its centering transform → dedicated keyframes.
+Playtest: bot wins 8/8 seeds in ~200 s; idle player loses 8/8 (~115–150 s). Live UI run reached wave 5/5 with HUD, hits, eating, carts and toasts all working; the final victory dialog was NOT observed in the browser (the background run was killed by the sandbox before the end) — victory/defeat dialogs are covered by unit tests of the event flow only.

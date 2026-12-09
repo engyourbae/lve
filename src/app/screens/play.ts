@@ -1,23 +1,24 @@
 import type Phaser from 'phaser';
 import { PLANTS, type PlantId } from '../../game/data/plants';
+import { plantCooldown } from '../../game/data/combat';
+import { TEST_MAP } from '../../game/data/testmap';
 import type { StageDef } from '../../game/data/stages';
-import { PreviewBridge } from '../../game/bridge';
+import { GameSession } from '../../game/session';
+import type { GameEvent } from '../../game/sim/types';
 import { spriteDataUrl } from '../../game/art/sprites';
 import type { AppCtx, ScreenInstance } from '../router';
 import { button, h, img } from '../ui/dom';
-import { confirmDialog, openDialog } from '../ui/dialog';
+import { confirmDialog, openDialog, type DialogHandle } from '../ui/dialog';
 import { PlantCard } from '../ui/PlantCard';
 import { Toast } from '../ui/Toast';
 
-/** Nilai Sun hanya untuk pratinjau UI (bukan ekonomi sungguhan; Stage 03). */
-export const PREVIEW_SUN = 200;
 let tutorialSeen = false;
 
 const TUTORIAL = [
-  { art: 'suryasprout', title: 'Kumpulkan Sun', text: 'Sun adalah energi untuk membeli tanaman. Penghitungnya ada di kiri atas.' },
-  { art: 'barabiji', title: 'Pilih kartu tanaman', text: 'Sentuh atau klik kartu di bagian bawah, atau tekan angka 1–0. Petak hijau berarti boleh ditanami, merah berarti terisi.' },
-  { art: 'abdul', title: 'Zombie datang dari kanan', text: 'Zombie berjalan di lajurnya menuju rumah Wak We di kiri. Tahan mereka sebelum sampai.' },
-  { art: 'lutio', title: "Luti'o, penjaga ultimate", text: 'Kuat tetapi mahal dan lama siap kembali. Gunakan dengan bijak.' }
+  { art: 'suryasprout', title: 'Kumpulkan Sun', text: 'Sun jatuh dari langit dan dihasilkan SuryaSprout. Ketuk atau klik Sun untuk mengambilnya (atau tekan S untuk mengambil semuanya). Sun yang dibiarkan akan menghilang.' },
+  { art: 'barabiji', title: 'Pilih kartu & tanam', text: 'Sentuh kartu di bawah atau tekan angka 1–3, lalu pilih petak. Hijau = boleh ditanam, merah = terisi. Setiap kartu punya harga Sun dan cooldown.' },
+  { art: 'abdul', title: 'Zombie datang dari kanan', text: 'Zombie berjalan di lajurnya menuju rumah Wak We. Penembak hanya menembak lajurnya sendiri; zombie memakan tanaman yang menghalangi.' },
+  { art: 'pakuperisai', title: 'Gerobak pengaman & sekop', text: 'Tiap lajur punya satu gerobak pengaman di rumah: sekali pakai, menyapu bersih lajur itu. Jika zombie lolos tanpa gerobak, kamu kalah. Tombol Cabut (X) mengembalikan 50% Sun.' }
 ] as const;
 
 export function showTutorial(onDone?: () => void): void {
@@ -43,68 +44,92 @@ export function showTutorial(onDone?: () => void): void {
   });
 }
 
-function resultDialog(kind: 'victory' | 'defeat', onRetry: () => void, onExit: () => void): void {
-  const dl = h('dl', { class: 'stat-grid' });
-  for (const [k, v] of [['Zombie dikalahkan', '—'], ['Sun terkumpul', '—'], ['Waktu', '—']] as const) dl.append(h('dt', {}, k), h('dd', {}, v));
-  const win = kind === 'victory';
-  openDialog({
-    title: win ? 'Kebun Aman! (pratinjau)' : 'Rumah Tertembus (pratinjau)', variant: kind,
-    body: h('div', { style: 'display:grid;gap:12px' },
-      h('div', { class: 'step-art' }, img(spriteDataUrl(win ? 'plant' : 'zombie', win ? 'lutio' : 'abdul'), '')),
-      h('p', {}, win ? 'Semua gelombang berhasil ditahan.' : 'Zombie lolos ke rumah. Perkuat lajur yang jebol dan coba lagi.'),
-      dl, h('p', { class: 'settings__note' }, 'Panel pratinjau UI: hasil nyata tersedia setelah gameplay (Stage 03).')),
-    actions: [{ label: 'Ke menu', kind: 'ghost', onClick: onExit }, { label: 'Ulangi', kind: 'primary', autofocus: true, onClick: onRetry }]
-  });
-}
+export const newSeed = (): number => ((Date.now() & 0xffffffff) ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
+export const fmtTime = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 export function playScreen(ctx: AppCtx, stage: StageDef): ScreenInstance {
   const store = ctx.shell.store;
-  const bridge = new PreviewBridge({ stage, selectedPlant: null, reducedMotion: store.get().reducedMotion, screenShake: store.get().screenShake, paused: false });
-  const offStore = store.subscribe((s) => bridge.patch({ reducedMotion: s.reducedMotion, screenShake: s.screenShake }));
+  const session = new GameSession(stage, TEST_MAP, newSeed(), { reducedMotion: store.get().reducedMotion, screenShake: store.get().screenShake });
+  const offStore = store.subscribe((s) => session.patch({ reducedMotion: s.reducedMotion, screenShake: s.screenShake }));
   const toast = new Toast();
   let game: Phaser.Game | undefined;
   let destroyed = false;
+  let dialog: DialogHandle | null = null;
+  let endTimer = 0, bannerTimer = 0, shortTimer = 0;
+  const sim = () => session.sim;
 
   // ===== HUD =====
-  const sunVal = h('span', { class: 'hud__sun-value' }, String(PREVIEW_SUN));
+  const sunVal = h('span', { class: 'hud__sun-value' }, String(sim().sun));
+  const sunBox = h('div', { class: 'hud__sun', role: 'status', 'aria-label': `Sun ${sim().sun}` }, h('span', { class: 'hud__sun-icon', 'aria-hidden': 'true' }), sunVal);
   const waveBar = h('i', { style: '--v:0%' });
-  const houseBar = h('i', { style: '--v:100%' });
-  const threat = h('div', { class: 'threat', role: 'img', 'aria-label': 'Indikator ancaman per lajur: aman' }, ...Array.from({ length: 5 }, () => h('i', {})));
-  const pauseBtn = button('Jeda', () => pause(), 'hud__pause', { 'aria-label': 'Jeda permainan' });
-  const hud = h('header', { class: 'hud', 'aria-label': 'Status permainan' },
-    h('div', { class: 'hud__sun', role: 'status', 'aria-label': `Sun ${PREVIEW_SUN}` }, h('span', { class: 'hud__sun-icon', 'aria-hidden': 'true' }), sunVal),
-    h('div', { class: 'hud__block' }, h('span', { class: 'hud__label' }, h('span', {}, 'Gelombang'), h('span', {}, `0 / ${stage.waveCount}`)),
-      h('div', { class: 'meter', role: 'progressbar', 'aria-label': 'Progres gelombang', 'aria-valuemin': '0', 'aria-valuemax': String(stage.waveCount), 'aria-valuenow': '0' }, waveBar)),
-    h('div', { class: 'hud__block' }, h('span', { class: 'hud__label' }, h('span', {}, 'Rumah'), h('span', {}, '100%')),
-      h('div', { class: 'meter meter--house', role: 'progressbar', 'aria-label': 'Status rumah', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': '100' }, houseBar)),
+  const waveText = h('span', {}, `0 / ${sim().totalWaves}`);
+  const waveMeter = h('div', { class: 'meter', role: 'progressbar', 'aria-label': 'Gelombang dimulai', 'aria-valuemin': '0', 'aria-valuemax': String(sim().totalWaves), 'aria-valuenow': '0' }, waveBar);
+  const guardBar = h('i', { style: '--v:100%' });
+  const guardText = h('span', {}, '5 / 5');
+  const guardMeter = h('div', { class: 'meter meter--house', role: 'progressbar', 'aria-label': 'Gerobak pengaman tersisa', 'aria-valuemin': '0', 'aria-valuemax': '5', 'aria-valuenow': '5' }, guardBar);
+  const pips = Array.from({ length: 5 }, () => h('i', {}));
+  const threat = h('div', { class: 'threat', role: 'img', 'aria-label': 'Ancaman per lajur: aman' }, ...pips);
+  const pauseBtn = button('Jeda', () => { if (session.state.paused && !dialog) session.setPaused(false); else pause(); }, 'hud__pause', { 'aria-label': 'Jeda permainan' });
+  const hud = h('header', { class: 'hud', 'aria-label': 'Status permainan' }, sunBox,
+    h('div', { class: 'hud__block' }, h('span', { class: 'hud__label' }, h('span', {}, 'Gelombang'), waveText), waveMeter),
+    h('div', { class: 'hud__block' }, h('span', { class: 'hud__label' }, h('span', {}, 'Pengaman'), guardText), guardMeter),
     h('div', { class: 'hud__block', style: 'flex:0 0 auto' }, h('span', { class: 'hud__label' }, 'Ancaman'), threat),
     pauseBtn);
 
-  // ===== Field =====
+  let lastThreat = '';
+  function syncHud(): void {
+    const s = sim();
+    sunVal.textContent = String(s.sun);
+    sunBox.setAttribute('aria-label', `Sun ${s.sun}`);
+    waveText.textContent = `${s.wavesStarted} / ${s.totalWaves}`;
+    waveBar.style.setProperty('--v', `${(s.wavesCompleted / s.totalWaves) * 100}%`);
+    waveMeter.setAttribute('aria-valuenow', String(s.wavesStarted));
+    const g = s.guardsReady;
+    guardText.textContent = `${g} / 5`;
+    guardBar.style.setProperty('--v', `${(g / 5) * 100}%`);
+    guardMeter.setAttribute('aria-valuenow', String(g));
+    guardMeter.classList.toggle('meter--warn', g < 5);
+    pauseBtn.textContent = session.state.paused && !dialog ? 'Lanjut' : 'Jeda';
+    pauseBtn.setAttribute('aria-label', session.state.paused && !dialog ? 'Lanjutkan permainan' : 'Jeda permainan');
+  }
+  function syncThreat(): void {
+    const t = sim().laneThreats();
+    const key = t.join('');
+    if (key === lastThreat) return;
+    lastThreat = key;
+    pips.forEach((p, i) => { p.className = t[i] === 2 ? 'on' : t[i] === 1 ? 'warn' : ''; });
+    const n2 = t.filter((v) => v === 2).length, n1 = t.filter((v) => v === 1).length;
+    threat.setAttribute('aria-label', n2 ? `Ancaman: ${n2} lajur dekat rumah` : n1 ? `Ancaman: zombie di ${n1} lajur` : 'Ancaman per lajur: aman');
+  }
+
+  // ===== Banner & field =====
+  const banner = h('div', { class: 'banner', role: 'status', 'aria-live': 'polite', hidden: true });
+  function showBanner(text: string, kind: 'info' | 'warn' | 'danger' | 'ok' = 'info', ms = 2200): void {
+    banner.textContent = text; banner.className = `banner banner--${kind}`; banner.hidden = false;
+    window.clearTimeout(bannerTimer);
+    bannerTimer = window.setTimeout(() => { banner.hidden = true; }, ms);
+  }
   const loading = h('div', { class: 'loading', role: 'status' }, h('div', { class: 'spinner' }), h('p', {}, 'Memuat kebun…'));
-  const field = h('div', { class: 'play__field' }, h('span', { class: 'play__chip' }, `Pratinjau visual · ${stage.name}`), loading, toast.el);
+  const field = h('div', { class: 'play__field' }, h('span', { class: 'play__chip' }, `${TEST_MAP.name} · ${stage.name}`), loading, banner, toast.el);
 
   // ===== Tray =====
-  const detail = h('div', { class: 'tray__detail', 'aria-live': 'polite' }, 'Pilih kartu tanaman.');
+  const detail = h('div', { class: 'tray__detail', 'aria-live': 'polite' }, 'Pilih kartu tanaman. Ketuk Sun untuk mengambilnya.');
   const showDetail = (c: PlantCard | null) => {
-    const d = (c ?? selected)?.def;
-    if (!d) { detail.textContent = 'Pilih kartu tanaman.'; return; }
+    const sel = session.state.selectedPlant;
+    const d = (c ?? cards.find((x) => x.def.id === sel))?.def;
+    if (!d) { detail.textContent = session.state.tool === 'remove' ? 'Ketuk tanaman untuk mencabutnya (+50% Sun).' : 'Pilih kartu tanaman. Ketuk Sun untuk mengambilnya.'; return; }
     detail.replaceChildren(h('b', {}, d.name), `${d.category} · ${d.role} · ${d.provisionalCost} Sun · cooldown ${d.provisionalCooldown} dtk. ${d.description}`);
   };
-  let selected: PlantCard | null = null;
-  const select = (c: PlantCard | null) => {
-    if (selected) selected.setSelected(false);
-    selected = c;
-    if (c) c.setSelected(true);
-    bridge.patch({ selectedPlant: c ? (c.def.id as PlantId) : null });
-    showDetail(c);
-  };
-  const cards = PLANTS.map((p, i) => new PlantCard(p, i, (c) => {
-    if (!c.available) { toast.show(c.state === 'cooldown' ? `${c.def.name} sedang cooldown` : `Sun tidak cukup untuk ${c.def.name}`); showDetail(c); return; }
-    select(selected === c ? null : c);
+  const cards = PLANTS.filter((p) => TEST_MAP.loadout.includes(p.id)).map((p, i) => new PlantCard(p, i, (c) => {
+    if (!session.running) return;
+    if (c.state === 'cooldown') { toast.show(`${c.def.name} sedang cooldown`); showDetail(c); return; }
+    if (c.state === 'disabled') { toast.show(`Sun tidak cukup untuk ${c.def.name}`); flashShort(); showDetail(c); return; }
+    session.select(session.state.selectedPlant === c.def.id ? null : (c.def.id as PlantId));
   }));
+  const lastFrac = new Map<PlantCard, number>();
+  let lastSun = -1;
   cards.forEach((c) => {
-    c.setSun(PREVIEW_SUN);
+    c.setSun(sim().sun);
     c.el.addEventListener('mouseenter', () => showDetail(c));
     c.el.addEventListener('focus', () => showDetail(c));
     c.el.addEventListener('mouseleave', () => showDetail(null));
@@ -116,64 +141,148 @@ export function playScreen(ctx: AppCtx, stage: StageDef): ScreenInstance {
     e.preventDefault();
     cards[(i + (e.key === 'ArrowRight' ? 1 : cards.length - 1)) % cards.length]!.el.focus();
   });
+  const collectBtn = button('Ambil Sun (S)', () => collectAll(), 'btn--tool', { 'aria-keyshortcuts': 'S' });
+  const removeBtn = button('Cabut (X)', () => toggleRemove(), 'btn--tool', { 'aria-pressed': 'false', 'aria-keyshortcuts': 'X' });
+  const tools = h('div', { class: 'tools' }, detail, h('div', { class: 'tools__btns' }, collectBtn, removeBtn));
 
-  // ===== Aksi =====
-  function pause(): void {
-    bridge.patch({ paused: true });
-    const group = (label: string, ...btns: HTMLElement[]) => [h('div', { class: 'pmenu__label' }, label), h('div', { class: 'pmenu__group' }, ...btns)];
-    const body = h('div', { class: 'pmenu' },
-      ...group('Pratinjau UI',
-        button('Panel menang', () => { d.close(); resultDialog('victory', () => ctx.play(stage), () => ctx.go('title')); }),
-        button('Panel kalah', () => { d.close(); resultDialog('defeat', () => ctx.play(stage), () => ctx.go('title')); }),
-        button('Cooldown kartu', () => { d.close(); const c = cards.find((x) => x.available) ?? cards[0]!; c.startCooldown(5); toast.show(`Cooldown ${c.def.name} 5 dtk (pratinjau)`); }),
-        button('Getar layar', () => { d.close(); bridge.emit('shake', undefined); if (!store.get().screenShake || store.get().reducedMotion) toast.show('Getar layar nonaktif di pengaturan'); })));
-    const d = openDialog({
-      title: 'Jeda', body, onClose: () => bridge.patch({ paused: false }),
-      actions: [
-        { label: 'Keluar ke menu', kind: 'danger', onClick: () => confirmDialog({ title: 'Keluar ke menu?', message: 'Pratinjau ini akan ditutup.', confirmLabel: 'Keluar', danger: true, onConfirm: () => ctx.go('title') }) },
-        { label: 'Bantuan', onClick: () => showTutorial() },
-        { label: 'Pengaturan', onClick: () => window.setTimeout(() => ctx.shell.settings.open(), 0) },
-        { label: 'Lanjut', kind: 'primary', autofocus: true }
-      ]
-    });
+  function flashShort(): void {
+    sunBox.classList.add('is-short');
+    window.clearTimeout(shortTimer);
+    shortTimer = window.setTimeout(() => sunBox.classList.remove('is-short'), 600);
+  }
+  function collectAll(): void {
+    if (!session.running) return;
+    if (sim().collectAllSun() === 0) toast.show('Tidak ada Sun untuk diambil');
+  }
+  function toggleRemove(): void {
+    if (!session.running) return;
+    session.setTool(session.state.tool === 'remove' ? 'plant' : 'remove');
   }
 
+  // ===== Sinkronisasi status UI =====
+  session.on('change', (s) => {
+    cards.forEach((c) => c.setSelected(c.def.id === s.selectedPlant));
+    removeBtn.setAttribute('aria-pressed', String(s.tool === 'remove'));
+    showDetail(null);
+    syncHud();
+  });
+  session.on('notice', (m) => toast.show(m));
+  session.on('frame', () => {
+    const s = sim();
+    if (s.sun !== lastSun) { lastSun = s.sun; cards.forEach((c) => c.setSun(s.sun)); }
+    for (const c of cards) {
+      const id = c.def.id as PlantId;
+      const f = s.cooldownLeft(id) / plantCooldown(id);
+      if (lastFrac.get(c) !== f) { lastFrac.set(c, f); c.setCooldown(f); }
+    }
+    syncThreat();
+  });
+  session.on('sim', onSim);
+  session.on('restart', () => { lastSun = -1; lastFrac.clear(); lastThreat = ''; syncHud(); syncThreat(); });
+
+  function onSim(e: GameEvent): void {
+    switch (e.type) {
+      case 'resource-changed': case 'wave-completed': syncHud(); break;
+      case 'wave-started': showBanner(e.big ? `Gelombang besar! ${e.wave} dari ${e.total}` : `Gelombang ${e.wave} dari ${e.total}`, e.big ? 'warn' : 'info'); syncHud(); break;
+      case 'wave-warning': showBanner('Gelombang besar mendekat!', 'warn', 2800); break;
+      case 'placement-rejected': if (e.reason === 'insufficient-sun') flashShort(); break;
+      case 'guard-triggered': showBanner(`Gerobak pengaman lajur ${e.row + 1} aktif!`, 'danger'); syncHud(); break;
+      case 'stage-won': endTimer = window.setTimeout(() => result('victory'), 1000); showBanner('Semua gelombang tertahan!', 'ok', 3000); break;
+      case 'stage-lost': endTimer = window.setTimeout(() => result('defeat'), 1000); showBanner('Rumah tertembus!', 'danger', 3000); break;
+      default: break;
+    }
+    if (e.type === 'wave-completed' && e.wave < e.total) showBanner(`Gelombang ${e.wave} selesai`, 'ok');
+  }
+
+  // ===== Dialog =====
+  function track(d: DialogHandle): DialogHandle { dialog = d; return d; }
+
+  function result(kind: 'victory' | 'defeat'): void {
+    if (destroyed) return;
+    const s = sim();
+    const dl = h('dl', { class: 'stat-grid' });
+    for (const [k, v] of [['Zombie dikalahkan', String(s.stats.zombiesDefeated)], ['Sun terkumpul', String(s.stats.sunCollected)], ['Tanaman hilang', String(s.stats.plantsLost)], ['Gerobak pengaman terpakai', `${5 - s.guardsReady} dari 5`], ['Waktu', fmtTime(s.time)]] as const) dl.append(h('dt', {}, k), h('dd', {}, v));
+    const win = kind === 'victory';
+    track(openDialog({
+      title: win ? 'Kebun Aman!' : 'Rumah Tertembus', variant: kind, onClose: () => { dialog = null; syncHud(); },
+      body: h('div', { style: 'display:grid;gap:12px' },
+        h('div', { class: 'step-art' }, img(spriteDataUrl(win ? 'plant' : 'zombie', win ? 'barabiji' : 'abdul'), '')),
+        h('p', {}, win ? `Semua ${s.totalWaves} gelombang berhasil ditahan.` : 'Zombie lolos ke rumah saat gerobak pengaman lajur itu sudah habis. Perkuat lajur yang jebol dan coba lagi.'),
+        dl, h('p', { class: 'settings__note' }, `Peta uji Stage 03 · seed ${session.currentSeed}`)),
+      actions: [{ label: 'Ke menu', kind: 'ghost', onClick: () => ctx.go('title') }, { label: 'Ulangi', kind: 'primary', autofocus: true, onClick: () => restartGame() }]
+    }));
+  }
+
+  function pause(): void {
+    if (dialog || sim().status !== 'running') return;
+    session.setPaused(true);
+    const s = sim();
+    const dl = h('dl', { class: 'stat-grid' });
+    for (const [k, v] of [['Gelombang', `${s.wavesStarted} / ${s.totalWaves}`], ['Sun', String(s.sun)], ['Waktu', fmtTime(s.time)]] as const) dl.append(h('dt', {}, k), h('dd', {}, v));
+    const rePause = () => session.setPaused(true);
+    track(openDialog({
+      title: 'Jeda', body: h('div', { class: 'pmenu' }, dl, h('p', { class: 'settings__note' }, `Seed ${session.currentSeed} (untuk laporan bug)`)),
+      onClose: () => { dialog = null; session.setPaused(false); syncHud(); },
+      actions: [
+        { label: 'Keluar ke menu', kind: 'danger', onClick: () => { rePause(); confirmDialog({ title: 'Keluar ke menu?', message: 'Kemajuan ronde ini akan hilang.', confirmLabel: 'Keluar', danger: true, onConfirm: () => ctx.go('title'), onCancel: () => pause() }); } },
+        { label: 'Ulangi', onClick: () => { rePause(); confirmDialog({ title: 'Ulangi ronde?', message: 'Semua tanaman, zombie, dan Sun akan direset.', confirmLabel: 'Ulangi', onConfirm: () => restartGame(), onCancel: () => pause() }); } },
+        { label: 'Bantuan', onClick: () => { rePause(); showTutorial(() => pause()); } },
+        { label: 'Pengaturan', onClick: () => { rePause(); window.setTimeout(() => ctx.shell.settings.open(), 0); syncHud(); } },
+        { label: 'Lanjut', kind: 'primary', autofocus: true }
+      ]
+    }));
+  }
+  function restartGame(): void {
+    window.clearTimeout(endTimer); window.clearTimeout(bannerTimer);
+    banner.hidden = true; toast.el.hidden = true;
+    session.restart();
+    cards.forEach((c) => { c.setSelected(false); c.setCooldown(0); });
+    showDetail(null);
+  }
+
+  // ===== Keyboard & visibilitas =====
   const onKey = (e: KeyboardEvent) => {
     if (document.getElementById('app')?.hasAttribute('inert')) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     const t = e.target as HTMLElement;
-    if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT')) return;
-    if (/^[0-9]$/.test(e.key)) { const i = (Number(e.key) + 9) % 10; cards[i]?.el.click(); }
-    else if (e.key === 'Escape') { if (selected) select(null); else pause(); }
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return;
+    if (/^[1-9]$/.test(e.key)) cards[Number(e.key) - 1]?.el.click();
+    else if (e.key === 's' || e.key === 'S') collectAll();
+    else if (e.key === 'x' || e.key === 'X') toggleRemove();
+    else if (e.key === 'Escape') { if (session.state.selectedPlant || session.state.tool === 'remove') session.clearSelection(); else pause(); }
     else if (e.key === 'p' || e.key === 'P') pause();
   };
   document.addEventListener('keydown', onKey);
-
-  bridge.on('notice', (m) => toast.show(m));
+  const onVisibility = () => { if (document.hidden && session.running && !dialog) pause(); };
+  document.addEventListener('visibilitychange', onVisibility);
 
   async function start(): Promise<void> {
     try {
       const { createGame } = await import('../../game/createGame');
       if (destroyed) return;
-      bridge.on('ready', () => loading.remove());
-      game = createGame(field, bridge);
-      field.append(toast.el);
+      session.on('ready', () => { loading.remove(); syncHud(); });
+      game = createGame(field, session);
+      field.append(banner, toast.el);
     } catch (e) {
-      console.error('[LvE] gagal memulai pratinjau', e);
-      loading.replaceChildren(h('p', { role: 'alert' }, 'Gagal memuat pratinjau.'), button('Coba lagi', () => ctx.play(stage), 'btn--primary'), button('Menu', () => ctx.go('title')));
+      console.error('[LvE] gagal memulai permainan', e);
+      loading.replaceChildren(h('p', { role: 'alert' }, 'Gagal memuat permainan.'), button('Coba lagi', () => ctx.play(stage), 'btn--primary'), button('Menu', () => ctx.go('title')));
     }
   }
 
-  const el = h('section', { class: 'play', 'aria-label': `Pratinjau ${stage.name}` }, hud, field, h('div', { class: 'tray-wrap' }, detail, tray));
+  const el = h('section', { class: 'play', 'aria-label': `Permainan ${stage.name}` }, hud, field, h('div', { class: 'tray-wrap' }, tools, tray));
   return {
     el,
     focus: () => {
       void start();
-      if (!tutorialSeen) { tutorialSeen = true; showTutorial(); }
+      if (!tutorialSeen) { tutorialSeen = true; session.setPaused(true); showTutorial(() => session.setPaused(false)); }
     },
     destroy: () => {
       destroyed = true;
+      window.clearTimeout(endTimer); window.clearTimeout(bannerTimer); window.clearTimeout(shortTimer);
       document.removeEventListener('keydown', onKey);
-      offStore(); bridge.clear(); toast.destroy(); cards.forEach((c) => c.destroy());
+      document.removeEventListener('visibilitychange', onVisibility);
+      offStore(); cards.forEach((c) => c.destroy()); toast.destroy();
+      session.dispose();
       game?.destroy(true);
     }
   };

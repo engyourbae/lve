@@ -10,14 +10,14 @@ export function briefing(stage: StageDef, onStart: () => void): void {
     h('p', {}, stage.env.summary),
     h('h3', {}, 'Efek lingkungan'),
     h('ul', { class: 'dialog-list' }, ...stage.env.effects.map((e) => h('li', {}, e))),
-    h('h3', {}, 'Zombie yang akan terlihat'),
+    h('h3', {}, 'Zombie lingkungan ini (pratinjau)'),
     h('div', { class: 'chips' }, ...stage.previewZombies.map((z) => {
       const d = ZOMBIE_BY_ID.get(z)!;
       return h('span', { class: 'chip' }, img(spriteDataUrl('zombie', z)), d.name);
     })),
-    h('p', { class: 'settings__note' }, 'Mode pratinjau visual: efek di atas baru berlaku pada gameplay (Stage 03–06).'));
+    h('p', { class: 'settings__note' }, 'Peta uji Stage 03: 5 lajur, 3 tanaman, 3 zombie, 5 gelombang. Efek lingkungan di atas belum diterapkan (Stage 06); zombie tampil sebagai pratinjau visual.'));
   openDialog({ title: `Lingkungan ${stage.number}: ${stage.name}`, body,
-    actions: [{ label: 'Batal', kind: 'ghost' }, { label: 'Mulai pratinjau', kind: 'primary', autofocus: true, onClick: onStart }] });
+    actions: [{ label: 'Batal', kind: 'ghost' }, { label: 'Mulai peta uji', kind: 'primary', autofocus: true, onClick: onStart }] });
 }
 
 export function stagesScreen(ctx: AppCtx): ScreenInstance {
@@ -33,7 +33,7 @@ export function stagesScreen(ctx: AppCtx): ScreenInstance {
     grid.append(card);
   }
   const el = h('section', { class: 'page', 'aria-labelledby': 'stages-h' },
-    h('div', { class: 'page__head' }, back, h('h2', { id: 'stages-h' }, 'Pilih Lingkungan'), h('span', { class: 'badge' }, 'Pratinjau visual')),
+    h('div', { class: 'page__head' }, back, h('h2', { id: 'stages-h' }, 'Pilih Lingkungan'), h('span', { class: 'badge' }, 'Peta uji')),
     grid);
   return { el, focus: () => back.focus() };
 }

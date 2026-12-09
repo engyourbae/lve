@@ -14,6 +14,8 @@ export class Actor {
   readonly shadow: Phaser.GameObjects.Image;
   state: AnimState;
   hits = 0;
+  /** Keadaan istirahat: zombie berjalan = 'walk'; saat makan/berhenti = 'idle'. Animasi sementara kembali ke sini. */
+  private rest: AnimState;
   private stateStart = 0;
   private phase = Math.random();
   private nextBlink: number;
@@ -24,7 +26,8 @@ export class Actor {
   private dead = false;
 
   constructor(scene: Phaser.Scene, readonly def: ActorDef, now: number) {
-    this.state = def.kind === 'zombie' ? 'walk' : 'idle';
+    this.rest = def.kind === 'zombie' ? 'walk' : 'idle';
+    this.state = this.rest;
     this.shadow = scene.add.image(0, 0, SHADOW_KEY).setAlpha(0.9);
     this.sprite = scene.add.image(0, 0, spriteKey(def.kind, def.id)).setOrigin(SPRITE_ANCHOR.x, SPRITE_ANCHOR.y);
     this.nextBlink = now + def.anim.blinkEvery[0] + Math.random() * (def.anim.blinkEvery[1] - def.anim.blinkEvery[0]);
@@ -40,8 +43,16 @@ export class Actor {
 
   moveX(x: number): void { this.x = x; this.shadow.setX(x); }
   get px(): number { return this.x; }
+  get py(): number { return this.footY; }
+  get displaySize(): number { return this.size; }
 
   setAlpha(a: number): void { this.sprite.setAlpha(a); this.shadow.setAlpha(a * 0.9); }
+
+  setRest(s: 'walk' | 'idle'): void {
+    if (this.dead || this.rest === s) return;
+    this.rest = s;
+    if (this.state === 'walk' || this.state === 'idle') this.state = s;
+  }
 
   play(s: AnimState, now: number): void {
     if (this.dead) return;
@@ -63,7 +74,7 @@ export class Actor {
     let pose: Pose;
     if (this.state !== 'idle' && this.state !== 'walk' && el >= stateDuration(this.state)) {
       if (this.state === 'die') { pose = diePose(stateDuration('die'), reduced); this.apply(pose); return; }
-      this.state = this.def.kind === 'zombie' ? 'walk' : 'idle';
+      this.state = this.rest;
     }
     switch (this.state) {
       case 'hurt': pose = hurtPose(el, reduced); break;

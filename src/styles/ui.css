@@ -165,3 +165,23 @@ h1,h2,h3,p{margin:0}
 /* ===== Reduced motion ===== */
 :root[data-reduced-motion="true"] *,:root[data-reduced-motion="true"] *::before,:root[data-reduced-motion="true"] *::after{animation:none!important;transition:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ===== Stage 03: gameplay nyata ===== */
+.threat i.warn{background:var(--c-sun);border-color:var(--c-sun)}
+.meter--warn>i{background:var(--c-sun)}
+.hud__sun{transition:transform var(--dur-fast) var(--ease),box-shadow var(--dur-fast)}
+.hud__sun.is-short{animation:shake .45s var(--ease);box-shadow:0 0 0 3px #ff5a5a}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+.tools{display:flex;align-items:center;gap:var(--sp-2);flex-wrap:wrap}
+.tools .tray__detail{flex:1 1 12rem;min-width:0}
+.tools__btns{display:flex;gap:var(--sp-2);padding:var(--sp-1) var(--sp-3);flex:0 0 auto}
+.btn--tool{min-height:var(--hit);font-size:var(--fs-sm);padding:0 var(--sp-3)}
+.btn--tool[aria-pressed="true"]{border-color:#ffb347;background:var(--c-surface-3);box-shadow:0 0 0 2px #ffb347 inset}
+.card__cd{transition:transform 180ms linear}
+.banner{position:absolute;left:50%;top:var(--sp-6);transform:translateX(-50%);z-index:6;max-width:92%;padding:var(--sp-2) var(--sp-5);border-radius:var(--radius-pill);font-weight:900;font-size:var(--fs-lg);text-align:center;pointer-events:none;border:var(--border);background:rgba(11,19,40,.9);color:var(--c-text);animation:bannerIn var(--dur) var(--ease)}
+@keyframes bannerIn{from{opacity:0;transform:translate(-50%,-10px)}to{opacity:1;transform:translateX(-50%)}}
+.banner[hidden]{display:none}
+.banner--warn{background:#5a3a00;border-color:var(--c-sun);color:var(--c-sun)}
+.banner--danger{background:var(--c-danger-bg);border-color:#ff7a7a;color:var(--c-danger)}
+.banner--ok{background:#123a28;border-color:var(--c-ok);color:var(--c-ok)}
+@media (prefers-reduced-motion:reduce){.hud__sun.is-short,.banner{animation:none}}

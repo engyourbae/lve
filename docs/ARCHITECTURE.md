@@ -93,3 +93,9 @@ lve/
 - **Phaser lifecycle:** game created lazily via dynamic import when entering gameplay; destroyed on leaving (`game.destroy(true)`); Phaser stays in the main bundle chunk graph as a lazy chunk.
 - **Preview mode:** gameplay screen is explicitly labelled "Pratinjau visual"; Sun (200), wave (0/N), house (100%) are static placeholders; card placement shows a notice instead of placing. Real implementation: Stage 03.
 - **Rotation rule:** do not rotate Phaser images (see QA-MATRIX known issue 1).
+
+## Amendment 2026-12-10 (Stage 03)
+- `src/game/bridge.ts` removed. Replaced by `src/game/session.ts` (`GameSession`): owns the `Simulation`, the fixed-step clock and UI state (selection, tool, pause); the only DOM↔Phaser channel (`change`, `sim`, `notice`, `frame`, `restart`, `ready`).
+- `src/game/sim/` is pure TS (no Phaser/DOM): `Simulation.step(dt)` advances rules in a fixed order (cooldowns → sky Sun → waves → plants → projectiles → zombies → guards → Sun → cleanup → win check). Time is a fixed 1/60 s step; per-frame delta clamped to 0.25 s and ≤ 6 steps (no spiral of death after a hidden tab). Deterministic for (map, seed, command order); `stateHash()` is used by replay tests.
+- Views never hold rules: `views/WorldView.ts` reconciles sim entities → Phaser objects from `GameEvent`s; `systems/fxPool.ts` is a fixed-size particle pool.
+- Restart = new `Simulation` (old one disposed) + `WorldView.reset`; resize rebuilds views from sim state.

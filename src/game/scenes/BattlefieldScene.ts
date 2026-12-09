@@ -1,55 +1,60 @@
 import Phaser from 'phaser';
-import type { PreviewBridge, PreviewState } from '../bridge';
-import { PLANTS, PLANT_BY_ID } from '../data/plants';
-import { ZOMBIE_BY_ID, type ZombieId } from '../data/zombies';
+import type { GameSession, UiState } from '../session';
+import { PLANT_BY_ID } from '../data/plants';
+import { plantCost } from '../data/combat';
 import { GRID, SPRITE_SIZE } from '../data/visual';
-import { Actor } from '../entities/Actor';
 import { renderBackground } from '../art/background';
 import { spriteKey } from '../art/sprites';
 import { cellCenter, cellRect, computeLayout, pointToCell, type BoardLayout } from '../systems/layout';
 import { WeatherSystem } from '../systems/weather';
+import { FxPool } from '../systems/fxPool';
+import { WorldView } from '../views/WorldView';
+import type { GameEvent } from '../sim/types';
 
-interface Walker { actor: Actor; row: number; spawnX: number; stopX: number; speed: number; respawnAt: number; zid: ZombieId }
+interface Flash { row: number; col: number; t: number; color: number }
+const FLASH_MS = 420;
+const MAX_FLASHES = 6;
 
-/** Scene pratinjau visual medan: latar berlapis, aktor beranimasi, cuaca, ghost kartu. Tanpa gameplay (Stage 03). */
+/** Scene medan: latar + cuaca + WorldView (entitas sim) + input papan. Aturan permainan ada di Simulation, bukan di sini. */
 export class BattlefieldScene extends Phaser.Scene {
-  private bridge!: PreviewBridge;
+  private session!: GameSession;
   private layout!: BoardLayout;
   private bg?: Phaser.GameObjects.Image;
   private bgKey = '';
   private bgN = 0;
   private clouds: Phaser.GameObjects.Image[] = [];
   private weather?: WeatherSystem;
-  private plants: Actor[] = [];
-  private plantCells = new Set<string>();
-  private walkers: Walker[] = [];
+  private world!: WorldView;
+  private fx!: FxPool;
   private hl!: Phaser.GameObjects.Graphics;
   private ghost?: Phaser.GameObjects.Image;
   private pointer = { x: -1, y: -1, active: false };
+  private flashes: Flash[] = [];
   private clock = 0;
   private offs: (() => void)[] = [];
 
   constructor() { super('battlefield'); }
 
   create(): void {
-    this.bridge = this.registry.get('bridge') as PreviewBridge;
+    this.session = this.registry.get('session') as GameSession;
     this.hl = this.add.graphics().setDepth(5);
+    this.fx = new FxPool(this, 48);
+    this.world = new WorldView(this, this.fx);
     this.build();
 
     this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize, this);
     this.input.on('pointermove', this.onMove, this);
     this.input.on('pointerdown', this.onDown, this);
-    this.input.on('pointerout', () => { this.pointer.active = false; });
-    this.offs.push(this.bridge.on('change', (s) => this.onState(s)));
-    this.offs.push(this.bridge.on('shake', () => {
-      const s = this.bridge.state;
-      if (s.screenShake && !s.reducedMotion) this.cameras.main.shake(260, 0.006);
-    }));
+    this.input.on('pointerout', this.onOut, this);
+    this.offs.push(this.session.on('change', (s) => this.onState(s)));
+    this.offs.push(this.session.on('sim', (e) => this.onSimEvent(e)));
+    this.offs.push(this.session.on('restart', () => this.onRestart()));
+    this.offs.push(this.session.on('shake', () => this.shake(260, 0.006)));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
-    this.bridge.emit('ready', undefined);
+    this.session.emit('ready', undefined);
   }
 
-
+  // ===== Bangun / resize / restart =====
   private onResize(size: Phaser.Structs.Size): void {
     if (size.width < 8 || size.height < 8) return;
     this.build();
@@ -60,16 +65,12 @@ export class BattlefieldScene extends Phaser.Scene {
     if (this.bgKey && this.textures.exists(this.bgKey)) this.textures.remove(this.bgKey);
     this.clouds.forEach((c) => c.destroy()); this.clouds = [];
     this.weather?.destroy(); this.weather = undefined;
-    this.plants.forEach((a) => a.destroy()); this.plants = []; this.plantCells.clear();
-    this.walkers.forEach((w) => w.actor.destroy()); this.walkers = [];
     this.ghost?.destroy(); this.ghost = undefined;
   }
 
-  /** (Re)build semua lapisan visual sesuai ukuran dan lingkungan saat ini. */
   private build(): void {
     this.clearBuilt();
-    const st = this.bridge.state.stage;
-    const env = st.env;
+    const env = this.session.stage.env;
     this.layout = computeLayout(this.scale.width, this.scale.height);
     const l = this.layout;
 
@@ -77,7 +78,6 @@ export class BattlefieldScene extends Phaser.Scene {
     this.textures.addCanvas(this.bgKey, renderBackground(l, env));
     this.bg = this.add.image(0, 0, this.bgKey).setOrigin(0, 0).setDepth(0).setDisplaySize(l.width, l.height);
 
-    // Awan parallax (tidak saat malam)
     if (env.id !== 'malam') {
       const n = Math.max(2, Math.round(l.width / (l.cell * 4)));
       for (let i = 0; i < n; i++) {
@@ -88,140 +88,131 @@ export class BattlefieldScene extends Phaser.Scene {
       }
     }
     this.weather = new WeatherSystem(this, env.weather, l);
-
-    // Tanaman pamer (dekorasi pratinjau): kolom 0–1
-    const size = l.cell * 1.12;
-    const picks = [0, 3, 1, 6, 8, 2, 4, 5, 7, 9];
-    for (let r = 0; r < l.rows; r++) {
-      const defs = [PLANTS[picks[(r + st.number) % 10]!]!];
-      if (r % 2 === 0) defs.push(PLANTS[picks[(r + st.number + 3) % 10]!]!);
-      defs.forEach((d, i) => {
-        const col = i === 0 ? 0 : 2;
-        const a = new Actor(this, { kind: 'plant', id: d.id, anim: d.anim, hitbox: d.hitbox }, this.clock);
-        const c = cellCenter(l, r, col), rc = cellRect(l, r, col);
-        a.place(c.x, rc.y + rc.h * 0.94, size * (d.id === 'lutio' ? 1.12 : 1));
-        a.setDepth(10 + r); this.plants.push(a); this.plantCells.add(`${r},${col}`);
-      });
-    }
-
-    // Zombie berjalan (pratinjau animasi jalan)
-    st.previewZombies.forEach((zid, i) => this.spawnWalker(zid, st.env.bossArena && zid === 'boskampung' ? 2 : (i * 2 + 1) % l.rows, false));
-    this.spawnWalker(st.previewZombies[0]!, (st.previewZombies.length * 2 + 1) % l.rows, false);
-    this.spawnWalker(st.previewZombies[1]!, (st.previewZombies.length * 2 + 3) % l.rows, false);
+    this.world.reset(this.session.sim, l, this.clock);
     this.updateGhost();
   }
 
-  private spawnWalker(zid: ZombieId, row: number, atRight: boolean): void {
-    const l = this.layout, d = ZOMBIE_BY_ID.get(zid)!;
-    if (this.walkers.some((w) => w.row === row && w.zid !== zid) && !atRight) row = (row + 1) % l.rows;
-    const a = new Actor(this, { kind: 'zombie', id: zid, anim: d.anim, hitbox: d.hitbox, walkPeriod: d.walkPeriod }, this.clock);
-    const rc = cellRect(l, row, 0);
-    const spawnX = l.x0 + l.boardW + l.cell * 0.4 - Math.random() * l.cell * (atRight ? 0 : 3.2);
-    const stopX = l.x0 + l.cell * 3.7;
-    a.place(spawnX, rc.y + rc.h * 0.94, l.cell * 1.12 * d.displayScale);
-    a.setDepth(10 + row + 0.2);
-    this.walkers.push({ actor: a, row, spawnX: l.x0 + l.boardW + l.cell * 0.6, stopX, speed: (l.cell * 220) / d.walkPeriod / 1000, respawnAt: 0, zid });
+  private onRestart(): void {
+    this.flashes = []; this.fx.clear();
+    this.pointer.active = false;
+    this.world.reset(this.session.sim, this.layout, this.clock);
+    this.updateGhost();
   }
 
-  private onState(s: Readonly<PreviewState>): void {
-    void s; this.updateGhost();
-    if (!s.reducedMotion) return;
-    this.walkers.forEach((w) => w.actor.update(this.clock, true));
+  // ===== Peristiwa =====
+  private get flags() { return { reduced: this.session.state.reducedMotion }; }
+
+  private onSimEvent(e: GameEvent): void {
+    this.world.handle(e, this.clock, this.flags);
+    switch (e.type) {
+      case 'placement-rejected':
+        if (this.session.sim.grid.inBounds(e.row, e.col)) this.addFlash(e.row, e.col, 0xff5a5a);
+        break;
+      case 'guard-triggered': case 'stage-lost': this.shake(320, 0.008); break;
+      default: break;
+    }
   }
+
+  private addFlash(row: number, col: number, color: number): void {
+    this.flashes = this.flashes.filter((f) => f.row !== row || f.col !== col);
+    if (this.flashes.length >= MAX_FLASHES) this.flashes.shift();
+    this.flashes.push({ row, col, t: 0, color });
+  }
+
+  private shake(ms: number, intensity: number): void {
+    const s = this.session.state;
+    if (s.screenShake && !s.reducedMotion) this.cameras.main.shake(ms, intensity);
+  }
+
+  private onState(s: Readonly<UiState>): void { void s; this.updateGhost(); }
 
   private updateGhost(): void {
-    const sel = this.bridge.state.selectedPlant;
+    const sel = this.session.state.selectedPlant;
     this.ghost?.destroy(); this.ghost = undefined;
-    if (!sel) { this.hl.clear(); return; }
-    const d = PLANT_BY_ID.get(sel)!;
-    void d;
+    if (!sel || !PLANT_BY_ID.has(sel)) return;
     this.ghost = this.add.image(-999, -999, spriteKey('plant', sel)).setAlpha(0.7).setDepth(6).setOrigin(0.5, 118 / SPRITE_SIZE).setDisplaySize(this.layout.cell * 1.12, this.layout.cell * 1.12);
   }
 
+  // ===== Input =====
   private onMove(p: Phaser.Input.Pointer): void { this.pointer = { x: p.x, y: p.y, active: true }; }
+  private onOut(): void { this.pointer.active = false; }
 
   private onDown(p: Phaser.Input.Pointer): void {
     this.pointer = { x: p.x, y: p.y, active: true };
-    const sel = this.bridge.state.selectedPlant;
-    if (sel) {
-      const c = pointToCell(this.layout, p.x, p.y);
-      if (!c) { this.bridge.emit('notice', 'Arahkan ke petak kebun'); return; }
-      this.bridge.emit('notice', this.plantCells.has(`${c.row},${c.col}`) ? 'Petak sudah terisi' : 'Pratinjau visual: penempatan tanaman aktif di Stage 03');
-      return;
-    }
-    for (const w of [...this.walkers].reverse()) if (w.actor.contains(p.x, p.y)) { this.hitZombie(w); return; }
-    for (const a of this.plants) if (a.contains(p.x, p.y)) { a.play('attack', this.clock); return; }
+    const sess = this.session;
+    if (sess.state.paused || sess.sim.status !== 'running') return;
+    // 1) Sun selalu diprioritaskan (klik/ketuk di atas Sun mengumpulkannya)
+    const sunId = this.world.sunAt(p.x, p.y);
+    if (sunId !== null) { sess.sim.collectSun(sunId); return; }
+    // 2) Aksi pada petak: tanam / cabut
+    const c = pointToCell(this.layout, p.x, p.y);
+    if (!sess.state.selectedPlant && sess.state.tool !== 'remove') return;
+    if (!c) { sess.emit('notice', 'Arahkan ke petak kebun'); return; }
+    sess.actAt(c.row, c.col);
   }
 
-  private hitZombie(w: Walker): void {
-    if (w.actor.isDead) return;
-    w.actor.hits++;
-    if (w.actor.hits >= 3) { w.actor.play('die', this.clock); w.respawnAt = this.clock + 1600; }
-    else w.actor.play('hurt', this.clock);
-  }
-
+  // ===== Frame =====
   update(_t: number, delta: number): void {
-    if (!this.bridge || !this.layout) return;
-    const st = this.bridge.state;
+    if (!this.session || !this.layout) return;
+    const st = this.session.state;
     const dt = Math.min(delta, 50);
+    const frozen = st.paused || this.session.sim.status !== 'running';
     const reduced = st.reducedMotion;
     if (!st.paused) this.clock += dt;
-    const moving = !st.paused && !reduced;
 
+    this.session.advance(delta / 1000);
+
+    const moving = !st.paused && !reduced;
     this.weather?.update(dt, moving);
     if (moving) for (const c of this.clouds) { c.x += dt * 0.006 * (c.scaleX * 2); if (c.x > this.layout.width + 100) c.x = -100; }
-
-    for (const a of this.plants) a.update(this.clock, reduced || st.paused);
-    for (const w of this.walkers) {
-      const a = w.actor;
-      if (a.isDead) {
-        if (this.clock >= w.respawnAt) { this.respawn(w); }
-      } else if (moving && a.state === 'walk') {
-        const nx = a.px - w.speed * dt;
-        if (nx <= w.stopX) { this.respawn(w); } else a.moveX(nx);
-      }
-      a.update(this.clock, reduced || st.paused);
-    }
+    this.world.sync(this.clock, dt, this.flags, st.paused);
+    this.fx.update(st.paused ? 0 : dt);
+    for (const f of this.flashes) f.t += st.paused ? 0 : dt;
+    this.flashes = this.flashes.filter((f) => f.t < FLASH_MS);
     this.drawHighlight();
-  }
-
-  private respawn(w: Walker): void {
-    const rc = cellRect(this.layout, w.row, 0);
-    const d = ZOMBIE_BY_ID.get(w.zid)!;
-    w.actor.destroy();
-    const a = new Actor(this, { kind: 'zombie', id: w.zid, anim: d.anim, hitbox: d.hitbox, walkPeriod: d.walkPeriod }, this.clock);
-    a.place(w.spawnX, rc.y + rc.h * 0.94, this.layout.cell * 1.12 * d.displayScale);
-    a.setDepth(10 + w.row + 0.2);
-    w.actor = a; w.respawnAt = 0;
+    void frozen;
+    this.session.emit('frame', undefined);
   }
 
   private drawHighlight(): void {
-    const sel = this.bridge.state.selectedPlant;
+    const sess = this.session, sim = sess.sim, l = this.layout;
     this.hl.clear();
-    if (!sel || !this.ghost) return;
-    const l = this.layout;
-    for (let r = 0; r < GRID.rows; r++) for (let c = 0; c < GRID.cols; c++) {
-      if (this.plantCells.has(`${r},${c}`)) continue;
-      const rc = cellRect(l, r, c);
-      this.hl.fillStyle(0x7ee081, 0.12).fillRect(rc.x + 1, rc.y + 1, rc.w - 2, rc.h - 2);
+    const sel = sess.state.selectedPlant, removing = sess.state.tool === 'remove';
+    if (sim.status === 'running' && (sel || removing)) {
+      const usable = removing || (!!sel && sim.cooldownLeft(sel) <= 0 && sim.sun >= plantCost(sel));
+      for (let r = 0; r < GRID.rows; r++) for (let c = 0; c < GRID.cols; c++) {
+        const occupied = !sim.grid.isEmpty(r, c);
+        if (removing ? !occupied : occupied) continue;
+        const rc = cellRect(l, r, c);
+        this.hl.fillStyle(removing ? 0xffb347 : usable ? 0x7ee081 : 0xffd24a, 0.12).fillRect(rc.x + 1, rc.y + 1, rc.w - 2, rc.h - 2);
+      }
+      const hov = this.pointer.active ? pointToCell(l, this.pointer.x, this.pointer.y) : null;
+      if (hov) {
+        const rc = cellRect(l, hov.row, hov.col), occupied = !sim.grid.isEmpty(hov.row, hov.col);
+        const ok = removing ? occupied : !occupied && usable;
+        const col = removing ? (occupied ? 0xffb347 : 0xff5a5a) : ok ? 0x7ee081 : 0xff5a5a;
+        this.hl.fillStyle(col, 0.42).fillRect(rc.x + 1, rc.y + 1, rc.w - 2, rc.h - 2);
+        this.hl.lineStyle(3, ok ? 0xffffff : col, 0.95).strokeRect(rc.x + 2, rc.y + 2, rc.w - 4, rc.h - 4);
+        if (this.ghost) { const cc = cellCenter(l, hov.row, hov.col); this.ghost.setPosition(cc.x, rc.y + rc.h * 0.94).setAlpha(ok ? 0.75 : 0.4); }
+      } else if (this.ghost) {
+        if (this.pointer.active) this.ghost.setPosition(this.pointer.x, this.pointer.y + l.cell * 0.4).setAlpha(0.5); else this.ghost.setPosition(-999, -999);
+      }
+    } else this.ghost?.setPosition(-999, -999);
+    for (const f of this.flashes) {
+      const rc = cellRect(l, f.row, f.col), k = 1 - f.t / FLASH_MS;
+      this.hl.fillStyle(f.color, 0.5 * k).fillRect(rc.x + 1, rc.y + 1, rc.w - 2, rc.h - 2);
+      this.hl.lineStyle(3, f.color, k).strokeRect(rc.x + 2, rc.y + 2, rc.w - 4, rc.h - 4);
     }
-    const hov = this.pointer.active ? pointToCell(l, this.pointer.x, this.pointer.y) : null;
-    if (hov) {
-      const rc = cellRect(l, hov.row, hov.col), occupied = this.plantCells.has(`${hov.row},${hov.col}`);
-      this.hl.fillStyle(occupied ? 0xff5a5a : 0x7ee081, 0.42).fillRect(rc.x + 1, rc.y + 1, rc.w - 2, rc.h - 2);
-      this.hl.lineStyle(3, occupied ? 0xff5a5a : 0xffffff, 0.95).strokeRect(rc.x + 2, rc.y + 2, rc.w - 4, rc.h - 4);
-      const cc = cellCenter(l, hov.row, hov.col);
-      this.ghost.setPosition(cc.x, rc.y + rc.h * 0.94).setAlpha(occupied ? 0.4 : 0.75);
-    } else if (this.pointer.active) {
-      this.ghost.setPosition(this.pointer.x, this.pointer.y + l.cell * 0.4).setAlpha(0.5);
-    } else this.ghost.setPosition(-999, -999);
   }
 
   private cleanup(): void {
     this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this);
     this.input.off('pointermove', this.onMove, this);
     this.input.off('pointerdown', this.onDown, this);
+    this.input.off('pointerout', this.onOut, this);
     this.offs.forEach((o) => o()); this.offs = [];
+    this.world.destroy(); this.fx.destroy();
     this.clearBuilt();
+    this.flashes = [];
   }
 }
