@@ -1,3 +1,4 @@
+import { APP_INFO } from '../game/data/config';
 import { SettingsStore, type Language } from './settings';
 
 /**
@@ -122,6 +123,32 @@ export class SettingsPanel {
     motion.addEventListener('change', () => this.store.set('reducedMotion', motion.checked));
     motionRow.append(motionText, motion);
 
+    const shakeRow = d.createElement('label');
+    shakeRow.className = 'settings__row';
+    const shakeText = d.createElement('span');
+    shakeText.textContent = 'Getar layar';
+    const shake = d.createElement('input');
+    shake.type = 'checkbox';
+    shake.checked = this.store.get().screenShake;
+    shake.addEventListener('change', () => this.store.set('screenShake', shake.checked));
+    shakeRow.append(shakeText, shake);
+
+    const fsRow = d.createElement('div');
+    fsRow.className = 'settings__row';
+    const fsText = d.createElement('span');
+    fsText.textContent = 'Layar penuh';
+    const fs = d.createElement('button');
+    fs.type = 'button';
+    fs.className = 'btn';
+    const canFs = typeof d.documentElement.requestFullscreen === 'function' && d.fullscreenEnabled !== false;
+    fs.textContent = canFs ? 'Alihkan' : 'Tidak didukung';
+    fs.disabled = !canFs;
+    fs.addEventListener('click', () => {
+      if (d.fullscreenElement) void d.exitFullscreen?.();
+      else void d.documentElement.requestFullscreen?.().catch(() => undefined);
+    });
+    fsRow.append(fsText, fs);
+
     const langRow = d.createElement('label');
     langRow.className = 'settings__row';
     const langText = d.createElement('span');
@@ -146,6 +173,15 @@ export class SettingsPanel {
     close.textContent = 'Tutup';
     close.addEventListener('click', () => this.close(true));
 
-    this.panel.append(motionRow, langRow, note, close);
+    const about = d.createElement('div');
+    about.className = 'settings__about';
+    const logo = d.createElement('img');
+    logo.src = `${import.meta.env?.BASE_URL ?? '/'}branding/engyourbae-logo-original.png`;
+    logo.alt = 'engyourbae'; logo.width = 28; logo.height = 28;
+    const copy = d.createElement('span');
+    copy.textContent = `${APP_INFO.name} · ${APP_INFO.copyright}`;
+    about.append(logo, copy);
+
+    this.panel.append(motionRow, shakeRow, fsRow, langRow, note, close, about);
   }
 }

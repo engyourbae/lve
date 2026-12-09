@@ -6,6 +6,7 @@ export interface SettingsState {
   musicVolume: number;
   sfxVolume: number;
   reducedMotion: boolean;
+  screenShake: boolean;
   language: Language;
 }
 
@@ -14,6 +15,7 @@ export const DEFAULT_SETTINGS: Readonly<SettingsState> = {
   musicVolume: 70,
   sfxVolume: 80,
   reducedMotion: false,
+  screenShake: true,
   language: 'id'
 };
 

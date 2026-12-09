@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test('boot, canvas, copyright, settings, tanpa error konsol', async ({ page }) => {
+test('alur inti: judul → pilih lingkungan → pratinjau → jeda, tanpa error', async ({ page }) => {
   const errors: string[] = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.message));
@@ -8,15 +8,30 @@ test('boot, canvas, copyright, settings, tanpa error konsol', async ({ page }) =
   page.on('response', (r) => { if (r.status() >= 400) failed.push(`${r.status()} ${r.url()}`); });
 
   await page.goto('/lve/');
-  await expect(page.locator('canvas')).toBeVisible();
-  await expect(page.getByText('© 2026 engyourbae')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'LvE' })).toBeVisible();
+  await expect(page.getByText('© 2026 engyourbae').first()).toBeVisible();
 
-  const trigger = page.getByRole('button', { name: 'Pengaturan' });
+  // dropdown pengaturan: buka, Escape, fokus kembali
+  const trigger = page.locator('#settings-trigger');
   await trigger.click();
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.locator('#settings-panel')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.locator('#settings-panel')).toBeHidden();
   await expect(trigger).toBeFocused();
+
+  await page.getByRole('button', { name: /Main · Adventure/ }).click();
+  await page.locator('.stage-card').nth(0).click();
+  await page.getByRole('button', { name: 'Mulai pratinjau' }).click();
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.getByRole('button', { name: 'Lewati' }).click();
+
+  await page.locator('.card[data-plant="barabiji"]').click();
+  await expect(page.locator('.card[data-plant="barabiji"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.card[data-plant="barabiji"]')).toHaveAttribute('aria-pressed', 'false');
+
+  await page.getByRole('button', { name: 'Jeda permainan' }).click();
+  await expect(page.locator('.overlay [role=dialog]')).toBeVisible();
 
   expect(failed).toEqual([]);
   expect(errors).toEqual([]);

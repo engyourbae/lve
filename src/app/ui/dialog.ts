@@ -1,0 +1,67 @@
+import { button, h } from './dom';
+
+export interface DialogAction { label: string; kind?: 'primary' | 'danger' | 'ghost'; onClick?: () => void; keepOpen?: boolean; autofocus?: boolean }
+export interface DialogOptions {
+  title: string; body: HTMLElement | string; actions: DialogAction[]; variant?: string; dismissible?: boolean; onClose?: () => void;
+}
+export interface DialogHandle { close(): void; root: HTMLElement }
+
+const FOCUSABLE = 'button:not([disabled]),[href],input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
+let uid = 0;
+
+/** Dialog modal aksesibel: aria-modal, fokus terkunci, Escape, fokus kembali, latar di-inert. */
+export function openDialog(o: DialogOptions): DialogHandle {
+  const id = `dlg-${++uid}`;
+  const prev = document.activeElement as HTMLElement | null;
+  const appEl = document.getElementById('app');
+  const body = typeof o.body === 'string' ? h('p', {}, o.body) : o.body;
+  const box = h('div', { class: `dialog ${o.variant ? `dialog--${o.variant}` : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': `${id}-t`, tabindex: '-1' },
+    h('div', { class: 'dialog__head' }, h('h2', { class: 'dialog__title', id: `${id}-t` }, o.title)),
+    h('div', { class: 'dialog__body' }, body));
+  const overlay = h('div', { class: 'overlay' }, box);
+  let closed = false;
+
+  const close = () => {
+    if (closed) return; closed = true;
+    document.removeEventListener('keydown', onKey, true);
+    overlay.remove();
+    appEl?.removeAttribute('inert');
+    if (prev && document.contains(prev)) prev.focus();
+    o.onClose?.();
+  };
+  const actions = h('div', { class: 'dialog__actions' });
+  let first: HTMLElement | null = null;
+  for (const a of o.actions) {
+    const b = button(a.label, () => { if (!a.keepOpen) close(); a.onClick?.(); }, a.kind === 'primary' ? 'btn--primary' : a.kind === 'danger' ? 'btn--danger' : a.kind === 'ghost' ? 'btn--ghost' : '');
+    if (a.autofocus && !first) first = b;
+    actions.append(b);
+  }
+  box.append(actions);
+
+  function onKey(e: KeyboardEvent): void {
+    if (e.key === 'Escape' && o.dismissible !== false) { e.preventDefault(); e.stopPropagation(); close(); return; }
+    if (e.key !== 'Tab') return;
+    const items = Array.from(box.querySelectorAll<HTMLElement>(FOCUSABLE));
+    if (items.length === 0) { e.preventDefault(); return; }
+    const f = items[0]!, l = items[items.length - 1]!;
+    if (e.shiftKey && (document.activeElement === f || document.activeElement === box)) { e.preventDefault(); l.focus(); }
+    else if (!e.shiftKey && document.activeElement === l) { e.preventDefault(); f.focus(); }
+  }
+  document.addEventListener('keydown', onKey, true);
+  if (o.dismissible !== false) overlay.addEventListener('pointerdown', (e) => { if (e.target === overlay) close(); });
+
+  document.body.append(overlay);
+  appEl?.setAttribute('inert', '');
+  (first ?? box.querySelector<HTMLElement>(FOCUSABLE) ?? box).focus();
+  return { close, root: overlay };
+}
+
+export function confirmDialog(o: { title: string; message: string; confirmLabel: string; cancelLabel?: string; danger?: boolean; onConfirm: () => void }): DialogHandle {
+  return openDialog({
+    title: o.title, body: o.message,
+    actions: [
+      { label: o.cancelLabel ?? 'Batal', kind: 'ghost', autofocus: true },
+      { label: o.confirmLabel, kind: o.danger ? 'danger' : 'primary', onClick: o.onConfirm }
+    ]
+  });
+}
