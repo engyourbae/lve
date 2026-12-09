@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "notes": "Replace file paths here; keep semantic event keys stable. If a file is absent, use procedural fallback.",
+  "music": {
+    "menu": null,
+    "gameplay": null,
+    "boss": null,
+    "victory": null
+  },
+  "sfx": {
+    "ui_click": null,
+    "plant_place": null,
+    "plant_attack": null,
+    "projectile_hit": null,
+    "zombie_spawn": null,
+    "zombie_defeat": null,
+    "wave_warning": null,
+    "luti_o_ultimate": null
+  }
+}

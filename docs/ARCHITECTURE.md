@@ -1,0 +1,85 @@
+# Architecture and repository layout
+
+```text
+lve/
+├── .github/
+│   └── workflows/
+│       └── deploy.yml
+├── docs/
+│   ├── PRODUCT-BIBLE.md
+│   ├── ARCHITECTURE.md
+│   ├── ASSET-REGISTER.md
+│   ├── BALANCE.md
+│   ├── QA-MATRIX.md
+│   └── PROGRESS-LOG.md
+├── prompts/
+│   ├── 00-GLOBAL-RULES.md
+│   ├── 01-FOUNDATION.md
+│   ├── 02-ART-UI.md
+│   ├── 03-CORE-SIMULATION.md
+│   ├── 04-PLANTS.md
+│   ├── 05-ZOMBIES-AI.md
+│   ├── 06-LEVELS-PROGRESSION.md
+│   ├── 07-AUDIO-FX.md
+│   ├── 08-PWA-PERSISTENCE.md
+│   ├── 09-QA-BALANCING.md
+│   └── 10-POLISH-RELEASE.md
+├── public/
+│   ├── branding/
+│   │   └── engyourbae-logo-original.png
+│   ├── audio/
+│   │   ├── manifest.json
+│   │   ├── music/
+│   │   └── sfx/
+│   ├── icons/
+│   └── favicon.svg
+├── src/
+│   ├── app/                 # DOM UI, menus, settings, overlays
+│   ├── audio/               # Audio manifest, procedural audio, mixer
+│   ├── game/
+│   │   ├── scenes/          # Boot, preload, title, gameplay, results
+│   │   ├── systems/         # Grid, waves, combat, targeting, AI director
+│   │   ├── entities/
+│   │   │   ├── plants/
+│   │   │   └── zombies/
+│   │   └── data/            # Typed balance/config data
+│   ├── persistence/         # Save schema, migration, repository
+│   ├── styles/
+│   └── main.ts
+├── tests/
+├── index.html
+├── package.json
+├── tsconfig.json
+├── vite.config.ts
+├── .gitignore
+└── README.md
+```
+
+## Boundaries
+- `game/` owns simulation and rendering. It must not directly read/write localStorage.
+- `persistence/` owns serialization, schema validation, migrations, and save recovery.
+- `audio/` owns playback and asset fallback. Gameplay emits semantic audio events; it does not reference file paths.
+- `app/` owns DOM menus and accessibility semantics. Phaser canvas is not the only way to access settings.
+- `data/` owns plant/zombie/wave configuration and must be validated at startup/tests.
+- Scene files orchestrate systems; they must not become monoliths.
+
+## Core interfaces (target contracts)
+- `EntityId`: stable unique ID for runtime entity.
+- `GridCell`: `{ row: number; lane: number }`.
+- `Combatant`: health, maxHealth, team, active state.
+- `PlantDefinition` and `ZombieDefinition`: immutable typed configuration.
+- `GameEvent`: discriminated union for plant placed, projectile fired, hit, entity defeated, wave started/completed, resource changed, stage completed/failed.
+- `SaveData`: versioned schema with settings, unlocked stages, currency, achievements, and selected loadout.
+
+## Technical choices
+- Phaser 3 with TypeScript for the game canvas; confirm latest stable compatible version and pin it in the lockfile.
+- Vite for development/build.
+- `vite-plugin-pwa` for manifest and service worker.
+- Vitest for deterministic unit tests; Playwright for browser flows if available.
+- Use Chrome's current stable release for primary QA. Chrome is the runtime target, not a bundled custom Chromium binary.
+- Avoid browser-only experimental APIs unless feature-detected with a fallback.
+
+## Amendment 2026-12-09 (Stage 01)
+- Phaser **4.2.1** (npm `latest` dist-tag, verified) replaces the earlier "Phaser 3" wording. Phaser 3 final is 3.90.0 if a downgrade is ever needed.
+- Added: `src/app/{shell,SettingsPanel,settings,fallback,pwa}.ts`, `src/game/createGame.ts`, `src/game/scenes/BootScene.ts`, `src/game/data/config.ts`.
+- Service worker registers in production only, mode `prompt` (update waits until tabs close; update UI = Stage 08).
