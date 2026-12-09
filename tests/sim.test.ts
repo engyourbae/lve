@@ -31,7 +31,7 @@ describe('data tempur', () => {
     expect(() => validateMap(TEST_MAP, SIM.rows)).not.toThrow();
   });
   it('loadout dengan tanaman tanpa perilaku ditolak', () => {
-    expect(() => new Simulation({ map: mkMap(ONE_ZOMBIE, { loadout: ['lutio'] }), seed: 1 })).toThrow(/perilaku/);
+    expect(() => new Simulation({ map: mkMap(ONE_ZOMBIE, { loadout: ['tidakada' as never] }), seed: 1 })).toThrow(/perilaku/);
   });
 });
 
