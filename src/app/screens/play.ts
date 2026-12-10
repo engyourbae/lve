@@ -1,3 +1,4 @@
+import { guardOrientation } from '../ui/orientation';
 import { openEncyclopedia } from '../ui/encyclopedia';
 import type Phaser from 'phaser';
 import { PLANTS, type PlantId } from '../../game/data/plants';
@@ -142,13 +143,13 @@ export function playScreen(ctx: AppCtx, stage: StageDef): ScreenInstance {
     e.preventDefault();
     cards[(i + (e.key === 'ArrowRight' ? 1 : cards.length - 1)) % cards.length]!.el.focus();
   });
-  const collectBtn = button('Ambil Sun (S)', () => collectAll(), 'btn--tool', { 'aria-keyshortcuts': 'S' });
-  const removeBtn = button('Cabut (X)', () => toggleRemove(), 'btn--tool', { 'aria-pressed': 'false', 'aria-keyshortcuts': 'X' });
-  const bookBtn = button('Ensiklopedia', () => {
-    const wasPaused = sim().paused;
-    sim().setPaused(true);
-    track(openEncyclopedia(() => { dialog = null; if (!wasPaused) sim().setPaused(false); syncHud(); }));
-  }, 'btn--tool');
+  const collectBtn = button('☀ Ambil', () => collectAll(), 'btn--tool', { 'aria-label': 'Ambil Sun (S)', 'aria-keyshortcuts': 'S' });
+  const removeBtn = button('⛏ Cabut', () => toggleRemove(), 'btn--tool', { 'aria-label': 'Cabut (X)', 'aria-pressed': 'false', 'aria-keyshortcuts': 'X' });
+  const bookBtn = button('📖', () => {
+    const wasPaused = session.state.paused;
+    session.setPaused(true);
+    track(openEncyclopedia(() => { dialog = null; if (!wasPaused) session.setPaused(false); syncHud(); }));
+  }, 'btn--tool', { 'aria-label': 'Ensiklopedia' });
   const tools = h('div', { class: 'tools' }, detail, h('div', { class: 'tools__btns' }, collectBtn, removeBtn, bookBtn));
 
   function flashShort(): void {
@@ -275,7 +276,9 @@ export function playScreen(ctx: AppCtx, stage: StageDef): ScreenInstance {
     }
   }
 
-  const el = h('section', { class: 'play', 'aria-label': `Permainan ${stage.name}` }, hud, field, h('div', { class: 'tray-wrap' }, tools, tray));
+  const el = h('section', { class: 'play', 'aria-label': `Permainan ${stage.name}` }, h('div', { class: 'topbar' }, hud, tray, tools), field);
+  const offOrient = guardOrientation(el, session);
+
   return {
     el,
     focus: () => {
@@ -284,6 +287,7 @@ export function playScreen(ctx: AppCtx, stage: StageDef): ScreenInstance {
     },
     destroy: () => {
       destroyed = true;
+      offOrient();
       window.clearTimeout(endTimer); window.clearTimeout(bannerTimer); window.clearTimeout(shortTimer);
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('visibilitychange', onVisibility);

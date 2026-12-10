@@ -15,7 +15,7 @@ const MIN_CELL = 20;
 export function computeLayout(width: number, height: number): BoardLayout {
   const w = Math.max(1, width), h = Math.max(1, height);
   const totalCols = GRID.houseCols + GRID.cols + GRID.spawnCols;
-  const totalRows = GRID.rows + GRID.topPad + 0.35;
+  const totalRows = GRID.rows + GRID.topPad + 0.1;
   const cell = Math.max(MIN_CELL, Math.floor(Math.min(w / totalCols, h / totalRows)));
   const boardW = cell * GRID.cols, boardH = cell * GRID.rows;
   const left = (w - cell * totalCols) / 2;

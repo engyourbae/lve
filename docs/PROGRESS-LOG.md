@@ -37,3 +37,9 @@ Playtest: bot wins 8/8 seeds in ~200 s; idle player loses 8/8 (~115–150 s). Li
 ## Stage 04B
 - Ditambah: ensiklopedia, ID suara, efek cincin kemampuan, tanda lambat, indikator ultimate, tray geser di HP, tes per tanaman.
 - Belum: animasi sprite khusus per kemampuan, simulasi balance penuh, uji di perangkat.
+
+## Stage 05A (2026-12-10): layout landscape
+- Satu baris atas 56px, papan mengisi sisa layar, overlay "Putar HP kamu", manifest landscape, safe area.
+- Amandemen: pada perangkat sentuh, portrait 360x800 kini menampilkan overlay, bukan permainan.
+- Bukti: typecheck dan build lolos; 124/125 tes (gagal: folder prompts/ tidak ada di repo). Belum diuji di browser/HP.
+- Belum: Stage 05B (12 zombie dan AI).

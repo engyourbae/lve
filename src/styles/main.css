@@ -6,3 +6,22 @@
   .tray { display: flex; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scroll-snap-type: x proximity; }
   .tray > .card { flex: 0 0 72px; scroll-snap-align: start; }
 }
+
+/* Stage 05A: satu baris atas, papan mengisi sisa layar */
+.play{overflow:hidden;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+.topbar{display:flex;align-items:center;gap:6px;height:56px;flex:none;padding:0 6px;background:var(--c-surface);border-bottom:var(--border)}
+.topbar .hud{display:contents}
+.topbar .hud__sun{order:0;padding:0 10px;flex:none}
+.topbar .tray{order:1;flex:1;min-width:0;padding:2px;gap:4px;justify-content:flex-start}
+.topbar .hud__block{order:2;flex:0 0 64px}
+.topbar .hud__block:nth-of-type(n+3){display:none}
+.topbar .tools{order:3;flex:none;flex-wrap:nowrap}
+.topbar .tray__detail{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.topbar .tools__btns{padding:0;gap:4px}
+.topbar .btn--tool,.topbar .hud__pause{order:4;flex:none;min-width:44px;min-height:44px;padding:0 8px;margin:0;font-size:12px}
+.topbar .tray>.card{flex:0 0 60px;width:60px;height:52px;min-height:0;padding:1px;gap:0;justify-content:center}
+.topbar .card img{width:34px;height:34px}
+.topbar .card__name{display:none}
+.play__chip{display:none}
+.rotate{position:fixed;inset:0;z-index:1000;display:grid;place-content:center;justify-items:center;gap:12px;background:var(--c-bg);color:var(--c-text);font-size:1.5rem;font-weight:900}
+.rotate__icon{font-size:4rem}

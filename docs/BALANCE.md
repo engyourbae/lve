@@ -53,3 +53,6 @@ Statistik tanaman baru di src/game/data/combat.ts bersifat SEMENTARA (belum diuj
 
 ## Stage 04B
 Uji dominasi hanya membandingkan statistik (biaya, HP, DPS, jangkauan, multi-target), bukan hasil permainan. Angka masih sementara.
+
+## Stage 05A
+Tidak ada perubahan angka balance. Hanya geometri tampilan (topPad 0.9 -> 0.3).
