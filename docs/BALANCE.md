@@ -50,3 +50,6 @@ Evidence: scripted bot wins 8/8 seeds (~200 s); idle loses 8/8. Not tuned for fu
 
 ## Stage 04
 Statistik tanaman baru di src/game/data/combat.ts bersifat SEMENTARA (belum diuji balance).
+
+## Stage 04B
+Uji dominasi hanya membandingkan statistik (biaya, HP, DPS, jangkauan, multi-target), bukan hasil permainan. Angka masih sementara.

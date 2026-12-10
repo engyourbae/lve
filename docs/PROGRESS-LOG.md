@@ -33,3 +33,7 @@ Playtest: bot wins 8/8 seeds in ~200 s; idle player loses 8/8 (~115–150 s). Li
 - Selesai: perilaku 10 tanaman (data di combat.ts), slow, heal, splash, chain, ultimate Luti'o otomatis (cd 30 dtk, min. 3 zombie), Luti'o terbuka mulai gelombang 3.
 - Diuji: tests/plants.test.ts lewat tsx + shim vitest. Vitest asli, suite lama, build, dan browser BELUM dijalankan (tanpa node_modules/jaringan).
 - Belum: ensiklopedia, art/animasi khusus kemampuan, sound event ID, indikator cooldown ultimate, uji dominasi/balance.
+
+## Stage 04B
+- Ditambah: ensiklopedia, ID suara, efek cincin kemampuan, tanda lambat, indikator ultimate, tray geser di HP, tes per tanaman.
+- Belum: animasi sprite khusus per kemampuan, simulasi balance penuh, uji di perangkat.

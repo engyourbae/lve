@@ -1,2 +1,8 @@
 @import './tokens.css';
 @import './ui.css';
+
+/* Stage 04B: 10 kartu bisa digeser di layar sempit */
+@media (max-width: 720px) {
+  .tray { display: flex; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scroll-snap-type: x proximity; }
+  .tray > .card { flex: 0 0 72px; scroll-snap-align: start; }
+}

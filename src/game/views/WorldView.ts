@@ -1,3 +1,4 @@
+import { PLANT_COMBAT_BY_ID } from '../data/combat';
 import Phaser from 'phaser';
 import { PLANT_BY_ID } from '../data/plants';
 import { ZOMBIE_BY_ID } from '../data/zombies';
@@ -19,6 +20,8 @@ const hpColor = (r: number): number => (r > 0.6 ? 0x7ee081 : r > 0.3 ? 0xffd24a 
  * Lapisan tampilan simulasi: memetakan entitas Simulation → objek Phaser (aktor, proyektil, Sun, gerobak, bar HP).
  * Tidak memuat aturan permainan; hanya membaca keadaan sim dan bereaksi pada GameEvent.
  */
+const PLANT_TINT: Record<string, number> = { akarjerat: 0x7fbf5a, petirpandan: 0xffe94a, meriamnangka: 0xb9b84a, kabutmelati: 0xb48be0, lutio: 0x2fd3c0 };
+
 export class WorldView {
   private plants = new Map<EntityId, Actor>();
   private zombies = new Map<EntityId, Actor>();
@@ -28,6 +31,7 @@ export class WorldView {
   private danger: Phaser.GameObjects.Image[] = [];
   private flying: Flying[] = [];
   private bars: Phaser.GameObjects.Graphics;
+  private marks?: Phaser.GameObjects.Graphics;
   private layout!: BoardLayout;
   private sim!: Simulation;
 
@@ -109,6 +113,16 @@ export class WorldView {
         if (a) { a.play('die', now); this.fx.burst(a.px, a.py - l.cell * 0.4, { tint: 0x9bbf6a, count: 10, speed: l.cell * 1.3, size: l.cell * 0.3, life: 600 }, f.reduced); }
         break;
       }
+      case 'ability': {
+        const a = this.plants.get(e.id); if (!a) break;
+        a.play('attack', now);
+        const ult = e.kind === 'ultimate';
+        const color = ult ? 0xffd24a : e.kind === 'heal' ? 0x6ec6ff : PLANT_TINT[e.plant] ?? 0xffffff;
+        if (f.reduced) break;
+        const ring = this.scene.add.circle(a.px, a.py - l.cell * 0.4, l.cell * 0.3).setStrokeStyle(ult ? 8 : 4, color).setDepth(40);
+        this.scene.tweens.add({ targets: ring, scale: ult ? 12 : e.kind === 'heal' ? 4 : 2, alpha: 0, duration: ult ? 900 : 400, onComplete: () => ring.destroy() });
+        break;
+      }
       case 'sun-spawned': this.addSun(e.id); break;
       case 'sun-collected': {
         const img = this.suns.get(e.id); this.suns.delete(e.id);
@@ -181,6 +195,19 @@ export class WorldView {
     }
     // Proyektil
     for (const p of sim.projectiles.values()) this.projectiles.get(p.id)?.setPosition(l.x0 + p.x * l.cell, this.projY(p.row));
+    // Tanda lambat & cooldown ultimate
+    const m = (this.marks ??= this.scene.add.graphics().setDepth(36));
+    m.clear();
+    for (const z of sim.zombies.values()) {
+      if (z.life === 'alive' && z.slowLeft) m.lineStyle(3, 0x6ec6ff, 0.9).strokeEllipse(l.x0 + z.x * l.cell, this.foot(z.row), l.cell * 0.7, l.cell * 0.18);
+    }
+    for (const p of sim.plants.values()) {
+      const d = PLANT_COMBAT_BY_ID.get(p.plant);
+      if (p.life !== 'alive' || d?.kind !== 'strike' || !d.ult) continue;
+      const k = 1 - (p.ultTimer ?? 0) / d.ult.every, c = cellCenter(l, p.row, p.col);
+      m.lineStyle(4, k >= 1 ? 0xffd24a : 0x2fd3c0, 1).beginPath();
+      m.arc(c.x, c.y, l.cell * 0.46, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k).strokePath();
+    }
     // Zombie
     for (const z of sim.zombies.values()) {
       const a = this.zombies.get(z.id); if (!a) continue;
@@ -224,5 +251,5 @@ export class WorldView {
     this.bars.clear();
   }
 
-  destroy(): void { this.destroyViews(); this.bars.destroy(); }
+  destroy(): void { this.marks?.destroy(); this.destroyViews(); this.bars.destroy(); }
 }

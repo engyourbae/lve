@@ -1,3 +1,4 @@
+import { openEncyclopedia } from '../ui/encyclopedia';
 import type Phaser from 'phaser';
 import { PLANTS, type PlantId } from '../../game/data/plants';
 import { plantCooldown } from '../../game/data/combat';
@@ -143,7 +144,12 @@ export function playScreen(ctx: AppCtx, stage: StageDef): ScreenInstance {
   });
   const collectBtn = button('Ambil Sun (S)', () => collectAll(), 'btn--tool', { 'aria-keyshortcuts': 'S' });
   const removeBtn = button('Cabut (X)', () => toggleRemove(), 'btn--tool', { 'aria-pressed': 'false', 'aria-keyshortcuts': 'X' });
-  const tools = h('div', { class: 'tools' }, detail, h('div', { class: 'tools__btns' }, collectBtn, removeBtn));
+  const bookBtn = button('Ensiklopedia', () => {
+    const wasPaused = sim().paused;
+    sim().setPaused(true);
+    track(openEncyclopedia(() => { dialog = null; if (!wasPaused) sim().setPaused(false); syncHud(); }));
+  }, 'btn--tool');
+  const tools = h('div', { class: 'tools' }, detail, h('div', { class: 'tools__btns' }, collectBtn, removeBtn, bookBtn));
 
   function flashShort(): void {
     sunBox.classList.add('is-short');
