@@ -211,6 +211,7 @@ export class WorldView {
     // Zombie
     for (const z of sim.zombies.values()) {
       const a = this.zombies.get(z.id); if (!a) continue;
+      if (a.py !== this.foot(z.row)) { a.place(a.px, this.foot(z.row), a.displaySize); a.setDepth(10 + z.row + 0.2); }
       if (z.life === 'alive') { a.moveX(l.x0 + z.x * l.cell); a.setRest(z.eating !== null ? 'idle' : 'walk'); }
     }
     for (const a of this.plants.values()) a.update(now, f.reduced || frozen);

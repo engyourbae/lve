@@ -79,13 +79,36 @@ export interface ZombieCombatDef {
   speed: number;        // kolom/detik
   biteDamage: number;
   biteInterval: number; // detik
+  sfx: string;
+  ability?: ZombieAbility;
+  /** Kelemahan: pangkat efek slow (>1 = lebih lambat) dan pengali serangan area. */
+  slowPower?: number;
+  areaMult?: number;
 }
 
-/** Zombie placeholder peta uji: hanya statistik dasar. Kemampuan khusus = Stage 05. */
+export type ZombieAbility =
+  | { kind: 'shield' | 'armor'; hp: number }
+  | { kind: 'summon'; zid: ZombieId; every: number; max: number }
+  | { kind: 'switch'; atX: number }
+  | { kind: 'burrow'; stun: number }
+  | { kind: 'ranged'; range: number; damage: number; every: number }
+  | { kind: 'aura'; range: number; speed: number }
+  | { kind: 'rage'; below: number; mult: number }
+  | { kind: 'slam'; every: number; damage: number; stun: number; openMult: number };
+
 export const ZOMBIE_COMBAT: readonly ZombieCombatDef[] = [
-  { id: 'abdul', hp: 200, speed: 0.22, biteDamage: 15, biteInterval: 0.5 },
-  { id: 'udin', hp: 120, speed: 0.46, biteDamage: 15, biteInterval: 0.5 },
-  { id: 'joko', hp: 640, speed: 0.14, biteDamage: 40, biteInterval: 0.6 }
+  { id: 'abdul', sfx: 'zombie_abdul', hp: 200, speed: 0.22, biteDamage: 15, biteInterval: 0.5 },
+  { id: 'udin', sfx: 'zombie_udin', hp: 120, speed: 0.46, biteDamage: 15, biteInterval: 0.5, slowPower: 1.8 },
+  { id: 'budi', sfx: 'zombie_budi', hp: 200, speed: 0.2, biteDamage: 15, biteInterval: 0.5, ability: { kind: 'shield', hp: 250 } },
+  { id: 'joko', sfx: 'zombie_joko', hp: 640, speed: 0.14, biteDamage: 40, biteInterval: 0.6, slowPower: 1.5 },
+  { id: 'siti', sfx: 'zombie_siti', hp: 150, speed: 0.18, biteDamage: 10, biteInterval: 0.6, ability: { kind: 'summon', zid: 'abdul', every: 9, max: 2 } },
+  { id: 'roni', sfx: 'zombie_roni', hp: 220, speed: 0.24, biteDamage: 15, biteInterval: 0.5, ability: { kind: 'switch', atX: 6 } },
+  { id: 'dedi', sfx: 'zombie_dedi', hp: 240, speed: 0.2, biteDamage: 20, biteInterval: 0.5, ability: { kind: 'burrow', stun: 1.5 } },
+  { id: 'agus', sfx: 'zombie_agus', hp: 160, speed: 0.2, biteDamage: 10, biteInterval: 0.6, areaMult: 1.5, ability: { kind: 'ranged', range: 3, damage: 20, every: 2 } },
+  { id: 'tono', sfx: 'zombie_tono', hp: 220, speed: 0.16, biteDamage: 20, biteInterval: 0.5, areaMult: 2, ability: { kind: 'armor', hp: 400 } },
+  { id: 'pakrt', sfx: 'zombie_pakrt', hp: 420, speed: 0.17, biteDamage: 20, biteInterval: 0.5, ability: { kind: 'aura', range: 2, speed: 1.35 } },
+  { id: 'bangjago', sfx: 'zombie_bangjago', hp: 700, speed: 0.2, biteDamage: 30, biteInterval: 0.5, slowPower: 1.8, ability: { kind: 'rage', below: 0.5, mult: 1.5 } },
+  { id: 'boskampung', sfx: 'zombie_boskampung', hp: 1800, speed: 0.09, biteDamage: 40, biteInterval: 0.8, ability: { kind: 'slam', every: 8, damage: 150, stun: 2.5, openMult: 1.5 } },
 ];
 export const ZOMBIE_COMBAT_BY_ID: ReadonlyMap<ZombieId, ZombieCombatDef> = new Map(ZOMBIE_COMBAT.map((z) => [z.id, z]));
 

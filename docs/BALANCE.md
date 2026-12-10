@@ -56,3 +56,19 @@ Uji dominasi hanya membandingkan statistik (biaya, HP, DPS, jangkauan, multi-tar
 
 ## Stage 05A
 Tidak ada perubahan angka balance. Hanya geometri tampilan (topPad 0.9 -> 0.3).
+
+## Stage 05B zombie (angka awal, belum playtest)
+```
+{ id: 'abdul', sfx: 'zombie_abdul', hp: 200, speed: 0.22, biteDamage: 15, biteInterval: 0.5 },
+{ id: 'udin', sfx: 'zombie_udin', hp: 120, speed: 0.46, biteDamage: 15, biteInterval: 0.5, slowPower: 1.8 },
+{ id: 'budi', sfx: 'zombie_budi', hp: 200, speed: 0.2, biteDamage: 15, biteInterval: 0.5, ability: { kind: 'shield', hp: 250 } },
+{ id: 'joko', sfx: 'zombie_joko', hp: 640, speed: 0.14, biteDamage: 40, biteInterval: 0.6, slowPower: 1.5 },
+{ id: 'siti', sfx: 'zombie_siti', hp: 150, speed: 0.18, biteDamage: 10, biteInterval: 0.6, ability: { kind: 'summon', zid: 'abdul', every: 9, max: 2 } },
+{ id: 'roni', sfx: 'zombie_roni', hp: 220, speed: 0.24, biteDamage: 15, biteInterval: 0.5, ability: { kind: 'switch', atX: 6 } },
+{ id: 'dedi', sfx: 'zombie_dedi', hp: 240, speed: 0.2, biteDamage: 20, biteInterval: 0.5, ability: { kind: 'burrow', stun: 1.5 } },
+{ id: 'agus', sfx: 'zombie_agus', hp: 160, speed: 0.2, biteDamage: 10, biteInterval: 0.6, areaMult: 1.5, ability: { kind: 'ranged', range: 3, damage: 20, every: 2 } },
+{ id: 'tono', sfx: 'zombie_tono', hp: 220, speed: 0.16, biteDamage: 20, biteInterval: 0.5, areaMult: 2, ability: { kind: 'armor', hp: 400 } },
+{ id: 'pakrt', sfx: 'zombie_pakrt', hp: 420, speed: 0.17, biteDamage: 20, biteInterval: 0.5, ability: { kind: 'aura', range: 2, speed: 1.35 } },
+{ id: 'bangjago', sfx: 'zombie_bangjago', hp: 700, speed: 0.2, biteDamage: 30, biteInterval: 0.5, slowPower: 1.8, ability: { kind: 'rage', below: 0.5, mult: 1.5 } },
+{ id: 'boskampung', sfx: 'zombie_boskampung', hp: 1800, speed: 0.09, biteDamage: 40, biteInterval: 0.8, ability: { kind: 'slam', every: 8, damage: 150, stun: 2.5, openMult: 1.5 } },
+```

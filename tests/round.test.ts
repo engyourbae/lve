@@ -6,7 +6,7 @@ describe('ronde penuh peta uji (bot memakai API perintah publik)', () => {
     for (const seed of [1, 2, 3, 4, 5, 6]) {
       const win = playBot(seed, { strategy: 'balanced' });
       expect(win.status, `seed ${seed}`).toBe('won');
-      expect(win.stats.zombiesDefeated).toBe(25);
+      expect(win.stats.zombiesDefeated).toBeGreaterThanOrEqual(35); // Siti bisa memanggil tambahan
       const lose = playBot(seed, { strategy: 'idle' });
       expect(lose.status, `seed ${seed}`).toBe('lost');
     }

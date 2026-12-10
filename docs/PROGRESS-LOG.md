@@ -43,3 +43,6 @@ Playtest: bot wins 8/8 seeds in ~200 s; idle player loses 8/8 (~115–150 s). Li
 - Amandemen: pada perangkat sentuh, portrait 360x800 kini menampilkan overlay, bukan permainan.
 - Bukti: typecheck dan build lolos; 124/125 tes (gagal: folder prompts/ tidak ada di repo). Belum diuji di browser/HP.
 - Belum: Stage 05B (12 zombie dan AI).
+
+## Stage 05B (2026-12-10)
+12 zombie data-driven + kemampuan, kelemahan, ID suara (file audio di Stage 07). Siluet/animasi memakai yang sudah ada. Peta uji menjadi 8 gelombang.

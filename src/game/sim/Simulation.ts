@@ -226,9 +226,51 @@ export class Simulation {
       const row = s.row ?? this.rng.int(SIM.rows);
       const id = this.nextId++;
       this.zombies.set(id, { id, zid: s.zid, row, x: SIM.spawnX, hp: def.hp, maxHp: def.hp, life: 'alive', dyingLeft: 0, eating: null, biteTimer: 0, wave: s.wave });
+      this.initZombie(this.zombies.get(id)!);
       this.waveSpawned[s.wave - 1]!++; this.waveAlive[s.wave - 1]!++;
       this.emit({ type: 'zombie-spawned', id, zid: s.zid, row, wave: s.wave });
     }
+  }
+
+  private initZombie(z: ZombieEntity): void {
+    const a = ZOMBIE_COMBAT_BY_ID.get(z.zid)!.ability;
+    if (a?.kind === 'shield' || a?.kind === 'armor') z.guardHp = a.hp;
+    if (a?.kind === 'summon' || a?.kind === 'slam' || a?.kind === 'ranged') z.cd = a.every;
+  }
+
+  /** Kemampuan berbasis waktu/posisi. */
+  private useAbility(z: ZombieEntity, dt: number): void {
+    const a = ZOMBIE_COMBAT_BY_ID.get(z.zid)!.ability;
+    if (!a || z.x > SIM.targetableX) return;
+    if (a.kind === 'switch' && !z.uses && z.x <= a.atX) {
+      z.uses = 1;
+      const up = z.row === SIM.rows - 1 || (z.row > 0 && this.rng.int(2) === 0);
+      z.row += up ? -1 : 1; z.eating = null;
+      return;
+    }
+    if (a.kind !== 'summon' && a.kind !== 'slam' && a.kind !== 'ranged') return;
+    z.cd = Math.max(0, (z.cd ?? a.every) - dt);
+    if (z.cd > 0) return;
+    if (a.kind === 'summon') {
+      if ((z.uses ?? 0) >= a.max) return;
+      const def = ZOMBIE_COMBAT_BY_ID.get(a.zid)!;
+      const id = this.nextId++;
+      const c: ZombieEntity = { id, zid: a.zid, row: z.row, x: Math.min(SIM.spawnX, z.x + 0.8), hp: def.hp, maxHp: def.hp, life: 'alive', dyingLeft: 0, eating: null, biteTimer: 0, wave: z.wave };
+      this.zombies.set(id, c);
+      this.waveAlive[z.wave - 1]!++;
+      z.uses = (z.uses ?? 0) + 1; z.cd = a.every;
+      this.emit({ type: 'zombie-spawned', id, zid: a.zid, row: z.row, wave: z.wave });
+      return;
+    }
+    const reach = a.kind === 'ranged' ? a.range : 1;
+    const target = [...this.plants.values()]
+      .filter((p) => p.life === 'alive' && p.row === z.row && p.col <= z.x && z.x - (p.col + 1) <= reach)
+      .sort((m, n) => n.col - m.col)[0];
+    if (!target) return;
+    z.cd = a.every;
+    if (a.kind === 'slam') z.stun = a.stun;
+    this.emit({ type: 'zombie-bite', id: z.id, plant: target.id, damage: a.damage });
+    this.damagePlant(target, a.damage, z.id);
   }
 
   private hasTarget(p: PlantEntity): boolean {
@@ -277,7 +319,7 @@ export class Simulation {
       if (p.ultTimer <= 0 && all.length >= def.ult.minTargets) {
         p.ultTimer = def.ult.every;
         this.emit({ type: 'ability', id: p.id, plant: p.plant, kind: 'ultimate' });
-        for (const z of all) this.damageZombie(z, def.ult.damage, 'projectile');
+        for (const z of all) this.damageZombie(z, def.ult.damage, 'projectile', true);
       }
     }
     p.timer = Math.max(0, p.timer - dt);
@@ -290,7 +332,7 @@ export class Simulation {
     this.emit({ type: 'ability', id: p.id, plant: p.plant, kind: 'attack' });
     for (const z of hits) {
       if (def.slow) { z.slow = Math.min(def.slow, z.slowLeft ? z.slow ?? 1 : 1); z.slowLeft = Math.max(z.slowLeft ?? 0, def.slowTime ?? 0); }
-      this.damageZombie(z, def.damage, 'projectile');
+      this.damageZombie(z, def.damage, 'projectile', true);
     }
   }
 
@@ -314,8 +356,19 @@ export class Simulation {
     }
   }
 
-  private damageZombie(z: ZombieEntity, amount: number, by: 'projectile' | 'guard'): void {
+  private damageZombie(z: ZombieEntity, amount: number, by: 'projectile' | 'guard', area = false): void {
     if (z.life !== 'alive') return;
+    const def = ZOMBIE_COMBAT_BY_ID.get(z.zid)!;
+    const a = def.ability;
+    if (by !== 'guard') {
+      if (area) amount *= def.areaMult ?? 1;
+      if (a?.kind === 'slam' && z.stun) amount *= a.openMult;
+      // perisai hanya menahan tembakan lurus; armor menahan semuanya
+      if (z.guardHp && (a?.kind === 'armor' || !area)) {
+        const blocked = Math.min(z.guardHp, amount);
+        z.guardHp -= blocked; amount -= blocked;
+      }
+    }
     const dealt = Math.min(amount, z.hp);
     z.hp -= dealt;
     this.emit({ type: 'zombie-damaged', id: z.id, amount: dealt, by });
@@ -344,20 +397,30 @@ export class Simulation {
       if (z.life !== 'alive') continue;
       const def = ZOMBIE_COMBAT_BY_ID.get(z.zid)!;
       if (z.slowLeft) z.slowLeft = Math.max(0, z.slowLeft - dt);
+      if (z.stun) { z.stun = Math.max(0, z.stun - dt); continue; }
+      this.useAbility(z, dt);
+      if (z.stun) continue;
+      const a = def.ability;
+      const rage = a?.kind === 'rage' && z.hp <= z.maxHp * a.below ? a.mult : 1;
       const col = Math.floor(z.x);
       const pid = this.grid.get(z.row, col);
       const plant = pid === undefined ? undefined : this.plants.get(pid);
       if (plant && plant.life === 'alive' && z.x - col <= SIM.biteReach) {
+        if (a?.kind === 'burrow' && !z.uses) {
+          z.uses = 1; z.stun = a.stun; z.x = col - 0.05; z.eating = null;
+          continue;
+        }
         if (z.eating !== plant.id) { z.eating = plant.id; z.biteTimer = def.biteInterval * 0.5; }
         z.biteTimer -= dt;
         while (z.biteTimer <= 0 && plant.life === 'alive') {
           z.biteTimer += def.biteInterval;
-          this.emit({ type: 'zombie-bite', id: z.id, plant: plant.id, damage: def.biteDamage });
-          this.damagePlant(plant, def.biteDamage, z.id);
+          this.emit({ type: 'zombie-bite', id: z.id, plant: plant.id, damage: def.biteDamage * rage });
+          this.damagePlant(plant, def.biteDamage * rage, z.id);
         }
       } else {
         z.eating = null;
-        z.x -= def.speed * dt * (z.slowLeft ? z.slow ?? 1 : 1);
+        const slow = z.slowLeft ? (z.slow ?? 1) ** (def.slowPower ?? 1) : 1;
+        z.x -= def.speed * dt * slow * rage * this.auraSpeed(z);
       }
       const g = this.guards[z.row]!;
       if (z.x <= SIM.guardTriggerX && g.state === 'ready') {
@@ -370,6 +433,14 @@ export class Simulation {
         return;
       }
     }
+  }
+
+  private auraSpeed(z: ZombieEntity): number {
+    for (const o of this.zombies.values()) {
+      const a = ZOMBIE_COMBAT_BY_ID.get(o.zid)!.ability;
+      if (o !== z && o.life === 'alive' && a?.kind === 'aura' && Math.abs(o.row - z.row) <= 1 && Math.abs(o.x - z.x) <= a.range) return a.speed;
+    }
+    return 1;
   }
 
   private updateGuards(dt: number): void {
@@ -424,7 +495,7 @@ export class Simulation {
     const parts = [
       this.tick, this.sun, this.status, this.paused ? 1 : 0, this.rng.state, this.waveStarted,
       ...[...this.plants.values()].flatMap((p) => ['P', p.id, p.plant, p.row, p.col, p.hp, p.life, r(p.timer), r(p.ultTimer ?? 0)]),
-      ...[...this.zombies.values()].flatMap((z) => ['Z', z.id, z.zid, z.row, r(z.x), z.hp, z.life, z.eating ?? 0, r(z.slowLeft ?? 0)]),
+      ...[...this.zombies.values()].flatMap((z) => ['Z', z.id, z.zid, z.row, r(z.x), z.hp, z.life, z.eating ?? 0, r(z.slowLeft ?? 0), z.guardHp ?? 0, r(z.cd ?? 0), z.uses ?? 0, r(z.stun ?? 0)]),
       ...[...this.projectiles.values()].flatMap((p) => ['B', p.id, p.row, r(p.x)]),
       ...[...this.suns.values()].flatMap((s) => ['S', s.id, s.value, r(s.x), r(s.y), r(s.age)]),
       ...this.guards.flatMap((g) => ['G', g.state, r(g.x)]),

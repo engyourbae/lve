@@ -8,7 +8,7 @@ export interface BotResult { status: string; time: number; stats: Simulation['st
 /** Bot sederhana yang memainkan peta uji lewat API perintah publik (seperti pemain): kumpulkan Sun, tanam. */
 export function playBot(seed: number, opts: { strategy: 'balanced' | 'idle'; maxSeconds?: number }): BotResult {
   const sim = new Simulation({ map: TEST_MAP, seed });
-  const max = (opts.maxSeconds ?? 400) / SIM.step;
+  const max = (opts.maxSeconds ?? 600) / SIM.step;
   const lanes = [2, 1, 3, 0, 4];
   const tryPlace = (p: PlantId, r: number, c: number) => sim.cooldownLeft(p) <= 0 && sim.canAfford(p) && sim.grid.isEmpty(r, c) && sim.place(p, r, c).ok;
   for (let t = 0; t < max && sim.status === 'running'; t++) {
@@ -23,7 +23,7 @@ export function playBot(seed: number, opts: { strategy: 'balanced' | 'idle'; max
     const order = [...lanes].sort((a, b) => (threat[b] ?? 0) - (threat[a] ?? 0));
     for (const r of order) {
       const shooters = [...sim.plants.values()].filter((p) => p.plant === 'barabiji' && p.row === r).length;
-      if (shooters < 2 && tryPlace('barabiji', r, shooters === 0 ? 1 : 2)) break;
+      if (shooters < 4 && tryPlace('barabiji', r, shooters + 1)) break;
     }
     for (const r of order) if (threat[r]! > 0 && tryPlace('pakuperisai', r, 5)) break;
     void plantCooldown;

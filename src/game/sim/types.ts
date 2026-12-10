@@ -21,6 +21,7 @@ export interface ZombieEntity {
   hp: number; maxHp: number; life: Lifecycle; dyingLeft: number;
   eating: EntityId | null; biteTimer: number; wave: number;
   slowLeft?: number; slow?: number;
+  guardHp?: number; cd?: number; uses?: number; stun?: number;
 }
 
 export interface ProjectileEntity {

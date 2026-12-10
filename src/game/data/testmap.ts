@@ -17,6 +17,9 @@ export const TEST_MAP: SimMapDef = {
     { at: 50, spawns: [{ zid: 'abdul', count: 2, gap: 4 }, { zid: 'udin', count: 1, gap: 0 }] },
     { at: 84, spawns: [{ zid: 'abdul', count: 3, gap: 3 }, { zid: 'udin', count: 2, gap: 3 }] },
     { at: 120, spawns: [{ zid: 'abdul', count: 3, gap: 2.5 }, { zid: 'udin', count: 2, gap: 2.5 }, { zid: 'joko', count: 1, gap: 0 }] },
-    { at: 158, big: true, spawns: [{ zid: 'abdul', count: 4, gap: 2 }, { zid: 'udin', count: 3, gap: 2 }, { zid: 'joko', count: 2, gap: 2 }] }
+    { at: 158, big: true, spawns: [{ zid: 'abdul', count: 4, gap: 2 }, { zid: 'udin', count: 3, gap: 2 }, { zid: 'joko', count: 2, gap: 2 }] },
+    { at: 200, spawns: [{ zid: 'budi', count: 2, gap: 4 }, { zid: 'siti', count: 1, gap: 4 }, { zid: 'roni', count: 1, gap: 0 }] },
+    { at: 240, spawns: [{ zid: 'dedi', count: 1, gap: 4 }, { zid: 'agus', count: 1, gap: 4 }, { zid: 'tono', count: 1, gap: 0 }] },
+    { at: 285, big: true, spawns: [{ zid: 'pakrt', count: 1, gap: 3 }, { zid: 'bangjago', count: 1, gap: 6 }, { zid: 'boskampung', count: 1, gap: 0 }] }
   ]
 };
