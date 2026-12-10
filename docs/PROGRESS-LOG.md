@@ -46,3 +46,6 @@ Playtest: bot wins 8/8 seeds in ~200 s; idle player loses 8/8 (~115–150 s). Li
 
 ## Stage 05B (2026-12-10)
 12 zombie data-driven + kemampuan, kelemahan, ID suara (file audio di Stage 07). Siluet/animasi memakai yang sudah ada. Peta uji menjadi 8 gelombang.
+
+## Perbaikan 05 (2026-12-10)
+Header aplikasi disembunyikan saat bermain (bentrok kelas .topbar), kanvas dirender sesuai devicePixelRatio. Diverifikasi lewat screenshot Chromium 844x350 dpr 2.75.

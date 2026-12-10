@@ -71,7 +71,9 @@ export class BattlefieldScene extends Phaser.Scene {
   private build(): void {
     this.clearBuilt();
     const env = this.session.stage.env;
-    this.layout = computeLayout(this.scale.width, this.scale.height);
+    const dpr = (this.registry.get('dpr') as number | undefined) ?? 1;
+    this.cameras.main.setOrigin(0, 0).setZoom(dpr);
+    this.layout = computeLayout(this.scale.width / dpr, this.scale.height / dpr);
     const l = this.layout;
 
     this.bgKey = `bg:${++this.bgN}`;
@@ -134,18 +136,18 @@ export class BattlefieldScene extends Phaser.Scene {
   }
 
   // ===== Input =====
-  private onMove(p: Phaser.Input.Pointer): void { this.pointer = { x: p.x, y: p.y, active: true }; }
+  private onMove(p: Phaser.Input.Pointer): void { this.pointer = { x: p.worldX, y: p.worldY, active: true }; }
   private onOut(): void { this.pointer.active = false; }
 
   private onDown(p: Phaser.Input.Pointer): void {
-    this.pointer = { x: p.x, y: p.y, active: true };
+    this.pointer = { x: p.worldX, y: p.worldY, active: true };
     const sess = this.session;
     if (sess.state.paused || sess.sim.status !== 'running') return;
     // 1) Sun selalu diprioritaskan (klik/ketuk di atas Sun mengumpulkannya)
-    const sunId = this.world.sunAt(p.x, p.y);
+    const sunId = this.world.sunAt(p.worldX, p.worldY);
     if (sunId !== null) { sess.sim.collectSun(sunId); return; }
     // 2) Aksi pada petak: tanam / cabut
-    const c = pointToCell(this.layout, p.x, p.y);
+    const c = pointToCell(this.layout, p.worldX, p.worldY);
     if (!sess.state.selectedPlant && sess.state.tool !== 'remove') return;
     if (!c) { sess.emit('notice', 'Arahkan ke petak kebun'); return; }
     sess.actAt(c.row, c.col);

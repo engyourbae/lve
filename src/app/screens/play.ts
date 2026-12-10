@@ -276,7 +276,7 @@ export function playScreen(ctx: AppCtx, stage: StageDef): ScreenInstance {
     }
   }
 
-  const el = h('section', { class: 'play', 'aria-label': `Permainan ${stage.name}` }, h('div', { class: 'topbar' }, hud, tray, tools), field);
+  const el = h('section', { class: 'play', 'aria-label': `Permainan ${stage.name}` }, h('div', { class: 'hudbar' }, hud, tray, tools), field);
   const offOrient = guardOrientation(el, session);
 
   return {
