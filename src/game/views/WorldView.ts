@@ -8,6 +8,8 @@ import type { Simulation } from '../sim/Simulation';
 import type { EntityId, GameEvent } from '../sim/types';
 import { cellCenter, cellRect, type BoardLayout } from '../systems/layout';
 import type { FxPool } from '../systems/fxPool';
+import { ZombieFx } from './ZombieFx';
+import { ZOMBIE_COMBAT_BY_ID } from '../data/combat';
 
 interface Flying { img: Phaser.GameObjects.Image; t: number; x0: number; y0: number; s0: number }
 export interface ViewFlags { reduced: boolean }
@@ -34,14 +36,20 @@ export class WorldView {
   private marks?: Phaser.GameObjects.Graphics;
   private layout!: BoardLayout;
   private sim!: Simulation;
+  private zfx: ZombieFx;
+  private stones: { img: Phaser.GameObjects.Image; t: number; x0: number; y0: number; x1: number; y1: number }[] = [];
 
   constructor(private scene: Phaser.Scene, private fx: FxPool) {
     this.bars = scene.add.graphics().setDepth(35);
+    this.zfx = new ZombieFx(scene, fx);
   }
 
   get counts(): { plants: number; zombies: number; projectiles: number; suns: number; flying: number } {
     return { plants: this.plants.size, zombies: this.zombies.size, projectiles: this.projectiles.size, suns: this.suns.size, flying: this.flying.length };
   }
+
+  /** Posisi gerobak pengaman saat siaga: di teras, tepat di kiri petak pertama. */
+  private cartHome(): number { const l = this.layout; return l.x0 - Math.min(l.cw * 0.62, l.houseW * 0.3); }
 
   private foot(row: number): number { const rc = cellRect(this.layout, row, 0); return rc.y + rc.h * 0.94; }
 
@@ -51,8 +59,8 @@ export class WorldView {
     this.sim = sim; this.layout = layout;
     const l = layout;
     for (let r = 0; r < SIM.rows; r++) {
-      const g = this.scene.add.image(l.x0 - l.houseW * 0.55, this.foot(r), 'fx:cart').setOrigin(0.5, 0.92).setDepth(10 + r + 0.4);
-      g.setDisplaySize(l.cell * 0.95, l.cell * 0.95 * (72 / 112));
+      const g = this.scene.add.image(this.cartHome(), this.foot(r), 'fx:cart').setOrigin(0.5, 0.92).setDepth(10 + r + 0.4);
+      const cwid = Math.min(l.cw * 0.92, l.cell * 1.1, l.houseW * 0.5); g.setDisplaySize(cwid, cwid * (72 / 112));
       this.guards.push(g);
       const d = this.scene.add.image(l.x0 + l.cell * 0.28, this.foot(r) - l.cell * 0.62, 'fx:danger').setDepth(36).setVisible(false);
       d.setDisplaySize(l.cell * 0.34, l.cell * 0.34);
@@ -68,7 +76,7 @@ export class WorldView {
     const l = this.layout;
     const a = new Actor(this.scene, { kind: 'plant', id: plant, anim: d.anim, hitbox: d.hitbox }, now);
     const c = cellCenter(l, row, col);
-    a.place(c.x, this.foot(row), l.cell * 1.12 * (plant === 'lutio' ? 1.12 : 1));
+    a.place(c.x, this.foot(row), l.cell * 1.3 * (plant === 'lutio' ? 1.1 : 1));
     a.setDepth(10 + row);
     if (dying) a.play('die', now);
     this.plants.set(id, a);
@@ -79,7 +87,7 @@ export class WorldView {
     const l = this.layout;
     const z = this.sim.zombies.get(id);
     const a = new Actor(this.scene, { kind: 'zombie', id: zid, anim: d.anim, hitbox: d.hitbox, walkPeriod: d.walkPeriod }, now);
-    a.place(l.x0 + (z?.x ?? SIM.spawnX) * l.cell, this.foot(row), l.cell * 1.12 * d.displayScale);
+    a.place(l.x0 + (z?.x ?? SIM.spawnX) * l.cw, this.foot(row), l.cell * 1.25 * d.displayScale);
     a.setDepth(10 + row + 0.2);
     if (dying) a.play('die', now);
     this.zombies.set(id, a);
@@ -134,26 +142,40 @@ export class WorldView {
       }
       case 'sun-expired': { const img = this.suns.get(e.id); this.suns.delete(e.id); img?.destroy(); break; }
       case 'projectile-fired': {
-        const img = this.scene.add.image(l.x0 + e.x * l.cell, this.projY(e.row), 'fx:seed').setDepth(10 + e.row + 0.5);
-        img.setDisplaySize(l.cell * 0.36, l.cell * 0.36 * 0.6);
+        const img = this.scene.add.image(l.x0 + e.x * l.cw, this.projY(e.row), 'fx:seed').setDepth(10 + e.row + 0.5);
+        img.setDisplaySize(l.cell * 0.5, l.cell * 0.5 * (28 / 48));
         this.projectiles.set(e.id, img);
         const owner = this.plants.get(e.from); owner?.play('attack', now);
         break;
       }
       case 'projectile-hit': case 'projectile-expired': {
         const img = this.projectiles.get(e.id); this.projectiles.delete(e.id); img?.destroy();
-        if (e.type === 'projectile-hit') this.fx.burst(l.x0 + e.x * l.cell, this.projY(e.row), { tint: 0xff9a4a, count: 5, speed: l.cell * 0.9, size: l.cell * 0.2, life: 300 }, f.reduced);
+        if (e.type === 'projectile-hit') this.fx.burst(l.x0 + e.x * l.cw, this.projY(e.row), { tint: 0xffb347, count: 8, speed: l.cell * 1.3, size: l.cell * 0.3, life: 360 }, f.reduced);
         break;
       }
       case 'zombie-spawned': this.addZombie(e.id, e.zid, e.row, now); break;
       case 'zombie-damaged': if (e.by === 'projectile') this.zombies.get(e.id)?.play('hurt', now); break;
-      case 'zombie-bite': this.zombies.get(e.id)?.play('attack', now); break;
+      case 'zombie-bite': {
+        const za = this.zombies.get(e.id); za?.play('attack', now);
+        const ab = za ? ZOMBIE_COMBAT_BY_ID.get(this.sim.zombies.get(e.id)?.zid as never)?.ability : undefined;
+        const target = this.plants.get(e.plant);
+        if (za && target && ab?.kind === 'ranged' && !f.reduced && this.stones.length < 6) { // Agus melontarkan batu
+          const img = this.scene.add.image(za.px, za.py - l.cell * 0.7, 'fx:puff').setTint(0x8a7a66).setDepth(42).setDisplaySize(l.cell * 0.22, l.cell * 0.22);
+          this.stones.push({ img, t: 0, x0: za.px, y0: za.py - l.cell * 0.7, x1: target.px, y1: target.py - l.cell * 0.5 });
+        }
+        if (za && ab?.kind === 'slam') { // hentakan Bos Kampung
+          this.zfx.ring(za.px, za.py, l.cw * 2.6, 0xffd24a, 650); this.zfx.ring(za.px, za.py, l.cw * 1.7, 0xff6a3a, 480);
+          this.fx.burst(za.px, za.py, { tint: 0xd8c08a, count: 14, speed: l.cell * 2, size: l.cell * 0.34, life: 600, gravity: l.cell * 2 }, f.reduced);
+        }
+        break;
+      }
       case 'zombie-defeated': {
         const a = this.zombies.get(e.id);
         if (a) { a.play('die', now); this.fx.burst(a.px, a.py - l.cell * 0.45, { tint: e.by === 'guard' ? 0xffd24a : 0xcfe8b0, count: 12, speed: l.cell * 1.5, size: l.cell * 0.36, life: 650 }, f.reduced); }
         break;
       }
       case 'entity-removed': {
+        if (e.kind === 'zombie') this.zfx.forget(e.id);
         const m = e.kind === 'zombie' ? this.zombies : this.plants;
         const a = m.get(e.id); m.delete(e.id); a?.destroy();
         break;
@@ -170,7 +192,7 @@ export class WorldView {
     const r = Math.max(l.cell * 0.5, SIM.sunPickRadius * l.cell, 26);
     let best: EntityId | null = null, bd = r * r;
     for (const s of this.sim.suns.values()) {
-      const dx = l.x0 + s.x * l.cell - px, dy = l.y0 + s.y * l.cell - py, d = dx * dx + dy * dy;
+      const dx = l.x0 + s.x * l.cw - px, dy = l.y0 + s.y * l.cell - py, d = dx * dx + dy * dy;
       if (d <= bd) { bd = d; best = s.id; }
     }
     return best;
@@ -184,22 +206,22 @@ export class WorldView {
       const img = this.suns.get(s.id); if (!img) continue;
       const pulse = f.reduced ? 1 : 1 + 0.06 * Math.sin(now / 240 + s.id);
       const fade = s.age > s.fall + s.life - 2 ? 0.45 + 0.55 * Math.abs(Math.sin(now / 90)) : 1;
-      img.setPosition(l.x0 + s.x * l.cell, l.y0 + s.y * l.cell).setScale((l.cell * 0.78 / 96) * pulse).setAlpha(f.reduced ? 1 : fade);
+      img.setPosition(l.x0 + s.x * l.cw, l.y0 + s.y * l.cell).setScale((l.cell * 0.78 / 96) * pulse).setAlpha(f.reduced ? 1 : fade);
     }
     for (let i = this.flying.length - 1; i >= 0; i--) {
       const fl = this.flying[i]!;
       fl.t += frozen ? 0 : dtMs;
       const k = Math.min(1, fl.t / FLY_MS), e = 1 - (1 - k) * (1 - k);
-      fl.img.setPosition(fl.x0 + (28 - fl.x0) * e, fl.y0 + (10 - fl.y0) * e).setScale(fl.s0 * (1 - 0.6 * e)).setAlpha(1 - 0.3 * e);
+      fl.img.setPosition(fl.x0 + (this.layout.hudTop * 0.6 - fl.x0) * e, fl.y0 + (this.layout.hudTop * 0.55 - fl.y0) * e).setScale(fl.s0 * (1 - 0.6 * e)).setAlpha(1 - 0.3 * e);
       if (k >= 1) { fl.img.destroy(); this.flying.splice(i, 1); }
     }
     // Proyektil
-    for (const p of sim.projectiles.values()) this.projectiles.get(p.id)?.setPosition(l.x0 + p.x * l.cell, this.projY(p.row));
+    for (const p of sim.projectiles.values()) this.projectiles.get(p.id)?.setPosition(l.x0 + p.x * l.cw, this.projY(p.row));
     // Tanda lambat & cooldown ultimate
     const m = (this.marks ??= this.scene.add.graphics().setDepth(36));
     m.clear();
     for (const z of sim.zombies.values()) {
-      if (z.life === 'alive' && z.slowLeft) m.lineStyle(3, 0x6ec6ff, 0.9).strokeEllipse(l.x0 + z.x * l.cell, this.foot(z.row), l.cell * 0.7, l.cell * 0.18);
+      if (z.life === 'alive' && z.slowLeft) m.lineStyle(3, 0x6ec6ff, 0.9).strokeEllipse(l.x0 + z.x * l.cw, this.foot(z.row), l.cell * 0.7, l.cell * 0.18);
     }
     for (const p of sim.plants.values()) {
       const d = PLANT_COMBAT_BY_ID.get(p.plant);
@@ -211,8 +233,17 @@ export class WorldView {
     // Zombie
     for (const z of sim.zombies.values()) {
       const a = this.zombies.get(z.id); if (!a) continue;
-      if (a.py !== this.foot(z.row)) { a.place(a.px, this.foot(z.row), a.displaySize); a.setDepth(10 + z.row + 0.2); }
-      if (z.life === 'alive') { a.moveX(l.x0 + z.x * l.cell); a.setRest(z.eating !== null ? 'idle' : 'walk'); }
+      if (z.life === 'alive') {
+        a.moveX(l.x0 + z.x * l.cw); a.setRest(z.eating !== null || (z.stun ?? 0) > 0 ? 'idle' : 'walk');
+        this.zfx.update(z, a, l, (r) => this.foot(r), now, dtMs, f.reduced);
+      }
+    }
+    this.zfx.draw(m, sim.zombies.values(), (id) => this.zombies.get(id), l, now, f.reduced);
+    this.zfx.tick(frozen ? 0 : dtMs, l, frozen);
+    for (let i = this.stones.length - 1; i >= 0; i--) {
+      const st = this.stones[i]!; st.t += frozen ? 0 : dtMs; const k = Math.min(1, st.t / 320);
+      st.img.setPosition(st.x0 + (st.x1 - st.x0) * k, st.y0 + (st.y1 - st.y0) * k - Math.sin(Math.PI * k) * l.cell * 0.5);
+      if (k >= 1) { st.img.destroy(); this.stones.splice(i, 1); }
     }
     for (const a of this.plants.values()) a.update(now, f.reduced || frozen);
     for (const a of this.zombies.values()) a.update(now, f.reduced || frozen);
@@ -220,7 +251,7 @@ export class WorldView {
     for (const g of sim.guards) {
       const img = this.guards[g.row]; if (!img) continue;
       if (g.state === 'spent') img.setVisible(false);
-      else img.setVisible(true).setX(g.state === 'ready' ? l.x0 - l.houseW * 0.55 : l.x0 + g.x * l.cell);
+      else img.setVisible(true).setX(g.state === 'ready' ? this.cartHome() : l.x0 + g.x * l.cw);
     }
     // Penanda bahaya lajur
     const threats = sim.laneThreats();
@@ -250,7 +281,8 @@ export class WorldView {
     this.guards.forEach((g) => g.destroy()); this.guards = [];
     this.danger.forEach((g) => g.destroy()); this.danger = [];
     this.bars.clear();
+    this.zfx.clear(); this.stones.forEach((t) => t.img.destroy()); this.stones = [];
   }
 
-  destroy(): void { this.marks?.destroy(); this.destroyViews(); this.bars.destroy(); }
+  destroy(): void { this.zfx.destroy(); this.marks?.destroy(); this.destroyViews(); this.bars.destroy(); }
 }

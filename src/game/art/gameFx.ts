@@ -13,23 +13,25 @@ const mk = (w: number, h: number, draw: (c: Ctx) => void): HTMLCanvasElement => 
 export function renderGameFxTextures(): Record<string, HTMLCanvasElement> {
   return {
     'fx:sun': mk(96, 96, (c) => {
-      const g = c.createRadialGradient(48, 48, 6, 48, 48, 46);
-      g.addColorStop(0, 'rgba(255,240,150,0.95)'); g.addColorStop(0.55, 'rgba(255,200,60,0.45)'); g.addColorStop(1, 'rgba(255,190,40,0)');
+      const g = c.createRadialGradient(48, 48, 6, 48, 48, 47);
+      g.addColorStop(0, 'rgba(255,245,160,1)'); g.addColorStop(0.5, 'rgba(255,205,60,0.6)'); g.addColorStop(1, 'rgba(255,190,40,0)');
       c.fillStyle = g; c.fillRect(0, 0, 96, 96);
-      c.strokeStyle = '#ffb300'; c.lineWidth = 4;
-      for (let i = 0; i < 10; i++) {
-        const a = (i / 10) * Math.PI * 2;
-        c.beginPath(); c.moveTo(48 + Math.cos(a) * 24, 48 + Math.sin(a) * 24); c.lineTo(48 + Math.cos(a) * 34, 48 + Math.sin(a) * 34); c.stroke();
+      for (let i = 0; i < 12; i++) { // sinar tebal bergaris tepi
+        const a = (i / 12) * Math.PI * 2, r0 = 24, r1 = i % 2 ? 36 : 43;
+        c.beginPath(); c.moveTo(48 + Math.cos(a - 0.12) * r0, 48 + Math.sin(a - 0.12) * r0); c.lineTo(48 + Math.cos(a) * r1, 48 + Math.sin(a) * r1); c.lineTo(48 + Math.cos(a + 0.12) * r0, 48 + Math.sin(a + 0.12) * r0); c.closePath();
+        c.fillStyle = '#ffc21a'; c.fill(); c.lineWidth = 2.6; c.strokeStyle = '#9a5a00'; c.stroke();
       }
-      ellipse(c, 48, 48, 19, 19, '#ffd94a', '#c27a00', 3);
-      ellipse(c, 42, 41, 7, 5, 'rgba(255,255,255,0.75)', '#fff', 0, -0.5);
+      const b = c.createRadialGradient(42, 40, 2, 48, 48, 22); b.addColorStop(0, '#fffbd0'); b.addColorStop(0.5, '#ffd83a'); b.addColorStop(1, '#f2a500');
+      ellipse(c, 48, 48, 21, 21, '#ffd94a', '#8a4e00', 4); c.beginPath(); c.arc(48, 48, 19, 0, Math.PI * 2); c.fillStyle = b; c.fill();
+      ellipse(c, 41, 40, 7, 4.5, 'rgba(255,255,255,0.85)', '#fff', 0, -0.6);
     }),
-    'fx:seed': mk(40, 24, (c) => {
-      const g = c.createLinearGradient(0, 12, 22, 12);
-      g.addColorStop(0, 'rgba(255,120,40,0)'); g.addColorStop(1, 'rgba(255,150,60,0.8)');
-      c.fillStyle = g; c.beginPath(); c.moveTo(0, 12); c.lineTo(24, 5); c.lineTo(24, 19); c.closePath(); c.fill();
-      ellipse(c, 28, 12, 9, 8, '#ff7a2f', '#7a2a0e', 2.5);
-      ellipse(c, 25, 9, 3.5, 2.5, '#ffd9a0', '#ffd9a0', 0);
+    'fx:seed': mk(48, 28, (c) => {
+      const g = c.createLinearGradient(0, 14, 26, 14);
+      g.addColorStop(0, 'rgba(255,90,30,0)'); g.addColorStop(1, 'rgba(255,170,60,0.9)');
+      c.fillStyle = g; c.beginPath(); c.moveTo(0, 14); c.lineTo(28, 4); c.lineTo(28, 24); c.closePath(); c.fill();
+      ellipse(c, 34, 14, 11, 10, '#ff6a1f', '#6a1e08', 3);
+      ellipse(c, 37, 14, 6, 6, '#ffb84a', 'rgba(0,0,0,0)', 0);
+      ellipse(c, 30, 10, 4, 3, '#fff1c8', '#fff', 0);
     }),
     'fx:puff': mk(48, 48, (c) => {
       const g = c.createRadialGradient(24, 24, 0, 24, 24, 22);

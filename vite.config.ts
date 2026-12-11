@@ -1,11 +1,29 @@
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { existsSync, readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 export const BASE_PATH = '/lve/';
+
+/** Modul virtual: daftar PNG di public/art/ saat build/dev. Kosong = semua gambar dibuat dari kode. */
+function artList() {
+  const id = 'virtual:art-list', rid = `\0${id}`;
+  return {
+    name: 'lve-art-list',
+    resolveId: (s: string) => (s === id ? rid : undefined),
+    load: (s: string) => {
+      if (s !== rid) return undefined;
+      const dir = resolve(process.cwd(), 'public/art');
+      const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.png')).sort() : [];
+      return `export default ${JSON.stringify(files)};`;
+    }
+  };
+}
 
 export default defineConfig({
   base: BASE_PATH,
   plugins: [
+    artList(),
     VitePWA({
       registerType: 'prompt',
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png', 'branding/engyourbae-logo-original.png', 'audio/manifest.json'],

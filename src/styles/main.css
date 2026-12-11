@@ -1,30 +1,8 @@
 @import './tokens.css';
 @import './ui.css';
+@import './play.css';
 
-/* Stage 04B: 10 kartu bisa digeser di layar sempit */
-@media (max-width: 720px) {
-  .tray { display: flex; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scroll-snap-type: x proximity; }
-  .tray > .card { flex: 0 0 72px; scroll-snap-align: start; }
-}
-
-/* Stage 05A: satu baris atas, papan mengisi sisa layar */
-.play{overflow:hidden;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
-.hudbar{display:flex;align-items:center;gap:6px;height:56px;flex:none;padding:0 6px;background:var(--c-surface);border-bottom:var(--border)}
-.hudbar .hud{display:contents}
-.hudbar .hud__sun{order:0;padding:0 10px;flex:none}
-.hudbar .tray{order:1;flex:1;min-width:0;padding:2px;gap:4px;justify-content:flex-start}
-.hudbar .hud__block{order:2;flex:0 0 64px}
-.hudbar .hud__block:nth-of-type(n+3){display:none}
-.hudbar .tools{order:3;flex:none;flex-wrap:nowrap}
-.hudbar .tray__detail{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.hudbar .tools__btns{padding:0;gap:4px}
-.hudbar .btn--tool,.hudbar .hud__pause{order:4;flex:none;min-width:44px;min-height:44px;padding:0 8px;margin:0;font-size:12px}
-.hudbar .tray>.card{flex:0 0 60px;width:60px;height:52px;min-height:0;padding:1px;gap:0;justify-content:center}
-.hudbar .card img{width:34px;height:34px}
-.hudbar .card__name{display:none}
-.play__chip{display:none}
 .rotate{position:fixed;inset:0;z-index:1000;display:grid;place-content:center;justify-items:center;gap:12px;background:var(--c-bg);color:var(--c-text);font-size:1.5rem;font-weight:900}
 .rotate__icon{font-size:4rem}
 /* Saat bermain, header & footer aplikasi disembunyikan (Pengaturan ada di menu Jeda) */
 #app:has(.play)>.topbar,#app:has(.play)>footer{display:none}
-.hudbar .hud__block{flex:0 0 96px;overflow:hidden}.hudbar .hud__label{font-size:11px;gap:4px}

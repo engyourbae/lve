@@ -29,7 +29,28 @@ function base(c: Ctx, d: ZombieVisualDef, b: Build, dead: boolean, expr: 'groan'
   return { headX: hx, headY: hy, torsoTop: topY, torsoX: tx };
 }
 
-type Drawer = (c: Ctx, d: ZombieVisualDef, dead: boolean) => void;
+/** Tahap armor/perisai: 0 utuh · 1 retak · 2 retak parah · 3 lepas. Hanya Budi (perisai) & Tono (armor) memakainya. */
+export type ArmorStage = 0 | 1 | 2 | 3;
+type Drawer = (c: Ctx, d: ZombieVisualDef, dead: boolean, arm: ArmorStage) => void;
+
+/** Retakan bergerigi yang makin banyak seiring tahap kerusakan. */
+function cracks(c: Ctx, cx: number, cy: number, r: number, level: ArmorStage): void {
+  if (level < 1 || level > 2) return;
+  c.save(); c.strokeStyle = INK; c.lineCap = 'round'; c.lineJoin = 'round';
+  const lines = level === 1 ? 2 : 4;
+  for (let i = 0; i < lines; i++) {
+    const a = (i / lines) * Math.PI * 2 + 0.7, seg = 4;
+    c.lineWidth = level === 1 ? 2 : 2.6; c.beginPath(); c.moveTo(cx, cy);
+    let x = cx, y = cy;
+    for (let k = 1; k <= seg; k++) { const d = (r * k) / seg, j = (k % 2 ? 1 : -1) * r * 0.12; x = cx + Math.cos(a) * d + Math.cos(a + 1.57) * j; y = cy + Math.sin(a) * d + Math.sin(a + 1.57) * j; c.lineTo(x, y); }
+    c.stroke();
+  }
+  if (level === 2) { // serpihan yang hampir copot
+    poly(c, [[cx + r * 0.2, cy - r * 0.55], [cx + r * 0.55, cy - r * 0.35], [cx + r * 0.3, cy - r * 0.1]], 'rgba(22,36,42,0.55)', INK, 1.6);
+    poly(c, [[cx - r * 0.6, cy + r * 0.2], [cx - r * 0.3, cy + r * 0.55], [cx - r * 0.7, cy + r * 0.6]], 'rgba(22,36,42,0.55)', INK, 1.6);
+  }
+  c.restore();
+}
 
 const drawers: Record<ZombieId, Drawer> = {
   abdul(c, d, dead) {
@@ -43,11 +64,13 @@ const drawers: Record<ZombieId, Drawer> = {
     poly(c, [[p.headX + 12, p.headY - 6], [p.headX + 26, p.headY - 12], [p.headX + 22, p.headY - 2]], d.palette.accent, INK, 2);
     ellipse(c, 44, 116, 11, 5, '#fff', INK, 2.2); ellipse(c, 80, 115, 11, 5, '#fff', INK, 2.2);
   },
-  budi(c, d, dead) {
+  budi(c, d, dead, arm) {
     const p = base(c, d, { ...std, torsoW: 38 }, dead);
+    if (arm >= 3) return; // perisai sudah lepas
     ellipse(c, 34, p.torsoTop + 28, 17, 30, d.palette.accent, INK, 3.4);
     for (let i = -2; i <= 2; i++) { c.strokeStyle = shade(d.palette.accent, -0.3); c.lineWidth = 1.6; c.beginPath(); c.moveTo(34 + i * 6, p.torsoTop + 2); c.lineTo(34 + i * 5, p.torsoTop + 54); c.stroke(); }
     ellipse(c, 34, p.torsoTop + 28, 5, 5, shade(d.palette.accent, -0.25), INK, 2);
+    cracks(c, 34, p.torsoTop + 28, 28, arm);
   },
   joko(c, d, dead) {
     const p = base(c, d, { torsoW: 52, torsoH: 48, headR: 12, lean: 6, legLen: 24, armLen: 38, legW: 16 }, dead, 'angry');
@@ -84,13 +107,20 @@ const drawers: Record<ZombieId, Drawer> = {
     ellipse(c, 37, p.torsoTop + 12, 4, 3.4, '#9b9b9b', INK, 1.8);
     rrect(c, p.torsoX + 10, p.torsoTop + 4, 18, 26, 6, d.palette.accent); for (const [x, y] of [[p.torsoX + 15, p.torsoTop + 2], [p.torsoX + 22, p.torsoTop + 1]] as const) ellipse(c, x, y, 4, 3.4, '#9b9b9b', INK, 1.6);
   },
-  tono(c, d, dead) {
+  tono(c, d, dead, arm) {
     const p = base(c, d, { ...std, torsoW: 42, headR: 14 }, dead);
+    if (arm >= 3) { // tanpa armor: hanya kaus sobek
+      poly(c, [[p.torsoX - 16, p.torsoTop + 22], [p.torsoX - 10, p.torsoTop + 29], [p.torsoX - 3, p.torsoTop + 22], [p.torsoX + 4, p.torsoTop + 30], [p.torsoX + 12, p.torsoTop + 22]], shade(d.palette.cloth, 0.1), INK, 2);
+      return;
+    }
     poly(c, [[p.headX - 17, p.headY - 1], [p.headX - 12, p.headY - 17], [p.headX + 12, p.headY - 17], [p.headX + 17, p.headY - 1]], d.palette.cloth, INK, 3);
     rrect(c, p.headX - 4, p.headY - 21, 8, 5, 2, d.palette.accent); ellipse(c, p.headX + 16, p.headY - 8, 3, 3, d.palette.accent, INK, 1.6);
+    cracks(c, p.headX, p.headY - 9, 14, arm);
     rrect(c, p.torsoX - 24, p.torsoTop - 1, 48, 24, 6, d.palette.accent, INK, 3.2); rrect(c, p.torsoX - 20, p.torsoTop + 20, 40, 22, 5, d.palette.cloth, INK, 3);
     for (const x of [-12, 0, 12]) ellipse(c, p.torsoX + x, p.torsoTop + 11, 2.6, 2.6, '#8e969f', INK, 1.2);
     rrect(c, p.torsoX - 30, p.torsoTop - 4, 14, 12, 5, d.palette.accent, INK, 2.6);
+    cracks(c, p.torsoX, p.torsoTop + 11, 22, arm);
+    if (arm === 2) cracks(c, p.torsoX, p.torsoTop + 31, 16, 1);
   },
   pakrt(c, d, dead) {
     const p = base(c, d, { ...std, torsoW: 40, torsoH: 42, headR: 15 }, dead, 'angry');
@@ -117,6 +147,21 @@ const drawers: Record<ZombieId, Drawer> = {
   }
 };
 
-export function drawZombie(c: Ctx, d: ZombieVisualDef, dead = false): void {
-  drawers[d.id](c, d, dead);
+export function drawZombie(c: Ctx, d: ZombieVisualDef, dead = false, arm: ArmorStage = 0): void {
+  drawers[d.id](c, d, dead, dead ? 3 : arm);
+}
+
+/** Pecahan armor/perisai terpisah (untuk efek lepas). Hanya untuk zombie berarmor. */
+export function drawArmorPart(c: Ctx, d: ZombieVisualDef): void {
+  if (d.id === 'budi') {
+    ellipse(c, 64, 66, 26, 42, d.palette.accent, INK, 3.6);
+    for (let i = -2; i <= 2; i++) { c.strokeStyle = shade(d.palette.accent, -0.3); c.lineWidth = 2; c.beginPath(); c.moveTo(64 + i * 9, 30); c.lineTo(64 + i * 8, 100); c.stroke(); }
+    ellipse(c, 64, 66, 7, 7, shade(d.palette.accent, -0.25), INK, 2);
+    cracks(c, 64, 66, 40, 2);
+  } else if (d.id === 'tono') {
+    poly(c, [[34, 52], [42, 24], [86, 24], [94, 52]], d.palette.cloth, INK, 3.4);
+    rrect(c, 40, 52, 48, 34, 7, d.palette.accent, INK, 3.4);
+    for (const x of [-14, 0, 14]) ellipse(c, 64 + x, 69, 3, 3, '#8e969f', INK, 1.2);
+    cracks(c, 64, 62, 32, 2);
+  }
 }

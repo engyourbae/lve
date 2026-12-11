@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import type { AnimSpec, AnimState, Hitbox } from '../data/visual';
 import { SPRITE_ANCHOR, SPRITE_SIZE } from '../data/visual';
-import { spriteKey, SHADOW_KEY, type SpriteKind } from '../art/sprites';
+import { spriteKey, SHADOW_KEY, type SpriteKind, type SpriteVariant } from '../art/sprites';
 import { attackPose, diePose, hurtPose, idlePose, NEUTRAL, stateDuration, walkPose, type Pose } from '../art/animation';
 
 export interface ActorDef {
@@ -22,8 +22,13 @@ export class Actor {
   private blinkUntil = 0;
   private size = SPRITE_SIZE;
   private x = 0; private footY = 0;
-  private tinted = false;
+  private tinted: 'none' | 'fill' | 'mul' = 'none';
   private dead = false;
+  private variant: SpriteVariant = 'normal';
+  /** Penyesuaian dari view (lompat lajur, aba-aba hentak, dll.) yang ditumpuk di atas pose animasi. */
+  readonly bonus = { dx: 0, dy: 0, sx: 1, sy: 1 };
+  /** Warna pengali permanen (mis. amarah Bang Jago). null = tidak ada. */
+  tintMul: number | null = null;
 
   constructor(scene: Phaser.Scene, readonly def: ActorDef, now: number) {
     this.rest = def.kind === 'zombie' ? 'walk' : 'idle';
@@ -57,10 +62,20 @@ export class Actor {
   play(s: AnimState, now: number): void {
     if (this.dead) return;
     this.state = s; this.stateStart = now;
-    if (s === 'die') { this.dead = true; this.sprite.setTexture(spriteKey(this.def.kind, this.def.id, this.def.kind === 'zombie' ? 'dead' : 'normal')); }
+    if (s === 'die') { this.dead = true; this.sprite.setTexture(spriteKey(this.def.kind, this.def.id, this.def.kind === 'zombie' ? 'dead' : 'normal')); this.variant = 'dead'; }
   }
 
   get isDead(): boolean { return this.dead; }
+
+  /** Tukar tekstur tahap armor ('normal' | 'crack1' | 'crack2' | 'bare'). Diabaikan setelah mati. */
+  setVariant(v: SpriteVariant): void {
+    if (this.dead || v === this.variant) return;
+    this.variant = v;
+    this.sprite.setTexture(spriteKey(this.def.kind, this.def.id, v));
+  }
+  get armorVariant(): SpriteVariant { return this.variant; }
+  /** Pindahkan titik pijak vertikal (lompat lajur selesai) tanpa mengubah ukuran. */
+  setFootY(y: number): void { this.footY = y; this.shadow.setY(y + this.size * 0.01); }
 
   contains(px: number, py: number): boolean {
     const k = this.size / SPRITE_SIZE;
@@ -93,15 +108,20 @@ export class Actor {
 
   private apply(p: Pose): void {
     const k = this.size / SPRITE_SIZE;
-    // Rotasi sprite sengaja TIDAK dipakai: WebGL (SwiftShader) memotong gambar yang dirotasi pada uji Stage 02.
-    // Goyangan diekspresikan sebagai pergeseran lateral + squash/stretch.
-    this.sprite.setPosition(this.x + p.rot * k * 0.55, this.footY + p.dy * k);
+    const bn = this.bonus;
+    // Rotasi sprite sengaja TIDAK dipakai: WebGL memotong gambar yang dirotasi (terverifikasi lagi di Stage 05C).
+    // Goyang = pergeseran lateral + squash/stretch.
+    this.sprite.setPosition(this.x + (p.dx + p.rot * 0.55 + bn.dx) * k, this.footY + (p.dy + bn.dy) * k);
     const tex = this.sprite.width || SPRITE_SIZE * 2;
-    this.sprite.setScale((this.size * p.sx) / tex, (this.size * p.sy) / tex);
+    this.sprite.setScale((this.size * p.sx * bn.sx) / tex, (this.size * p.sy * bn.sy) / tex);
     this.sprite.setAlpha(p.alpha);
     this.shadow.setAlpha(0.9 * p.alpha);
-    if (p.tint !== null && !this.tinted) { this.sprite.setTint(p.tint).setTintMode(Phaser.TintModes.FILL); this.tinted = true; }
-    else if (p.tint === null && this.tinted) { this.sprite.clearTint().setTintMode(Phaser.TintModes.MULTIPLY); this.tinted = false; }
+    this.shadow.setPosition(this.x, this.footY + this.size * 0.01);
+    const want: 'none' | 'fill' | 'mul' = p.tint !== null ? 'fill' : this.tintMul !== null ? 'mul' : 'none';
+    if (want === 'fill') { this.sprite.setTint(p.tint!).setTintMode(Phaser.TintModes.FILL); }
+    else if (want === 'mul') { this.sprite.setTint(this.tintMul!).setTintMode(Phaser.TintModes.MULTIPLY); }
+    else if (this.tinted !== 'none') { this.sprite.clearTint().setTintMode(Phaser.TintModes.MULTIPLY); }
+    this.tinted = want;
   }
 
   destroy(): void { this.sprite.destroy(); this.shadow.destroy(); }

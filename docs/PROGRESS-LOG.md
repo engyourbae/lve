@@ -49,3 +49,12 @@ Playtest: bot wins 8/8 seeds in ~200 s; idle player loses 8/8 (~115–150 s). Li
 
 ## Perbaikan 05 (2026-12-10)
 Header aplikasi disembunyikan saat bermain (bentrok kelas .topbar), kanvas dirender sesuai devicePixelRatio. Diverifikasi lewat screenshot Chromium 844x350 dpr 2.75.
+
+## Stage 05C (2026-12-10): visual overhaul + landscape fleksibel
+- **Layout:** kanvas mengisi seluruh layar; HUD hanya lapisan di atasnya (bar kartu kayu kiri atas + sekop, Jeda/Ambil Sun/Ensiklopedia kanan atas, progres level kanan bawah dengan penanda gelombang besar). Petak tidak harus persegi (`cw`×`ch`, rasio ≤ 1.32) sehingga papan memenuhi lebar & tinggi; sisa lebar jadi teras Wak We (gerobak pengaman per lajur) dan halaman kanan. Aturan sim/balance TIDAK diubah.
+- **Medan:** rumput cerah 5×9 selang-seling bertekstur + bunga, teras kayu, pagar kayu, jalan setapak batu, langit/bukit; latar dirender pada devicePixelRatio (sebelumnya 1x → buram).
+- **Karakter:** gradasi otomatis + garis tepi 1.4×, mata besar berkilau, bayangan tanah lembut, sprite ~16% lebih besar. Armor Budi/Tono: utuh → retak → retak parah → lepas (pecahan terbang). Animasi napas/langkah/serang/kena/mati lebih jelas; kemampuan: Roni lompat lajur, Dedi menggali, Siti cincin seruan, Agus lempar batu, Pak RT lingkaran aura, Bang Jago marah (merah+uap), Bos hentakan (aba-aba+gelombang kejut), stun berbintang.
+- **Aset:** PNG opsional di `public/art/` (plugin `virtual:art-list`), daftar nama & ukuran di `docs/ASSET-REGISTER.md`.
+- **Bukti:** typecheck ✓, 155 tes ✓ (termasuk layout 844×350/800×360/915×412/1280×720 dan tes 05C baru), build ✓, screenshot Chromium (SwiftShader) di 4 ukuran, 0 error konsol: `docs/qa-screenshots/stage05c-*.png`.
+- **Catatan teknis:** rotasi sprite tetap dimatikan (terpotong di WebGL, dikonfirmasi ulang); goyang = geser lateral + squash.
+- **Belum diuji:** perangkat HP sungguhan (GPU asli), reduced motion di browser (hanya kode: partikel/gerak dinonaktifkan), PNG override dengan file nyata, animasi lompat/seruan/hentak dalam alur permainan penuh (diuji statis + unit), e2e Playwright, performa FPS di HP menengah.

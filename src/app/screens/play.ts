@@ -1,4 +1,5 @@
 import { guardOrientation } from '../ui/orientation';
+import { hudTopFor } from '../../game/systems/layout';
 import { openEncyclopedia } from '../ui/encyclopedia';
 import type Phaser from 'phaser';
 import { PLANTS, type PlantId } from '../../game/data/plants';
@@ -65,18 +66,20 @@ export function playScreen(ctx: AppCtx, stage: StageDef): ScreenInstance {
   const sunBox = h('div', { class: 'hud__sun', role: 'status', 'aria-label': `Sun ${sim().sun}` }, h('span', { class: 'hud__sun-icon', 'aria-hidden': 'true' }), sunVal);
   const waveBar = h('i', { style: '--v:0%' });
   const waveText = h('span', {}, `0 / ${sim().totalWaves}`);
-  const waveMeter = h('div', { class: 'meter', role: 'progressbar', 'aria-label': 'Gelombang dimulai', 'aria-valuemin': '0', 'aria-valuemax': String(sim().totalWaves), 'aria-valuenow': '0' }, waveBar);
+  const total = Math.max(1, sim().totalWaves);
+  const flags = TEST_MAP.waves.map((w, i) => (w.big ? h('b', { class: 'flag', title: 'Gelombang besar', style: `--p:${((i + 1) / total) * 100}%` }) : null)).filter((x): x is HTMLElement => x !== null);
+  const waveMeter = h('div', { class: 'meter meter--wave', role: 'progressbar', 'aria-label': 'Gelombang dimulai', 'aria-valuemin': '0', 'aria-valuemax': String(sim().totalWaves), 'aria-valuenow': '0' }, waveBar, ...flags);
   const guardBar = h('i', { style: '--v:100%' });
   const guardText = h('span', {}, '5 / 5');
   const guardMeter = h('div', { class: 'meter meter--house', role: 'progressbar', 'aria-label': 'Gerobak pengaman tersisa', 'aria-valuemin': '0', 'aria-valuemax': '5', 'aria-valuenow': '5' }, guardBar);
   const pips = Array.from({ length: 5 }, () => h('i', {}));
   const threat = h('div', { class: 'threat', role: 'img', 'aria-label': 'Ancaman per lajur: aman' }, ...pips);
   const pauseBtn = button('Jeda', () => { if (session.state.paused && !dialog) session.setPaused(false); else pause(); }, 'hud__pause', { 'aria-label': 'Jeda permainan' });
-  const hud = h('header', { class: 'hud', 'aria-label': 'Status permainan' }, sunBox,
-    h('div', { class: 'hud__block' }, h('span', { class: 'hud__label' }, h('span', {}, 'Gelombang'), waveText), waveMeter),
-    h('div', { class: 'hud__block' }, h('span', { class: 'hud__label' }, h('span', {}, 'Pengaman'), guardText), guardMeter),
-    h('div', { class: 'hud__block', style: 'flex:0 0 auto' }, h('span', { class: 'hud__label' }, 'Ancaman'), threat),
-    pauseBtn);
+  // Bar progres level (kanan bawah): pengaman + ancaman + gelombang dengan penanda gelombang besar
+  const progress = h('footer', { class: 'progress', 'aria-label': 'Status permainan' },
+    h('span', { class: 'progress__group' }, h('span', { class: 'progress__label' }, 'Pengaman ', guardText), guardMeter),
+    h('span', { class: 'progress__group progress__group--threat' }, h('span', { class: 'progress__label' }, 'Ancaman'), threat),
+    h('span', { class: 'progress__group progress__group--wave' }, h('span', { class: 'progress__label' }, 'Gelombang ', waveText), waveMeter));
 
   let lastThreat = '';
   function syncHud(): void {
@@ -115,11 +118,11 @@ export function playScreen(ctx: AppCtx, stage: StageDef): ScreenInstance {
   const field = h('div', { class: 'play__field' }, h('span', { class: 'play__chip' }, `${TEST_MAP.name} · ${stage.name}`), loading, banner, toast.el);
 
   // ===== Tray =====
-  const detail = h('div', { class: 'tray__detail', 'aria-live': 'polite' }, 'Pilih kartu tanaman. Ketuk Sun untuk mengambilnya.');
+  const detail = h('div', { class: 'tray__detail', 'aria-live': 'polite' });
   const showDetail = (c: PlantCard | null) => {
     const sel = session.state.selectedPlant;
     const d = (c ?? cards.find((x) => x.def.id === sel))?.def;
-    if (!d) { detail.textContent = session.state.tool === 'remove' ? 'Ketuk tanaman untuk mencabutnya (+50% Sun).' : 'Pilih kartu tanaman. Ketuk Sun untuk mengambilnya.'; return; }
+    if (!d) { detail.textContent = session.state.tool === 'remove' ? 'Ketuk tanaman untuk mencabutnya (+50% Sun).' : ''; return; }
     detail.replaceChildren(h('b', {}, d.name), `${d.category} · ${d.role} · ${d.provisionalCost} Sun · cooldown ${d.provisionalCooldown} dtk. ${d.description}`);
   };
   const cards = PLANTS.filter((p) => TEST_MAP.loadout.includes(p.id)).map((p, i) => new PlantCard(p, i, (c) => {
@@ -143,14 +146,17 @@ export function playScreen(ctx: AppCtx, stage: StageDef): ScreenInstance {
     e.preventDefault();
     cards[(i + (e.key === 'ArrowRight' ? 1 : cards.length - 1)) % cards.length]!.el.focus();
   });
-  const collectBtn = button('☀ Ambil', () => collectAll(), 'btn--tool', { 'aria-label': 'Ambil Sun (S)', 'aria-keyshortcuts': 'S' });
-  const removeBtn = button('⛏ Cabut', () => toggleRemove(), 'btn--tool', { 'aria-label': 'Cabut (X)', 'aria-pressed': 'false', 'aria-keyshortcuts': 'X' });
-  const bookBtn = button('📖', () => {
+  const collectBtn = button('', () => collectAll(), 'btn--tool btn--sun', { 'aria-label': 'Ambil Sun (S)', 'aria-keyshortcuts': 'S', title: 'Ambil semua Sun (S)' });
+  collectBtn.append(h('span', { class: 'ico ico--sun', 'aria-hidden': 'true' }), h('span', { class: 'btn__txt' }, 'Ambil Sun'));
+  const removeBtn = button('', () => toggleRemove(), 'shovel', { 'aria-label': 'Cabut (X)', 'aria-pressed': 'false', 'aria-keyshortcuts': 'X', title: 'Cabut tanaman (X)' });
+  removeBtn.append(h('span', { class: 'ico ico--shovel', 'aria-hidden': 'true' }), h('span', { class: 'shovel__txt' }, 'Cabut'));
+  const bookBtn = button('', () => {
     const wasPaused = session.state.paused;
     session.setPaused(true);
     track(openEncyclopedia(() => { dialog = null; if (!wasPaused) session.setPaused(false); syncHud(); }));
-  }, 'btn--tool', { 'aria-label': 'Ensiklopedia' });
-  const tools = h('div', { class: 'tools' }, detail, h('div', { class: 'tools__btns' }, collectBtn, removeBtn, bookBtn));
+  }, 'btn--tool btn--book', { 'aria-label': 'Ensiklopedia', title: 'Ensiklopedia' });
+  bookBtn.append(h('span', { class: 'ico ico--book', 'aria-hidden': 'true' }));
+  const topRight = h('div', { class: 'topright' }, collectBtn, bookBtn, pauseBtn);
 
   function flashShort(): void {
     sunBox.classList.add('is-short');
@@ -276,7 +282,15 @@ export function playScreen(ctx: AppCtx, stage: StageDef): ScreenInstance {
     }
   }
 
-  const el = h('section', { class: 'play', 'aria-label': `Permainan ${stage.name}` }, h('div', { class: 'hudbar' }, hud, tray, tools), field);
+  const sunBox2 = sunBox;
+  const seedbar = h('div', { class: 'seedbar' }, sunBox2, tray);
+  const bar = h('div', { class: 'hudtop' }, seedbar, removeBtn);
+  const el = h('section', { class: 'play', 'aria-label': `Permainan ${stage.name}` }, field, bar, topRight, progress, detail);
+  // Tinggi bar kartu mengikuti rumus layout yang sama dengan papan (px), diukur dari area bermain sebenarnya.
+  const syncHudVars = () => { const hgt = field.clientHeight || el.clientHeight; if (hgt > 0) el.style.setProperty('--hud-h', `${hudTopFor(hgt)}px`); };
+  const roHud = typeof ResizeObserver === 'function' ? new ResizeObserver(syncHudVars) : null;
+  roHud?.observe(el);
+  syncHudVars();
   const offOrient = guardOrientation(el, session);
 
   return {
@@ -287,7 +301,7 @@ export function playScreen(ctx: AppCtx, stage: StageDef): ScreenInstance {
     },
     destroy: () => {
       destroyed = true;
-      offOrient();
+      offOrient(); roHud?.disconnect();
       window.clearTimeout(endTimer); window.clearTimeout(bannerTimer); window.clearTimeout(shortTimer);
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('visibilitychange', onVisibility);

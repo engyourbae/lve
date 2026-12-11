@@ -4,27 +4,55 @@
 |---|---|---|---|---|
 | engyourbae logo original | `public/branding/engyourbae-logo-original.png` | Supplied by project owner | Owner-supplied; use only for LvE branding | Included |
 | PWA icons (192/512/maskable/apple-touch) | `public/icons/` | Derived by resizing the owner logo onto `#101b35` background | Same as logo | Included |
-| Favicon | `public/favicon.svg` | Original text mark "LvE" created in Stage 01 | Original | Included |
-| Plant sprites (10) | `src/game/art/drawPlants.ts` | Original procedural Canvas2D, Stage 02 | Original (engyourbae) | **PLACEHOLDER** — replace with final art |
-| Zombie sprites (12, +dead variant) | `src/game/art/drawZombies.ts` | Original procedural Canvas2D, Stage 02 | Original (engyourbae) | **PLACEHOLDER** |
-| Battlefield backgrounds (7 envs) | `src/game/art/background.ts` | Original procedural Canvas2D, Stage 02 | Original (engyourbae) | **PLACEHOLDER** |
-| FX textures (rain, glow, mist, cloud, leaf) | `src/game/art/background.ts` | Original procedural | Original | **PLACEHOLDER** |
-| Audio | `public/audio/` | Procedural placeholders / owner uploads | Record source and license | Pending |
+| Favicon | `public/favicon.svg` | Original text mark "LvE" (Stage 01) | Original | Included |
+| Plant sprites (10) | `src/game/art/drawPlants.ts` | Original procedural Canvas2D; Stage 05C: garis tepi tebal, gradasi, mata besar | Original (engyourbae) | Code-drawn; PNG override supported |
+| Zombie sprites (12 + dead + armor stages) | `src/game/art/drawZombies.ts` | Original procedural; Stage 05C: armor retak/lepas (Budi, Tono) | Original | Code-drawn; PNG override supported |
+| Battlefield (lawn, porch, fence, path, sky) | `src/game/art/background.ts` | Original procedural; Stage 05C rewrite, rendered at devicePixelRatio | Original | Code-drawn |
+| Game FX (Sun, seed, puff, cart, danger) | `src/game/art/gameFx.ts` | Original procedural; Stage 05C: bolder Sun & projectile | Original | Code-drawn; PNG override supported |
+| HUD (wooden seed bar, shovel, buttons, progress) | `src/styles/play.css` | Original CSS + inline SVG icons | Original | Included |
+| Audio | `public/audio/` | Procedural placeholders / owner uploads | Record source and license | Pending (Stage 07) |
 
-Do not add an asset to production without recording its source and license.
+Do not add an asset to production without recording its source and license. Dilarang meniru karakter, logo, atau aset game lain.
 
-## Sprite standard (pipeline)
-- Logical canvas **128×128 px**, rendered at **2× (256×256 px)**; PNG with alpha when replaced by files.
-- Anchor/pivot: **(0.5, 118/128)** = ground-contact point. Characters face **left** (zombies walk left; plants shown facing left/front).
-- Variants: plants `normal` + `blink`; zombies `normal` + `dead`. Key format `kind:id:variant`.
-- Hitbox per unit (in 128-space) lives in `src/game/data/plants.ts` / `zombies.ts`.
-- Display size in battlefield = `cell × 1.12 × displayScale`.
+## Sistem aset PNG opsional (Stage 05C)
+Letakkan PNG di `public/art/`. Saat build/dev, plugin Vite `virtual:art-list` memindai folder itu: file yang ada dipakai, yang tidak ada digambar dari kode (tanpa permintaan jaringan untuk file yang tidak ada). Gambar yang gagal dimuat otomatis jatuh kembali ke gambar kode.
 
-## Placeholder replacement table
-| Placeholder | Replacement dimensions | Notes |
+**Standar sprite:** kanvas **256×256 px**, PNG transparan, titik pijak (kaki) di **(128, 236)**, karakter menghadap **kiri**. Ditampilkan sebesar `cell × 1.3` (tanaman) / `cell × 1.25 × displayScale` (zombie).
+
+### Tanaman — `plant-<id>.png` (normal) dan `plant-<id>-blink.png` (mata tertutup), 256×256
+- `plant-suryasprout.png`, `plant-suryasprout-blink.png`
+- `plant-barabiji.png`, `plant-barabiji-blink.png`
+- `plant-pakuperisai.png`, `plant-pakuperisai-blink.png`
+- `plant-embunmadu.png`, `plant-embunmadu-blink.png`
+- `plant-akarjerat.png`, `plant-akarjerat-blink.png`
+- `plant-petirpandan.png`, `plant-petirpandan-blink.png`
+- `plant-meriamnangka.png`, `plant-meriamnangka-blink.png`
+- `plant-kabutmelati.png`, `plant-kabutmelati-blink.png`
+- `plant-rotanranger.png`, `plant-rotanranger-blink.png`
+- `plant-lutio.png`, `plant-lutio-blink.png`
+
+### Zombie — `zombie-<id>.png` dan `zombie-<id>-dead.png`, 256×256
+- `zombie-abdul.png`, `zombie-abdul-dead.png`
+- `zombie-udin.png`, `zombie-udin-dead.png`
+- `zombie-budi.png`, `zombie-budi-dead.png`, `zombie-budi-crack1.png`, `zombie-budi-crack2.png`, `zombie-budi-bare.png` (tahap armor: retak, retak parah, lepas)
+- `zombie-joko.png`, `zombie-joko-dead.png`
+- `zombie-siti.png`, `zombie-siti-dead.png`
+- `zombie-roni.png`, `zombie-roni-dead.png`
+- `zombie-dedi.png`, `zombie-dedi-dead.png`
+- `zombie-agus.png`, `zombie-agus-dead.png`
+- `zombie-tono.png`, `zombie-tono-dead.png`, `zombie-tono-crack1.png`, `zombie-tono-crack2.png`, `zombie-tono-bare.png` (tahap armor: retak, retak parah, lepas)
+- `zombie-pakrt.png`, `zombie-pakrt-dead.png`
+- `zombie-bangjago.png`, `zombie-bangjago-dead.png`
+- `zombie-boskampung.png`, `zombie-boskampung-dead.png`
+
+### Efek — nama `fx-<nama>.png`
+| File | Ukuran | Isi |
 |---|---|---|
-| Each plant sprite | 256×256 PNG per variant (`normal`, `blink`) | keep anchor at (128, 236) |
-| Each zombie sprite | 256×256 PNG (`normal`, `dead`); boss may use 256×256 scaled by `displayScale` 1.8 | keep anchor at (128, 236) |
-| Background per environment | ≥ 1920×1080 PNG/WebP layered (sky, far, ground, house, props) | board geometry in `systems/layout.ts` |
-| Rain/glow/mist/cloud/leaf | 4×22, 32×32, 256×96, 160×64, 14×8 | tileable where relevant |
-| Plant-card art | reuse 256×256 sprite, shown at 48–60 px | |
+| `fx-sun.png` | 96×96 | Sun yang dikumpulkan |
+| `fx-seed.png` | 48×28 | proyektil penembak (menghadap kanan) |
+| `fx-puff.png` | 48×48 | partikel debu/benturan (putih lembut, di-tint kode) |
+| `fx-cart.png` | 112×72 | gerobak pengaman |
+| `fx-danger.png` | 40×40 | tanda bahaya lajur |
+| `fx-cloud.png` / `fx-glow.png` / `fx-mist.png` / `fx-rain.png` / `fx-leaf.png` | 160×64 / 32×32 / 256×96 / 4×22 / 14×8 | cuaca & awan |
+
+Pecahan armor (`part:budi`, `part:tono`) dan bayangan tanah selalu dari kode. Latar medan tidak memakai PNG (dihitung dari layout agar pas di semua ukuran layar).

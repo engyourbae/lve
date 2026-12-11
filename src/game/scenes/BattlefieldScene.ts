@@ -77,14 +77,14 @@ export class BattlefieldScene extends Phaser.Scene {
     const l = this.layout;
 
     this.bgKey = `bg:${++this.bgN}`;
-    this.textures.addCanvas(this.bgKey, renderBackground(l, env));
+    this.textures.addCanvas(this.bgKey, renderBackground(l, env, dpr));
     this.bg = this.add.image(0, 0, this.bgKey).setOrigin(0, 0).setDepth(0).setDisplaySize(l.width, l.height);
 
     if (env.id !== 'malam') {
       const n = Math.max(2, Math.round(l.width / (l.cell * 4)));
       for (let i = 0; i < n; i++) {
         const sc = (l.cell / 52) * (0.9 + (i % 3) * 0.35);
-        const img = this.add.image((i / n) * l.width + l.cell, l.y0 - l.cell * (1.0 + (i % 2) * 0.35), 'fx:cloud').setScale(sc).setAlpha(env.weather === 'rain' || env.weather === 'mist' ? 0.35 : 0.6).setDepth(0.5);
+        const img = this.add.image((i / n) * l.width + l.cell, Math.max(6, l.y0 - l.cell * (0.9 + (i % 2) * 0.3)), 'fx:cloud').setScale(sc).setAlpha(env.weather === 'rain' || env.weather === 'mist' ? 0.35 : 0.6).setDepth(0.5);
         if (env.weather === 'rain' || env.id === 'bos') img.setTint(0x8f9aa6);
         this.clouds.push(img);
       }

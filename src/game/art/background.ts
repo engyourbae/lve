@@ -19,125 +19,170 @@ function palm(c: Ctx, x: number, base: number, h: number, col: string, dark: str
   }
 }
 
+/** Warna rumput petak per lingkungan: terang di siang, meredup mengikuti palet lingkungan. */
+function lawnColors(env: EnvironmentDef): { a: string; b: string; tuft: string; edge: string } {
+  const g = env.palette.grass;
+  const bright = env.id === 'halaman' ? 0.1 : env.id === 'belakang' ? 0.06 : 0.0;
+  return { a: shade(g, 0.16 + bright), b: shade(g, 0.05 + bright), tuft: shade(g, -0.1), edge: shade(g, -0.28) };
+}
+
+function flower(c: Ctx, x: number, y: number, r: number, col: string): void {
+  for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; ellipse(c, x + Math.cos(a) * r, y + Math.sin(a) * r * 0.8, r * 0.62, r * 0.5, col, 'rgba(0,0,0,0)', 0); }
+  ellipse(c, x, y, r * 0.5, r * 0.42, '#ffd24a', 'rgba(60,30,0,0.55)', Math.max(0.6, r * 0.18));
+}
+
+function tuft(c: Ctx, x: number, y: number, h: number, col: string): void {
+  c.strokeStyle = col; c.lineWidth = Math.max(1, h * 0.14); c.lineCap = 'round';
+  for (const d of [-1, 0, 1]) { c.beginPath(); c.moveTo(x + d * h * 0.22, y); c.quadraticCurveTo(x + d * h * 0.3, y - h * 0.6, x + d * h * 0.55, y - h); c.stroke(); }
+}
+
 export function paintBackground(c: Ctx, l: BoardLayout, env: EnvironmentDef): void {
-  const { width: W, height: H, cell, x0, y0 } = l;
+  const { width: W, height: H, cell, cw, ch, x0, y0 } = l;
   const p = env.palette;
   const rnd = mulberry32(env.id.length * 7919 + 13);
-  const fenceY = y0 - cell * 0.42;
+  const lawn = lawnColors(env);
+  const fenceBase = y0 - ch * 0.04;              // kaki pagar tepat di atas papan
+  const fenceH = Math.max(18, ch * 0.62);
+  const horizon = fenceBase - fenceH * 0.6;
+  const boardR = x0 + l.boardW;
 
-  // Langit
-  const sky = c.createLinearGradient(0, 0, 0, fenceY);
+  // ===== Langit (tepi atas) =====
+  const sky = c.createLinearGradient(0, 0, 0, horizon);
   sky.addColorStop(0, p.skyTop); sky.addColorStop(1, p.skyBottom);
   c.fillStyle = sky; c.fillRect(0, 0, W, H);
 
-  // Matahari / bulan
   if (env.id === 'malam') {
-    ellipse(c, W * 0.8, fenceY * 0.32, cell * 0.5, cell * 0.5, '#f4f1d0', 'rgba(0,0,0,0)', 0);
-    ellipse(c, W * 0.8 + cell * 0.2, fenceY * 0.32 - cell * 0.08, cell * 0.44, cell * 0.44, p.skyTop, 'rgba(0,0,0,0)', 0);
-    c.fillStyle = '#fff'; for (let i = 0; i < 40; i++) { c.globalAlpha = 0.4 + rnd() * 0.6; c.fillRect(rnd() * W, rnd() * fenceY * 0.8, 1.6, 1.6); } c.globalAlpha = 1;
+    ellipse(c, W * 0.86, horizon * 0.38, ch * 0.34, ch * 0.34, '#f4f1d0', 'rgba(0,0,0,0)', 0);
+    ellipse(c, W * 0.86 + ch * 0.13, horizon * 0.38 - ch * 0.05, ch * 0.3, ch * 0.3, p.skyTop, 'rgba(0,0,0,0)', 0);
+    c.fillStyle = '#fff'; for (let i = 0; i < 40; i++) { c.globalAlpha = 0.4 + rnd() * 0.6; c.fillRect(rnd() * W, rnd() * horizon, 1.6, 1.6); } c.globalAlpha = 1;
   } else if (env.weather !== 'rain' && env.weather !== 'mist') {
-    const sx = env.id === 'belakang' ? W * 0.2 : W * 0.78;
-    const sy = env.id === 'belakang' ? fenceY * 0.7 : fenceY * 0.3;
-    const g = c.createRadialGradient(sx, sy, 0, sx, sy, cell * 2.2);
-    g.addColorStop(0, 'rgba(255,240,170,0.95)'); g.addColorStop(0.25, 'rgba(255,230,140,0.55)'); g.addColorStop(1, 'rgba(255,230,140,0)');
-    c.fillStyle = g; c.fillRect(sx - cell * 2.4, sy - cell * 2.4, cell * 4.8, cell * 4.8);
-    ellipse(c, sx, sy, cell * 0.42, cell * 0.42, '#fff4b8', 'rgba(0,0,0,0)', 0);
+    const sx = env.id === 'belakang' ? W * 0.14 : W * 0.9, sy = horizon * 0.42;
+    const g = c.createRadialGradient(sx, sy, 0, sx, sy, ch * 1.6);
+    g.addColorStop(0, 'rgba(255,244,180,0.95)'); g.addColorStop(0.3, 'rgba(255,232,140,0.5)'); g.addColorStop(1, 'rgba(255,232,140,0)');
+    c.fillStyle = g; c.fillRect(sx - ch * 1.7, sy - ch * 1.7, ch * 3.4, ch * 3.4);
+    ellipse(c, sx, sy, ch * 0.26, ch * 0.26, '#fff6c0', 'rgba(255,200,60,0.8)', 2);
   }
 
-  // Bukit jauh & pohon (parallax lapis jauh)
-  c.fillStyle = shade(p.far, 0.06);
-  c.beginPath(); c.moveTo(0, fenceY);
-  for (let x = 0; x <= W; x += 8) c.lineTo(x, fenceY - cell * (0.5 + 0.35 * Math.sin(x / (cell * 3.2)) + 0.2 * Math.sin(x / (cell * 1.3) + 2)));
-  c.lineTo(W, fenceY); c.closePath(); c.fill();
-  c.fillStyle = p.far;
-  c.beginPath(); c.moveTo(0, fenceY);
-  for (let x = 0; x <= W; x += 8) c.lineTo(x, fenceY - cell * (0.25 + 0.22 * Math.sin(x / (cell * 2) + 1)));
-  c.lineTo(W, fenceY); c.closePath(); c.fill();
-  const palmCol = shade(p.far, -0.12), palmDark = shade(p.far, -0.25);
-  for (let i = 0; i < Math.max(3, Math.round(W / (cell * 3.2))); i++) palm(c, (i + 0.3 + rnd() * 0.4) * (W / Math.max(3, Math.round(W / (cell * 3.2)))), fenceY - cell * 0.1, cell * (1.6 + rnd() * 1.1), palmCol, palmDark);
+  // ===== Bukit & pepohonan jauh =====
+  for (const [amp, off, col] of [[0.55, 0, shade(p.far, 0.1)], [0.32, 1.7, p.far]] as const) {
+    c.fillStyle = col; c.beginPath(); c.moveTo(0, fenceBase);
+    for (let x = 0; x <= W + 8; x += 8) c.lineTo(x, horizon - ch * amp * (0.5 + 0.5 * Math.sin(x / (ch * 2.6) + off)) - ch * 0.05);
+    c.lineTo(W, fenceBase); c.closePath(); c.fill();
+  }
+  const palmCol = shade(p.far, -0.14), palmDark = shade(p.far, -0.28);
+  const nPalm = Math.max(3, Math.round(W / (ch * 3.4)));
+  for (let i = 0; i < nPalm; i++) palm(c, (i + 0.3 + rnd() * 0.4) * (W / nPalm), horizon, ch * (1.0 + rnd() * 0.7), palmCol, palmDark);
 
-  // Tanah/rumput dasar
-  const ground = c.createLinearGradient(0, fenceY, 0, H);
-  ground.addColorStop(0, shade(p.grass, -0.06)); ground.addColorStop(1, shade(p.grass, -0.2));
-  c.fillStyle = ground; c.fillRect(0, fenceY, W, H - fenceY);
+  // ===== Halaman (rumput dasar di seluruh bawah pagar) =====
+  const ground = c.createLinearGradient(0, fenceBase, 0, H);
+  ground.addColorStop(0, shade(p.grass, 0.08)); ground.addColorStop(1, shade(p.grass, -0.12));
+  c.fillStyle = ground; c.fillRect(0, fenceBase - 2, W, H - fenceBase + 2);
+  for (let i = 0; i < Math.round((W * H) / 2600); i++) tuft(c, rnd() * W, fenceBase + rnd() * (H - fenceBase), ch * (0.08 + rnd() * 0.1), rnd() > 0.5 ? lawn.tuft : shade(p.grass, 0.2));
 
-  // Pagar bambu
-  const fx0 = x0 - l.houseW * 0.2, fx1 = x0 + l.boardW + l.spawnW;
-  const post = Math.max(8, cell * 0.2);
-  c.fillStyle = shade(p.fence, -0.2); c.fillRect(fx0, fenceY - cell * 0.18, fx1 - fx0, cell * 0.08);
-  c.fillRect(fx0, fenceY - cell * 0.02, fx1 - fx0, cell * 0.08);
-  for (let x = fx0, i = 0; x < fx1; x += post * 1.25, i++) {
+  // ===== Pagar kayu (tepi atas, sampai tepi kanan) =====
+  const post = Math.max(9, cw * 0.2), step = post * 1.18;
+  const fx0 = Math.max(0, x0 - l.houseW * 0.42);
+  c.fillStyle = shade(p.fence, -0.28); c.fillRect(fx0, fenceBase - fenceH * 0.62, W - fx0, Math.max(3, ch * 0.06));
+  c.fillRect(fx0, fenceBase - fenceH * 0.22, W - fx0, Math.max(3, ch * 0.06));
+  for (let x = fx0, i = 0; x < W; x += step, i++) {
     if (env.bossArena && i % 5 === 3) continue; // pagar rusak di arena bos
-    const h = cell * (0.55 + ((i * 37) % 7) * 0.012) * (env.bossArena && i % 4 === 1 ? 0.6 : 1);
-    rrect(c, x, fenceY + cell * 0.1 - h, post, h, post / 2.6, i % 2 ? p.fence : shade(p.fence, 0.08), INK, 1.6);
-    c.strokeStyle = shade(p.fence, -0.25); c.lineWidth = 1; c.beginPath(); c.moveTo(x, fenceY + cell * 0.1 - h * 0.5); c.lineTo(x + post, fenceY + cell * 0.1 - h * 0.5); c.stroke();
+    const broken = env.bossArena && i % 4 === 1;
+    const hgt = fenceH * (0.9 + ((i * 37) % 7) * 0.018) * (broken ? 0.62 : 1);
+    const col = i % 2 ? p.fence : shade(p.fence, 0.1);
+    c.beginPath(); c.moveTo(x, fenceBase); c.lineTo(x, fenceBase - hgt + post * 0.5); c.lineTo(x + post / 2, fenceBase - hgt); c.lineTo(x + post, fenceBase - hgt + post * 0.5); c.lineTo(x + post, fenceBase); c.closePath();
+    const wood = c.createLinearGradient(x, 0, x + post, 0); wood.addColorStop(0, shade(col, 0.1)); wood.addColorStop(1, shade(col, -0.1));
+    c.fillStyle = wood; c.fill(); c.lineWidth = 2; c.strokeStyle = INK; c.stroke();
+    c.strokeStyle = shade(col, -0.25); c.lineWidth = 1; c.beginPath(); c.moveTo(x + post * 0.35, fenceBase - hgt * 0.8); c.lineTo(x + post * 0.35, fenceBase - 3); c.stroke();
   }
 
-  // Lajur tanah
-  const bedPad = cell * 0.04;
+  // ===== Papan rumput 5x9: petak selang-seling + tekstur =====
   for (let r = 0; r < l.rows; r++) {
     for (let col = 0; col < l.cols; col++) {
       const rc = cellRect(l, r, col);
       const even = (r + col) % 2 === 0;
-      c.fillStyle = even ? p.soilA : p.soilB;
-      c.fillRect(rc.x, rc.y, rc.w, rc.h);
-      c.fillStyle = 'rgba(255,255,255,0.045)'; if (even) c.fillRect(rc.x, rc.y, rc.w, rc.h * 0.5);
+      const g = c.createLinearGradient(rc.x, rc.y, rc.x, rc.y + rc.h);
+      g.addColorStop(0, even ? lawn.a : lawn.b); g.addColorStop(1, shade(even ? lawn.a : lawn.b, -0.05));
+      c.fillStyle = g; c.fillRect(rc.x, rc.y, rc.w + 0.5, rc.h + 0.5);
+      // semburat terang & rumput kecil berbeda tiap petak
+      c.fillStyle = 'rgba(255,255,255,0.06)'; c.fillRect(rc.x, rc.y, rc.w, rc.h * 0.35);
+      const nT = 5 + Math.floor(rnd() * 4);
+      for (let k = 0; k < nT; k++) tuft(c, rc.x + rnd() * rc.w, rc.y + rc.h * (0.2 + rnd() * 0.75), ch * (0.07 + rnd() * 0.07), rnd() > 0.5 ? lawn.tuft : shade(lawn.a, 0.14));
+      if (rnd() > 0.62) flower(c, rc.x + rc.w * (0.12 + rnd() * 0.76), rc.y + rc.h * (0.2 + rnd() * 0.7), Math.max(2, ch * 0.045), ['#ffffff', '#ff8fb8', '#ffe066', '#c9a8ff'][Math.floor(rnd() * 4)]!);
     }
-    const ry = y0 + r * cell;
-    c.strokeStyle = 'rgba(20,10,0,0.4)'; c.lineWidth = Math.max(2, cell * 0.05); c.beginPath(); c.moveTo(x0, ry + bedPad); c.lineTo(x0 + l.boardW, ry + bedPad); c.stroke();
-    // rumput tipis di tepi lajur
-    c.fillStyle = shade(p.grass, 0.05);
-    for (let x = x0; x < x0 + l.boardW; x += cell * 0.22) { const hh = cell * (0.07 + rnd() * 0.1); poly(c, [[x, ry + 1], [x + cell * 0.05, ry - hh], [x + cell * 0.1, ry + 1]], shade(p.grass, rnd() * 0.1), 'rgba(0,0,0,0)', 0); }
   }
-  c.strokeStyle = 'rgba(20,10,0,0.45)'; c.lineWidth = Math.max(2, cell * 0.05);
-  c.strokeRect(x0, y0, l.boardW, l.boardH);
+  // garis lajur tipis + tepi papan lembut
+  c.strokeStyle = 'rgba(20,70,10,0.22)'; c.lineWidth = 1;
+  for (let r = 1; r < l.rows; r++) { c.beginPath(); c.moveTo(x0, y0 + r * ch); c.lineTo(boardR, y0 + r * ch); c.stroke(); }
+  c.strokeStyle = lawn.edge; c.lineWidth = Math.max(2, ch * 0.05); c.strokeRect(x0, y0, l.boardW, l.boardH);
 
   if (env.puddles) {
     for (let i = 0; i < 7; i++) {
       const col = Math.floor(rnd() * l.cols), row = Math.floor(rnd() * l.rows), rc = cellRect(l, row, col);
-      ellipse(c, rc.x + rc.w * (0.3 + rnd() * 0.4), rc.y + rc.h * (0.55 + rnd() * 0.3), cell * (0.22 + rnd() * 0.18), cell * 0.1, 'rgba(150,200,230,0.55)', 'rgba(255,255,255,0.4)', 1.2);
+      ellipse(c, rc.x + rc.w * (0.3 + rnd() * 0.4), rc.y + rc.h * (0.55 + rnd() * 0.3), cw * (0.2 + rnd() * 0.16), ch * 0.1, 'rgba(150,200,230,0.55)', 'rgba(255,255,255,0.4)', 1.2);
     }
   }
 
-  // Rumah Wak We (kiri)
-  const hx = x0 - l.houseW, hw = l.houseW, hy = y0 - cell * 0.9, hh = l.boardH + cell * 0.9;
-  rrect(c, hx - cell * 0.1, hy + cell * 0.55, hw + cell * 0.1, hh - cell * 0.55, 4, '#efe2c6', INK, 3);
-  poly(c, [[hx - cell * 0.35, hy + cell * 0.6], [hx + hw * 0.5, hy - cell * 0.05], [hx + hw + cell * 0.08, hy + cell * 0.6]], '#b4472f', INK, 3);
-  for (let i = 0; i < 4; i++) { c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(hx - cell * 0.25 + i * hw * 0.28, hy + cell * 0.58); c.lineTo(hx + hw * 0.5, hy + cell * 0.05); c.stroke(); }
+  // ===== Jalan setapak (kanan): batu pijakan tempat zombie datang =====
+  const pathX = boardR + l.spawnW * 0.15, pathW = Math.max(0, W - pathX);
+  if (pathW > ch * 0.3) {
+    for (let r = 0; r < l.rows; r++) {
+      const cy = y0 + (r + 0.5) * ch;
+      for (let k = 0; k * ch * 0.62 < pathW + ch * 0.4; k++) {
+        const sx = pathX + k * ch * 0.62 + (r % 2) * ch * 0.3;
+        ellipse(c, sx, cy + ch * 0.28, ch * 0.24, ch * 0.1, shade('#bfae8a', (k % 3) * 0.04 - 0.02), 'rgba(60,40,10,0.55)', 1.4);
+      }
+    }
+  }
+  // Semak tepi kanan
+  for (let r = 0; r < l.rows; r++) for (let k = 0; k < 3; k++) ellipse(c, W - ch * (0.1 + rnd() * 0.18), y0 + (r + 0.15 + rnd() * 0.75) * ch, ch * 0.2, ch * 0.17, shade(p.grass, -0.16 - rnd() * 0.08), INK, 1.6);
+
+  // ===== Teras rumah Wak We (kiri) =====
+  const px = 0, pw = x0;                           // lebar teras = seluruh sisi kiri papan
+  const wallW = Math.max(ch * 0.5, pw * 0.34);
+  // lantai teras (papan kayu)
+  const deck = c.createLinearGradient(0, y0, 0, y0 + l.boardH);
+  deck.addColorStop(0, '#c99a62'); deck.addColorStop(1, '#a8794a');
+  c.fillStyle = deck; c.fillRect(px + wallW, y0, pw - wallW, l.boardH);
+  c.strokeStyle = 'rgba(60,30,5,0.35)'; c.lineWidth = 1;
+  for (let r = 0; r <= l.rows * 2; r++) { const yy = y0 + r * ch * 0.5; c.beginPath(); c.moveTo(px + wallW, yy); c.lineTo(x0, yy); c.stroke(); }
+  // dinding rumah + jendela/pintu
+  const wall = c.createLinearGradient(px, 0, px + wallW, 0); wall.addColorStop(0, '#f6e9cc'); wall.addColorStop(1, '#e3cfa6');
+  c.fillStyle = wall; c.fillRect(px, y0 - ch * 0.5, wallW, l.boardH + ch * 0.5);
+  c.strokeStyle = INK; c.lineWidth = 3; c.strokeRect(px + 1, y0 - ch * 0.5, wallW, l.boardH + ch * 0.5);
   for (let r = 0; r < l.rows; r++) {
-    const ry = y0 + r * cell;
-    if (r === 2) { rrect(c, hx + hw * 0.08, ry + cell * 0.12, hw * 0.62, cell * 0.8, 6, '#7a4a2a', INK, 2.4); ellipse(c, hx + hw * 0.58, ry + cell * 0.55, 3, 3, '#ffd24a', INK, 1); }
-    else { rrect(c, hx + hw * 0.14, ry + cell * 0.2, hw * 0.5, cell * 0.56, 4, '#8fd2e8', INK, 2.2); c.strokeStyle = INK; c.lineWidth = 1.5; c.beginPath(); c.moveTo(hx + hw * 0.39, ry + cell * 0.2); c.lineTo(hx + hw * 0.39, ry + cell * 0.76); c.stroke(); }
-    c.fillStyle = shade(p.fence, -0.1); c.fillRect(hx + hw * 0.7, ry + cell * 0.92, hw * 0.3, cell * 0.08);
+    const ry = y0 + r * ch;
+    if (r === 2) { rrect(c, px + wallW * 0.14, ry + ch * 0.08, wallW * 0.72, ch * 0.88, 6, '#8a5530', INK, 2.4); ellipse(c, px + wallW * 0.74, ry + ch * 0.55, 3, 3, '#ffd24a', INK, 1); }
+    else { rrect(c, px + wallW * 0.18, ry + ch * 0.18, wallW * 0.64, ch * 0.56, 5, '#9bdcf2', INK, 2.2); c.strokeStyle = INK; c.lineWidth = 1.6; c.beginPath(); c.moveTo(px + wallW * 0.5, ry + ch * 0.18); c.lineTo(px + wallW * 0.5, ry + ch * 0.74); c.moveTo(px + wallW * 0.18, ry + ch * 0.46); c.lineTo(px + wallW * 0.82, ry + ch * 0.46); c.stroke(); }
   }
-  rrect(c, hx + hw * 0.1, hy + cell * 0.85, hw * 0.55, cell * 0.28, 3, '#fff3d0', INK, 2); // papan nama
-  c.fillStyle = INK; c.font = `bold ${Math.max(8, cell * 0.17)}px sans-serif`; c.textAlign = 'center'; c.fillText('WAK WE', hx + hw * 0.375, hy + cell * 1.05);
+  // atap & papan nama
+  poly(c, [[px - 2, y0 - ch * 0.46], [px + wallW * 0.55, y0 - ch * 0.94], [px + wallW + ch * 0.18, y0 - ch * 0.46]], '#c24a30', INK, 3);
+  rrect(c, px + wallW * 0.08, y0 - ch * 0.4, wallW * 0.84, ch * 0.26, 4, '#fff3d0', INK, 2);
+  c.fillStyle = INK; c.font = `800 ${Math.max(8, ch * 0.16)}px sans-serif`; c.textAlign = 'center'; c.fillText('WAK WE', px + wallW * 0.5, y0 - ch * 0.2);
+  // tiang & tepi teras
+  for (let r = 0; r <= l.rows; r += 1) rrect(c, x0 - 5, y0 + r * ch - ch * 0.08, 6, ch * 0.16, 2, '#7a4a28', INK, 1.4);
+  c.strokeStyle = 'rgba(40,20,0,0.5)'; c.lineWidth = 3; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x0, y0 + l.boardH); c.stroke();
+  // pagar kecil + bunga di depan teras bawah
+  for (let i = 0; i < 6; i++) { const fxp = 4 + rnd() * (pw - 8), fyp = y0 + l.boardH + ch * (0.08 + rnd() * 0.12); tuft(c, fxp, fyp, ch * 0.2, lawn.tuft); if (rnd() > 0.4) flower(c, fxp + ch * 0.1, fyp - ch * 0.16, ch * 0.05, ['#ff7aa8', '#fff', '#ffd24a'][i % 3]!); }
+  // bunga bawah papan
+  const below = y0 + l.boardH;
+  for (let i = 0; i < Math.round(W / (ch * 0.7)); i++) { const bx = rnd() * W, by = below + ch * 0.08 + rnd() * Math.max(2, H - below - ch * 0.12); tuft(c, bx, by, ch * (0.14 + rnd() * 0.1), rnd() > 0.5 ? lawn.tuft : shade(p.grass, 0.18)); if (rnd() > 0.7) flower(c, bx + 4, by - ch * 0.12, ch * 0.05, ['#ff7aa8', '#fff', '#ffd24a'][i % 3]!); }
 
-  // Sisi spawn kanan: semak lebat
-  const sx = x0 + l.boardW;
-  for (let r = 0; r < l.rows; r++) for (let k = 0; k < 4; k++) ellipse(c, sx + l.spawnW * (0.25 + rnd() * 0.6), y0 + (r + 0.2 + rnd() * 0.7) * cell, cell * 0.32, cell * 0.28, shade(p.grass, -0.12 - rnd() * 0.1), INK, 1.6);
-
-  // Prop depan: pot & bunga di bawah papan
-  const by = y0 + l.boardH + cell * 0.25;
-  for (let i = 0; i < Math.max(4, Math.round(W / (cell * 1.6))); i++) {
-    const x = (i + rnd() * 0.8) * (W / Math.max(4, Math.round(W / (cell * 1.6))));
-    for (let k = 0; k < 3; k++) { const h = cell * (0.18 + rnd() * 0.25); poly(c, [[x + k * 5, by + cell * 0.4], [x + k * 5 + 3, by + cell * 0.4 - h], [x + k * 5 + 7, by + cell * 0.4]], shade(p.grass, 0.08 * k), 'rgba(0,0,0,0)', 0); }
-    if (rnd() > 0.55) { ellipse(c, x + 8, by + cell * 0.18, cell * 0.07, cell * 0.07, ['#ff7aa8', '#fff', '#ffd24a'][i % 3]!, INK, 1.2); }
-  }
-
-  // Lapisan cahaya/suasana
+  // ===== Suasana: warna lingkungan + vinyet ringan =====
   c.fillStyle = env.overlay.color; c.globalAlpha = env.overlay.alpha; c.fillRect(0, 0, W, H); c.globalAlpha = 1;
-  const v = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
-  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.34)');
+  const v = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.45, W / 2, H / 2, Math.max(W, H) * 0.8);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(0,0,0,${env.id === 'malam' ? 0.34 : 0.16})`);
   c.fillStyle = v; c.fillRect(0, 0, W, H);
+  void cell;
 }
 
-export function renderBackground(l: BoardLayout, env: EnvironmentDef): HTMLCanvasElement {
-  const dpr = 1;
+/** Render latar pada resolusi fisik (dpr) agar tajam di layar HP padat piksel. */
+export function renderBackground(l: BoardLayout, env: EnvironmentDef, dpr = 1): HTMLCanvasElement {
+  const k = Math.max(1, Math.min(dpr, 2.5));
   const canvas = document.createElement('canvas');
-  canvas.width = Math.ceil(l.width * dpr); canvas.height = Math.ceil(l.height * dpr);
+  canvas.width = Math.ceil(l.width * k); canvas.height = Math.ceil(l.height * k);
   const c = canvas.getContext('2d');
   if (!c) throw new Error('Canvas 2D tidak tersedia');
+  c.scale(k, k);
   paintBackground(c, l, env);
   return canvas;
 }

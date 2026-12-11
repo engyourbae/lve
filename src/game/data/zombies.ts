@@ -57,7 +57,7 @@ export const ZOMBIES: readonly ZombieVisualDef[] = [
     weakness: 'Agresif tetapi lurus; kontrol (slow/stun) sangat efektif.', displayScale: 1.25, walkPeriod: 800,
     palette: { skin: '#8fb67d', cloth: '#a62b2b', accent: '#ffd24a' }, hitbox: { x: 22, y: 2, w: 86, h: 116 }, anim: a(2.4, 3.2, 800) },
   { id: 'boskampung', name: 'Bos Kampung', archetype: 'Final boss', description: 'Penguasa gerombolan dengan tongkat bambu dan jubah kebesaran.',
-    weakness: 'Fase berganti dengan tanda jelas; celah terbuka setelah serangan besar.', displayScale: 1.8, walkPeriod: 1600,
+    weakness: 'Fase berganti dengan tanda jelas; celah terbuka setelah serangan besar.', displayScale: 1.55, walkPeriod: 1600,
     palette: { skin: '#86a876', cloth: '#5a2d82', accent: '#ffcc33' }, hitbox: { x: 12, y: 0, w: 104, h: 118 }, anim: a(1.4, 1.6, 1600) }
 ];
 

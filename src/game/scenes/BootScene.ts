@@ -1,7 +1,14 @@
 import Phaser from 'phaser';
-import { ALL_SPRITES, renderShadow, renderSprite, spriteKey, SHADOW_KEY } from '../art/sprites';
+import { ALL_SPRITES, ARMORED, partKey, renderPart, renderShadow, renderSprite, spriteKey, SHADOW_KEY } from '../art/sprites';
+import { overrideImage } from '../art/overrides';
 import { renderFxTextures } from '../art/background';
 import { renderGameFxTextures } from '../art/gameFx';
+
+function imageToCanvas(img: HTMLImageElement): HTMLCanvasElement {
+  const cv = document.createElement('canvas'); cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+  cv.getContext('2d')?.drawImage(img, 0, 0);
+  return cv;
+}
 
 /** Menghasilkan semua tekstur dari pipeline sprite (Canvas2D) lalu memulai Battlefield. */
 export class BootScene extends Phaser.Scene {
@@ -15,7 +22,12 @@ export class BootScene extends Phaser.Scene {
       }
     }
     if (!this.textures.exists(SHADOW_KEY)) this.textures.addCanvas(SHADOW_KEY, renderShadow());
-    for (const [k, cv] of Object.entries({ ...renderFxTextures(), ...renderGameFxTextures() })) if (!this.textures.exists(k)) this.textures.addCanvas(k, cv);
+    for (const id of ARMORED) if (!this.textures.exists(partKey(id))) this.textures.addCanvas(partKey(id), renderPart(id));
+    for (const [k, cv] of Object.entries({ ...renderFxTextures(), ...renderGameFxTextures() })) {
+      if (this.textures.exists(k)) continue;
+      const png = overrideImage(k.replace(':', '-')); // mis. fx-sun.png menggantikan 'fx:sun'
+      this.textures.addCanvas(k, png ? imageToCanvas(png) : cv);
+    }
     this.scene.start('battlefield');
   }
 }
