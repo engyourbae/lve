@@ -1,6 +1,7 @@
 import type { EnvironmentDef } from '../data/stages';
 import type { BoardLayout } from '../systems/layout';
 import { cellRect } from '../systems/layout';
+import { puddleCells } from '../data/envEffects';
 import { ellipse, poly, rrect, shade, INK, type Ctx } from './primitives';
 
 /** RNG deterministik kecil agar latar konsisten antar render/resize. */
@@ -116,9 +117,33 @@ export function paintBackground(c: Ctx, l: BoardLayout, env: EnvironmentDef): vo
   c.strokeStyle = lawn.edge; c.lineWidth = Math.max(2, ch * 0.05); c.strokeRect(x0, y0, l.boardW, l.boardH);
 
   if (env.puddles) {
-    for (let i = 0; i < 7; i++) {
-      const col = Math.floor(rnd() * l.cols), row = Math.floor(rnd() * l.rows), rc = cellRect(l, row, col);
-      ellipse(c, rc.x + rc.w * (0.3 + rnd() * 0.4), rc.y + rc.h * (0.55 + rnd() * 0.3), cw * (0.2 + rnd() * 0.16), ch * 0.1, 'rgba(150,200,230,0.55)', 'rgba(255,255,255,0.4)', 1.2);
+    // genangan = petak aturan yang sama dengan simulasi (puddleCells), supaya yang terlihat = yang licin
+    for (const [row, col] of puddleCells(env.id, env.fx.puddles, l.rows, l.cols)) {
+      const rc = cellRect(l, row, col), cx = rc.x + rc.w * 0.5, cy = rc.y + rc.h * 0.72;
+      ellipse(c, cx, cy + ch * 0.03, cw * 0.4, ch * 0.15, 'rgba(40,70,90,0.28)', 'rgba(0,0,0,0)', 0);
+      ellipse(c, cx, cy, cw * 0.37, ch * 0.125, 'rgba(142,196,228,0.72)', 'rgba(255,255,255,0.55)', 1.4);
+      ellipse(c, cx - cw * 0.1, cy - ch * 0.025, cw * 0.14, ch * 0.03, 'rgba(255,255,255,0.65)', 'rgba(0,0,0,0)', 0);
+    }
+  }
+
+  // Bayangan panjang sore: dua lajur atas lebih gelap (tampilan saja)
+  if (env.ambience.topLaneShade) {
+    const g = c.createLinearGradient(0, y0, 0, y0 + ch * 2);
+    g.addColorStop(0, 'rgba(60,20,0,0.28)'); g.addColorStop(1, 'rgba(60,20,0,0)');
+    c.fillStyle = g; c.fillRect(x0, y0, l.boardW, ch * 2);
+  }
+
+  // Arena bos: tanah retak & gosong
+  if (env.bossArena) {
+    for (let i = 0; i < 12; i++) {
+      const rc = cellRect(l, Math.floor(rnd() * l.rows), 1 + Math.floor(rnd() * (l.cols - 1)));
+      ellipse(c, rc.x + rc.w * 0.5, rc.y + rc.h * 0.6, cw * (0.25 + rnd() * 0.2), ch * 0.12, 'rgba(30,12,8,0.32)', 'rgba(0,0,0,0)', 0);
+      let cx = rc.x + rc.w * (0.2 + rnd() * 0.6), cy = rc.y + rc.h * (0.25 + rnd() * 0.3);
+      c.strokeStyle = 'rgba(25,8,4,0.85)'; c.lineWidth = Math.max(2.2, ch * 0.045); c.lineCap = 'round'; c.lineJoin = 'round';
+      c.beginPath(); c.moveTo(cx, cy);
+      for (let k = 0; k < 6; k++) { cx += (rnd() - 0.45) * cw * 0.34; cy += (0.04 + rnd() * 0.2) * ch; c.lineTo(cx, cy); if (k === 2) { const bx = cx, by = cy; c.moveTo(bx, by); c.lineTo(bx + (rnd() - 0.2) * cw * 0.3, by + rnd() * ch * 0.14); c.moveTo(cx, cy); } }
+      c.stroke();
+      c.strokeStyle = 'rgba(255,110,50,0.35)'; c.lineWidth = Math.max(0.8, ch * 0.012); c.stroke();
     }
   }
 
@@ -195,6 +220,9 @@ export function renderFxTextures(): Record<string, HTMLCanvasElement> {
     'fx:glow': mk(32, 32, (c) => { const g = c.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, 'rgba(230,255,140,1)'); g.addColorStop(0.35, 'rgba(210,255,120,0.5)'); g.addColorStop(1, 'rgba(210,255,120,0)'); c.fillStyle = g; c.fillRect(0, 0, 32, 32); }),
     'fx:mist': mk(256, 96, (c) => { for (let i = 0; i < 9; i++) { const x = 30 + i * 24, y = 48 + Math.sin(i) * 14; const g = c.createRadialGradient(x, y, 0, x, y, 46); g.addColorStop(0, 'rgba(255,255,255,0.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 256, 96); } }),
     'fx:cloud': mk(160, 64, (c) => { c.fillStyle = 'rgba(255,255,255,0.85)'; for (const [x, y, r] of [[40, 40, 22], [70, 30, 28], [102, 38, 24], [126, 44, 16], [60, 46, 20]] as const) { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); } }),
+    'fx:ripple': mk(48, 24, (c) => { c.strokeStyle = 'rgba(235,248,255,0.95)'; c.lineWidth = 3; c.beginPath(); c.ellipse(24, 12, 20, 8, 0, 0, Math.PI * 2); c.stroke(); c.lineWidth = 1.5; c.strokeStyle = 'rgba(235,248,255,0.55)'; c.beginPath(); c.ellipse(24, 12, 11, 4.5, 0, 0, Math.PI * 2); c.stroke(); }),
+    'fx:cloudshadow': mk(160, 64, (c) => { const g = c.createRadialGradient(80, 32, 4, 80, 32, 72); g.addColorStop(0, 'rgba(10,30,10,0.55)'); g.addColorStop(1, 'rgba(10,30,10,0)'); c.save(); c.scale(1, 0.44); c.translate(0, 40); c.fillStyle = g; c.fillRect(0, -40, 160, 160); c.restore(); }),
+    'fx:fogveil': mk(256, 8, (c) => { const g = c.createLinearGradient(0, 0, 256, 0); g.addColorStop(0, 'rgba(236,244,247,0)'); g.addColorStop(0.45, 'rgba(236,244,247,0.34)'); g.addColorStop(1, 'rgba(236,244,247,0.66)'); c.fillStyle = g; c.fillRect(0, 0, 256, 8); }),
     'fx:leaf': mk(14, 8, (c) => { c.fillStyle = '#6cc35a'; c.beginPath(); c.ellipse(7, 4, 6, 2.6, 0.3, 0, Math.PI * 2); c.fill(); }),
     'fx:cell': mk(8, 8, (c) => { c.fillStyle = '#fff'; c.fillRect(0, 0, 8, 8); })
   };

@@ -2,7 +2,7 @@ import type { SimMapDef } from '../sim/waves';
 
 /**
  * Peta uji Stage 03: 5 lajur, 3 tanaman & 3 zombie placeholder, 5 gelombang. Dipakai oleh semua lingkungan
- * sampai level nyata dibuat di Stage 06. Efek lingkungan (malam, hujan, dst.) belum diterapkan.
+ * sampai level nyata dibuat. Efek lingkungan (malam, hujan, kabut, dst.) berlaku sejak Stage 06 lewat data di envEffects.ts.
  */
 export const TEST_MAP: SimMapDef = {
   id: 'peta-uji',

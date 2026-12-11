@@ -133,6 +133,17 @@ export class SettingsPanel {
     shake.addEventListener('change', () => this.store.set('screenShake', shake.checked));
     shakeRow.append(shakeText, shake);
 
+    const muteRow = d.createElement('label');
+    muteRow.className = 'settings__row';
+    const muteText = d.createElement('span');
+    muteText.textContent = 'Bisukan suara';
+    const mute = d.createElement('input');
+    mute.type = 'checkbox';
+    mute.checked = this.store.get().muted;
+    mute.addEventListener('change', () => this.store.set('muted', mute.checked));
+    this.store.subscribe((st) => { mute.checked = st.muted; });
+    muteRow.append(muteText, mute);
+
     const fsRow = d.createElement('div');
     fsRow.className = 'settings__row';
     const fsText = d.createElement('span');
@@ -182,6 +193,6 @@ export class SettingsPanel {
     copy.textContent = `${APP_INFO.name} · ${APP_INFO.copyright}`;
     about.append(logo, copy);
 
-    this.panel.append(motionRow, shakeRow, fsRow, langRow, note, close, about);
+    this.panel.append(motionRow, shakeRow, muteRow, fsRow, langRow, note, close, about);
   }
 }

@@ -14,6 +14,10 @@ import { button, h, img } from '../ui/dom';
 import { confirmDialog, openDialog, type DialogHandle } from '../ui/dialog';
 import { PlantCard } from '../ui/PlantCard';
 import { Toast } from '../ui/Toast';
+import { applyQaScenario, qaName } from '../qa';
+import { resultCast } from '../ui/npcView';
+import { NPC_LINES } from '../../game/data/npcs';
+import { SfxEngine, sfxForEvent } from '../../game/audio/sfx';
 
 let tutorialSeen = false;
 
@@ -60,6 +64,13 @@ export function playScreen(ctx: AppCtx, stage: StageDef): ScreenInstance {
   let dialog: DialogHandle | null = null;
   let endTimer = 0, bannerTimer = 0, shortTimer = 0;
   const sim = () => session.sim;
+  // Audio dasar: AudioContext baru dibuat saat gestur pertama (aturan autoplay browser mobile)
+  const sfx = new SfxEngine();
+  const applyAudio = () => { const st = store.get(); sfx.setLevels(st.masterVolume, st.sfxVolume, st.muted); };
+  applyAudio();
+  const offAudio = store.subscribe(() => applyAudio());
+  const unlockAudio = () => { if (sfx.unlock()) applyAudio(); };
+  const onVis = () => sfx.setHidden(document.hidden);
 
   // ===== HUD =====
   const sunVal = h('span', { class: 'hud__sun-value' }, String(sim().sun));
@@ -109,8 +120,10 @@ export function playScreen(ctx: AppCtx, stage: StageDef): ScreenInstance {
 
   // ===== Banner & field =====
   const banner = h('div', { class: 'banner', role: 'status', 'aria-live': 'polite', hidden: true });
-  function showBanner(text: string, kind: 'info' | 'warn' | 'danger' | 'ok' = 'info', ms = 2200): void {
-    banner.textContent = text; banner.className = `banner banner--${kind}`; banner.hidden = false;
+  function showBanner(text: string, kind: 'info' | 'warn' | 'danger' | 'ok' | 'big' = 'info', ms = 2200): void {
+    if (kind === 'big') banner.replaceChildren(h('i', { class: 'banner__flag', 'aria-hidden': 'true' }), h('span', {}, text), h('i', { class: 'banner__flag banner__flag--r', 'aria-hidden': 'true' }));
+    else banner.textContent = text;
+    banner.className = `banner banner--${kind}`; banner.hidden = false;
     window.clearTimeout(bannerTimer);
     bannerTimer = window.setTimeout(() => { banner.hidden = true; }, ms);
   }
@@ -123,17 +136,19 @@ export function playScreen(ctx: AppCtx, stage: StageDef): ScreenInstance {
     const sel = session.state.selectedPlant;
     const d = (c ?? cards.find((x) => x.def.id === sel))?.def;
     if (!d) { detail.textContent = session.state.tool === 'remove' ? 'Ketuk tanaman untuk mencabutnya (+50% Sun).' : ''; return; }
-    detail.replaceChildren(h('b', {}, d.name), `${d.category} · ${d.role} · ${d.provisionalCost} Sun · cooldown ${d.provisionalCooldown} dtk. ${d.description}`);
+    const cost = sim().costOf(d.id as PlantId);
+    detail.replaceChildren(h('b', {}, d.name), `${d.category} · ${d.role} · ${cost} Sun${cost !== d.provisionalCost ? ` (harga dasar ${d.provisionalCost})` : ''} · cooldown ${d.provisionalCooldown} dtk. ${d.description}`);
   };
   const cards = PLANTS.filter((p) => TEST_MAP.loadout.includes(p.id)).map((p, i) => new PlantCard(p, i, (c) => {
     if (!session.running) return;
     if (c.state === 'cooldown') { toast.show(`${c.def.name} sedang cooldown`); showDetail(c); return; }
-    if (c.state === 'disabled') { toast.show(`Sun tidak cukup untuk ${c.def.name}`); flashShort(); showDetail(c); return; }
+    if (c.state === 'disabled') { toast.show(`Sun tidak cukup untuk ${c.def.name} (${c.currentCost})`); flashShort(); showDetail(c); return; }
     session.select(session.state.selectedPlant === c.def.id ? null : (c.def.id as PlantId));
   }));
   const lastFrac = new Map<PlantCard, number>();
   let lastSun = -1;
   cards.forEach((c) => {
+    c.setCost(sim().costOf(c.def.id as PlantId));
     c.setSun(sim().sun);
     c.el.addEventListener('mouseenter', () => showDetail(c));
     c.el.addEventListener('focus', () => showDetail(c));
@@ -156,7 +171,15 @@ export function playScreen(ctx: AppCtx, stage: StageDef): ScreenInstance {
     track(openEncyclopedia(() => { dialog = null; if (!wasPaused) session.setPaused(false); syncHud(); }));
   }, 'btn--tool btn--book', { 'aria-label': 'Ensiklopedia', title: 'Ensiklopedia' });
   bookBtn.append(h('span', { class: 'ico ico--book', 'aria-hidden': 'true' }));
-  const topRight = h('div', { class: 'topright' }, collectBtn, bookBtn, pauseBtn);
+  const muteBtn = button('', () => { store.set('muted', !store.get().muted); syncMute(); }, 'btn--tool btn--mute', { 'aria-label': 'Bisukan suara', 'aria-pressed': String(store.get().muted), title: 'Bisukan / nyalakan suara' });
+  muteBtn.append(h('span', { class: 'ico ico--sound', 'aria-hidden': 'true' }));
+  const offMute = store.subscribe(() => syncMute());
+  function syncMute(): void {
+    const m = store.get().muted;
+    muteBtn.setAttribute('aria-pressed', String(m));
+    muteBtn.setAttribute('aria-label', m ? 'Nyalakan suara' : 'Bisukan suara');
+  }
+  const topRight = h('div', { class: 'topright' }, collectBtn, bookBtn, muteBtn, pauseBtn);
 
   function flashShort(): void {
     sunBox.classList.add('is-short');
@@ -194,9 +217,13 @@ export function playScreen(ctx: AppCtx, stage: StageDef): ScreenInstance {
   session.on('restart', () => { lastSun = -1; lastFrac.clear(); lastThreat = ''; syncHud(); syncThreat(); });
 
   function onSim(e: GameEvent): void {
+    const id = sfxForEvent(e); if (id) sfx.play(id);
     switch (e.type) {
       case 'resource-changed': case 'wave-completed': syncHud(); break;
-      case 'wave-started': showBanner(e.big ? `Gelombang besar! ${e.wave} dari ${e.total}` : `Gelombang ${e.wave} dari ${e.total}`, e.big ? 'warn' : 'info'); syncHud(); break;
+      case 'wave-started':
+        showBanner(e.big ? `Gelombang besar! ${e.wave} dari ${e.total}` : `Gelombang ${e.wave} dari ${e.total}`, e.big ? 'big' : 'info', e.big ? 2800 : 2200);
+        if (e.big) session.emit('shake', undefined); // getar ringan; scene menghormati reduced motion & pengaturan getar
+        syncHud(); break;
       case 'wave-warning': showBanner('Gelombang besar mendekat!', 'warn', 2800); break;
       case 'placement-rejected': if (e.reason === 'insufficient-sun') flashShort(); break;
       case 'guard-triggered': showBanner(`Gerobak pengaman lajur ${e.row + 1} aktif!`, 'danger'); syncHud(); break;
@@ -216,12 +243,14 @@ export function playScreen(ctx: AppCtx, stage: StageDef): ScreenInstance {
     const dl = h('dl', { class: 'stat-grid' });
     for (const [k, v] of [['Zombie dikalahkan', String(s.stats.zombiesDefeated)], ['Sun terkumpul', String(s.stats.sunCollected)], ['Tanaman hilang', String(s.stats.plantsLost)], ['Gerobak pengaman terpakai', `${5 - s.guardsReady} dari 5`], ['Waktu', fmtTime(s.time)]] as const) dl.append(h('dt', {}, k), h('dd', {}, v));
     const win = kind === 'victory';
+    const lines = win ? NPC_LINES.win : NPC_LINES.lose;
     track(openDialog({
       title: win ? 'Kebun Aman!' : 'Rumah Tertembus', variant: kind, onClose: () => { dialog = null; syncHud(); },
-      body: h('div', { style: 'display:grid;gap:12px' },
-        h('div', { class: 'step-art' }, img(spriteDataUrl(win ? 'plant' : 'zombie', win ? 'barabiji' : 'abdul'), '')),
-        h('p', {}, win ? `Semua ${s.totalWaves} gelombang berhasil ditahan.` : 'Zombie lolos ke rumah saat gerobak pengaman lajur itu sudah habis. Perkuat lajur yang jebol dan coba lagi.'),
-        dl, h('p', { class: 'settings__note' }, `Peta uji Stage 03 · seed ${session.currentSeed}`)),
+      body: h('div', { class: 'result', 'data-result': kind },
+        resultCast(win),
+        h('p', { class: 'result__quote' }, `“${lines.wakwe}” — Wak We`),
+        dl,
+        h('p', { class: 'settings__note result__note' }, win ? `Semua ${s.totalWaves} gelombang berhasil ditahan di ${stage.name}.` : 'Zombie lolos ke rumah saat gerobak pengaman lajur itu sudah habis. Perkuat lajur yang jebol dan coba lagi.', ` Peta uji · seed ${session.currentSeed}`)),
       actions: [{ label: 'Ke menu', kind: 'ghost', onClick: () => ctx.go('title') }, { label: 'Ulangi', kind: 'primary', autofocus: true, onClick: () => restartGame() }]
     }));
   }
@@ -268,12 +297,15 @@ export function playScreen(ctx: AppCtx, stage: StageDef): ScreenInstance {
   document.addEventListener('keydown', onKey);
   const onVisibility = () => { if (document.hidden && session.running && !dialog) pause(); };
   document.addEventListener('visibilitychange', onVisibility);
+  document.addEventListener('visibilitychange', onVis);
 
   async function start(): Promise<void> {
     try {
       const { createGame } = await import('../../game/createGame');
       if (destroyed) return;
-      session.on('ready', () => { loading.remove(); syncHud(); });
+      session.on('ready', () => {
+        const qa = qaName(location.search);
+        if (qa) applyQaScenario(session, qa); loading.classList.add('is-leaving'); window.setTimeout(() => loading.remove(), 520); syncHud(); });
       game = createGame(field, session);
       field.append(banner, toast.el);
     } catch (e) {
@@ -292,6 +324,10 @@ export function playScreen(ctx: AppCtx, stage: StageDef): ScreenInstance {
   roHud?.observe(el);
   syncHudVars();
   const offOrient = guardOrientation(el, session);
+  el.addEventListener('pointerdown', unlockAudio, true); el.addEventListener('touchend', unlockAudio, { capture: true, passive: true });
+  document.addEventListener('keydown', unlockAudio, true);
+  // warna lingkungan untuk layar muat (transisi bersih tanpa kedip)
+  el.style.setProperty('--env-sky', stage.env.palette.skyBottom); el.style.setProperty('--env-grass', stage.env.palette.grass);
 
   return {
     el,
@@ -305,6 +341,9 @@ export function playScreen(ctx: AppCtx, stage: StageDef): ScreenInstance {
       window.clearTimeout(endTimer); window.clearTimeout(bannerTimer); window.clearTimeout(shortTimer);
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('visibilitychange', onVisibility);
+      document.removeEventListener('visibilitychange', onVis);
+      el.removeEventListener('pointerdown', unlockAudio, true); document.removeEventListener('keydown', unlockAudio, true);
+      offAudio(); offMute(); sfx.dispose();
       offStore(); cards.forEach((c) => c.destroy()); toast.destroy();
       session.dispose();
       game?.destroy(true);

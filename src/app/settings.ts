@@ -7,6 +7,8 @@ export interface SettingsState {
   sfxVolume: number;
   reducedMotion: boolean;
   screenShake: boolean;
+  /** Bisukan semua efek suara (tombol bisu). */
+  muted: boolean;
   language: Language;
 }
 
@@ -16,6 +18,7 @@ export const DEFAULT_SETTINGS: Readonly<SettingsState> = {
   sfxVolume: 80,
   reducedMotion: false,
   screenShake: true,
+  muted: false,
   language: 'id'
 };
 

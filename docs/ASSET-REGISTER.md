@@ -56,3 +56,21 @@ Letakkan PNG di `public/art/`. Saat build/dev, plugin Vite `virtual:art-list` me
 | `fx-cloud.png` / `fx-glow.png` / `fx-mist.png` / `fx-rain.png` / `fx-leaf.png` | 160×64 / 32×32 / 256×96 / 4×22 / 14×8 | cuaca & awan |
 
 Pecahan armor (`part:budi`, `part:tono`) dan bayangan tanah selalu dari kode. Latar medan tidak memakai PNG (dihitung dari layout agar pas di semua ukuran layar).
+
+## Stage 06
+### Karakter Rumah Wak We (dekorasi) — nama `npc-<id>.png`, 256×256, potret setengah badan, dasar rata di ≈92% tinggi
+| File | Karakter | Keterangan |
+|---|---|---|
+| `npc-wakwe.png` | Wak We — pemilik rumah (caping, kumis putih) | dipakai untuk semua ekspresi bila hanya ini yang ada |
+| `npc-nia.png` | Nia — cucu (kuncir dua, baju merah muda) | idem |
+| `npc-belang.png` | Belang — kucing belang jingga-putih | idem |
+Ekspresi opsional: `npc-<id>-happy.png`, `npc-<id>-scared.png`, `npc-<id>-sad.png`. Sumber: gambar kode orisinal (`src/game/art/drawNpcs.ts`), tanpa aset pihak ketiga.
+### Efek baru (selalu dari kode; dapat diganti PNG `fx-<nama>.png`)
+`fx-ripple` 48×24 (riak hujan), `fx-cloudshadow` 160×64 (bayangan awan), `fx-fogveil` 256×8 (selubung kabut gradien horizontal).
+### Audio
+| Sumber | Lisensi |
+|---|---|
+| Efek suara prosedural (`src/game/audio/sfx.ts`: osilator + derau Web Audio, 9 efek) | Orisinal, dibuat dari kode proyek; tidak ada berkas audio, tidak ada pihak ketiga |
+Musik latar: belum ada (Stage 07).
+### Fixture uji (bukan aset game)
+`tests/fixtures/art/plant-barabiji.png` (nyata, 256×256, gambar sederhana buatan skrip) dan `plant-rotanranger.png` (sengaja terpotong/rusak). Tidak dikirim ke `public/art/`.

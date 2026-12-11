@@ -2,12 +2,13 @@ import { Simulation } from '../src/game/sim/Simulation';
 import { SIM, plantCooldown } from '../src/game/data/combat';
 import { TEST_MAP } from '../src/game/data/testmap';
 import type { PlantId } from '../src/game/data/plants';
+import type { EnvEffects } from '../src/game/data/envEffects';
 
 export interface BotResult { status: string; time: number; stats: Simulation['stats']; plants: number; guardsLeft: number; sim: Simulation }
 
 /** Bot sederhana yang memainkan peta uji lewat API perintah publik (seperti pemain): kumpulkan Sun, tanam. */
-export function playBot(seed: number, opts: { strategy: 'balanced' | 'idle'; maxSeconds?: number }): BotResult {
-  const sim = new Simulation({ map: TEST_MAP, seed });
+export function playBot(seed: number, opts: { strategy: 'balanced' | 'idle'; maxSeconds?: number; fx?: EnvEffects; envId?: string }): BotResult {
+  const sim = new Simulation({ map: TEST_MAP, seed, fx: opts.fx, envId: opts.envId });
   const max = (opts.maxSeconds ?? 600) / SIM.step;
   const lanes = [2, 1, 3, 0, 4];
   const tryPlace = (p: PlantId, r: number, c: number) => sim.cooldownLeft(p) <= 0 && sim.canAfford(p) && sim.grid.isEmpty(r, c) && sim.place(p, r, c).ok;

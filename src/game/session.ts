@@ -59,7 +59,7 @@ export class GameSession extends TypedEmitter<Events> {
   }
 
   private makeSim(): Simulation {
-    const sim = new Simulation({ map: this.mapDef, seed: this.seed });
+    const sim = new Simulation({ map: this.mapDef, seed: this.seed, fx: this.stage.env.fx, envId: this.stage.env.id });
     this.offSim = sim.on((e) => this.emit('sim', e));
     return sim;
   }

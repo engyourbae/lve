@@ -72,3 +72,15 @@ Tidak ada perubahan angka balance. Hanya geometri tampilan (topPad 0.9 -> 0.3).
 { id: 'bangjago', sfx: 'zombie_bangjago', hp: 700, speed: 0.2, biteDamage: 30, biteInterval: 0.5, slowPower: 1.8, ability: { kind: 'rage', below: 0.5, mult: 1.5 } },
 { id: 'boskampung', sfx: 'zombie_boskampung', hp: 1800, speed: 0.09, biteDamage: 40, biteInterval: 0.8, ability: { kind: 'slam', every: 8, damage: 150, stun: 2.5, openMult: 1.5 } },
 ```
+
+## Efek lingkungan Stage 06 (data: `src/game/data/envEffects.ts`)
+| Lingkungan | Sun langit | Tanaman | Zombie | Lain |
+|---|---|---|---|---|
+| Halaman (siang) | normal | — | — | — |
+| Belakang (sore) | jeda ×1,25 | — | — | bayangan lajur atas (visual) |
+| Tanah basah | normal | — | −20% kecepatan di petak genangan (8 petak) | — |
+| Malam | jeda ×2,4 | jamur: biaya ×0,8, damage ×1,25 | — | cahaya dari SuryaSprout/Luti'o |
+| Kabut | normal | bidik ≤ 4,5 petak; +3 bila ada tanaman cahaya radius 1 | samar di luar jangkauan | proyektil tetap mengenai |
+| Hujan | normal | api (BaraBiji) ×0,7; ledakan (MeriamNangka) ×0,85; petir (PetirPandan) ×1,3 | −22% di petak genangan (10 petak) | — |
+| Arena bos | tidak ada | — | — | +200 Sun awal (kompensasi) |
+Genangan: posisi deterministik dari id lingkungan, kolom 0 selalu kering. Bot seimbang 6 seed menang: siang 6, sore 6, basah 6, malam 5, kabut 6, hujan 5, bos 5 (tes `environment.test.ts`).

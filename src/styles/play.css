@@ -21,7 +21,7 @@
 
 .play .tray{display:flex;flex-wrap:nowrap;justify-content:flex-start;align-items:stretch;gap:3px;min-width:0;flex:1;padding:0 2px 0 0;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;overscroll-behavior-x:contain;scrollbar-width:none}
 .play .tray::-webkit-scrollbar{display:none}
-.play .card{flex:0 0 auto;width:calc((var(--hud-h) - 8px)*.86);height:100%;min-height:0;scroll-snap-align:start;padding:2px 2px 0;gap:0;justify-content:space-between;
+.play .card{flex:0 0 auto;width:max(44px,calc((var(--hud-h) - 8px)*.86));min-width:44px;height:100%;min-height:0;scroll-snap-align:start;padding:2px 2px 0;gap:0;justify-content:space-between;
   border:2px solid #5a3a1b;border-radius:7px;background:linear-gradient(180deg,#fffaf0 0,#f4e4b8 100%);color:#3a2200;box-shadow:inset 0 1px 0 #fff,0 2px 0 rgba(0,0,0,.35);transition:transform var(--dur-fast) var(--ease),filter var(--dur-fast)}
 .play .card:hover{transform:translateY(-2px);background:linear-gradient(180deg,#fffaf0 0,#f4e4b8 100%)}
 .play .card img{width:100%;height:auto;flex:1;min-height:0;object-fit:contain;margin-top:-1px;filter:drop-shadow(0 1px 0 rgba(0,0,0,.25))}

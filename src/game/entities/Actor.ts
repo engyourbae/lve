@@ -29,6 +29,8 @@ export class Actor {
   readonly bonus = { dx: 0, dy: 0, sx: 1, sy: 1 };
   /** Warna pengali permanen (mis. amarah Bang Jago). null = tidak ada. */
   tintMul: number | null = null;
+  /** Pengali transparansi akibat kabut (1 = jelas). Diatur view; tidak memengaruhi simulasi. */
+  fog = 1;
 
   constructor(scene: Phaser.Scene, readonly def: ActorDef, now: number) {
     this.rest = def.kind === 'zombie' ? 'walk' : 'idle';
@@ -114,8 +116,8 @@ export class Actor {
     this.sprite.setPosition(this.x + (p.dx + p.rot * 0.55 + bn.dx) * k, this.footY + (p.dy + bn.dy) * k);
     const tex = this.sprite.width || SPRITE_SIZE * 2;
     this.sprite.setScale((this.size * p.sx * bn.sx) / tex, (this.size * p.sy * bn.sy) / tex);
-    this.sprite.setAlpha(p.alpha);
-    this.shadow.setAlpha(0.9 * p.alpha);
+    this.sprite.setAlpha(p.alpha * this.fog);
+    this.shadow.setAlpha(0.9 * p.alpha * this.fog);
     this.shadow.setPosition(this.x, this.footY + this.size * 0.01);
     const want: 'none' | 'fill' | 'mul' = p.tint !== null ? 'fill' : this.tintMul !== null ? 'mul' : 'none';
     if (want === 'fill') { this.sprite.setTint(p.tint!).setTintMode(Phaser.TintModes.FILL); }

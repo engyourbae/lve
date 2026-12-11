@@ -1,6 +1,7 @@
 import { PLANT_COMBAT_BY_ID, SIM, ZOMBIE_COMBAT_BY_ID, plantCooldown, plantCost, validateCombatData } from '../data/combat';
 import type { PlantBehavior } from '../data/combat';
 import type { PlantId } from '../data/plants';
+import { NO_EFFECTS, PLANT_TAGS, puddleCells, tagFactor, type EnvEffects } from '../data/envEffects';
 import { Grid } from './grid';
 import { Rng } from './rng';
 import type {
@@ -9,7 +10,7 @@ import type {
 } from './types';
 import { WARNING_LEAD, compileSchedule, validateMap, type Schedule, type SimMapDef } from './waves';
 
-export interface SimConfig { map: SimMapDef; seed: number }
+export interface SimConfig { map: SimMapDef; seed: number; /** Efek lingkungan (data). Tanpa ini = tanpa efek. */ fx?: EnvEffects; envId?: string }
 export interface SimStats { zombiesDefeated: number; sunCollected: number; plantsPlaced: number; plantsLost: number }
 
 type Listener = (e: GameEvent) => void;
@@ -22,6 +23,9 @@ export class Simulation {
   readonly grid = new Grid(SIM.rows, SIM.cols);
   readonly map: SimMapDef;
   readonly seed: number;
+  readonly fx: EnvEffects;
+  /** Petak bergenangan (row*cols+col). */
+  readonly puddleSet: ReadonlySet<number>;
   private rng: Rng;
 
   status: SimStatus = 'running';
@@ -55,8 +59,10 @@ export class Simulation {
     validateMap(cfg.map, SIM.rows);
     for (const id of cfg.map.loadout) if (!PLANT_COMBAT_BY_ID.has(id)) throw new Error(`Loadout berisi tanaman tanpa perilaku: ${id}`);
     this.map = cfg.map; this.seed = cfg.seed >>> 0;
+    this.fx = cfg.fx ?? NO_EFFECTS;
+    this.puddleSet = new Set(puddleCells(cfg.envId ?? 'env', this.fx.puddles, SIM.rows, SIM.cols).map(([r, c]) => r * SIM.cols + c));
     this.rng = new Rng(this.seed);
-    this.sun = cfg.map.startSun;
+    this.sun = cfg.map.startSun + (cfg.fx?.startSunBonus ?? 0);
     this.schedule = compileSchedule(cfg.map);
     const n = cfg.map.waves.length;
     this.waveSpawned = new Array<number>(n).fill(0);
@@ -85,7 +91,37 @@ export class Simulation {
   get guardsReady(): number { return this.guards.filter((g) => g.state === 'ready').length; }
   cooldownLeft(p: PlantId): number { return this.cooldowns.get(p) ?? 0; }
   inLoadout(p: PlantId): boolean { return this.map.loadout.includes(p); }
-  canAfford(p: PlantId): boolean { return this.sun >= plantCost(p); }
+  /** Biaya efektif setelah efek lingkungan (mis. jamur lebih murah di malam hari). */
+  costOf(p: PlantId): number { return Math.max(1, Math.round(plantCost(p) * tagFactor(this.fx, p, 'cost'))); }
+  canAfford(p: PlantId): boolean { return this.sun >= this.costOf(p); }
+  hasPuddle(row: number, col: number): boolean { return this.puddleSet.has(row * SIM.cols + col); }
+
+  /** Jangkauan bidik tanaman (petak di depan) di bawah kabut: dasar + bonus penerangan dari tanaman `light` di sekitarnya. */
+  sightOf(p: PlantEntity): number {
+    const fog = this.fx.fog;
+    if (!fog) return Infinity;
+    let lit = false;
+    for (const o of this.plants.values()) {
+      if (o.life !== 'alive' || !PLANT_TAGS[o.plant].includes('light')) continue;
+      if (Math.abs(o.row - p.row) <= fog.lightRadius && Math.abs(o.col - p.col) <= fog.lightRadius) { lit = true; break; }
+    }
+    return fog.sight + (lit ? fog.lightBonus : 0);
+  }
+
+  /** Zombie tampak samar karena kabut: jauh dari rumah dan tidak ada tanaman sejalur yang jangkauannya mencakup dia. */
+  isFogged(z: ZombieEntity): boolean {
+    const fog = this.fx.fog;
+    if (!fog || z.life !== 'alive' || z.x <= fog.nearX) return false;
+    for (const p of this.plants.values()) if (p.life === 'alive' && p.row === z.row && z.x <= p.col + 0.5 + this.sightOf(p)) return false;
+    return true;
+  }
+
+  /** Lajur tempat zombie sedang memakan tanaman (untuk denyut peringatan di view). */
+  lanesUnderAttack(): boolean[] {
+    const t = new Array<boolean>(SIM.rows).fill(false);
+    for (const z of this.zombies.values()) if (z.life === 'alive' && z.eating !== null) t[z.row] = true;
+    return t;
+  }
 
   /** Tingkat ancaman per lajur: 0 aman, 1 zombie terlihat, 2 dekat rumah / pengaman habis. */
   laneThreats(): number[] {
@@ -110,7 +146,7 @@ export class Simulation {
     if (!this.grid.inBounds(row, col)) return fail('out-of-bounds');
     if (!this.grid.isEmpty(row, col)) return fail('occupied');
     if (this.cooldownLeft(plant) > 0) return fail('cooldown');
-    const cost = plantCost(plant);
+    const cost = this.costOf(plant);
     if (this.sun < cost) return fail('insufficient-sun');
 
     const def = PLANT_COMBAT_BY_ID.get(plant)!;
@@ -193,8 +229,8 @@ export class Simulation {
   private updateSky(dt: number): void {
     this.skyTimer -= dt;
     if (this.skyTimer > 0) return;
-    this.skyTimer += this.rng.range(SIM.skyEvery[0], SIM.skyEvery[1]);
-    if (!this.map.skySun) return;
+    this.skyTimer += this.rng.range(SIM.skyEvery[0], SIM.skyEvery[1]) * (this.fx.skyEvery ?? 1);
+    if (!this.map.skySun || this.fx.skyEvery === null) return;
     const x = this.rng.range(0.5, SIM.cols - 0.5);
     const toY = this.rng.range(0.3, SIM.rows - 0.4);
     this.spawnSun('sky', x, -0.9, toY, SIM.sunValue, SIM.skyFallTime);
@@ -273,8 +309,8 @@ export class Simulation {
     this.damagePlant(target, a.damage, z.id);
   }
 
-  private hasTarget(p: PlantEntity): boolean {
-    for (const z of this.zombies.values()) if (z.life === 'alive' && z.row === p.row && z.x > p.col + 0.5 && z.x <= SIM.targetableX) return true;
+  private hasTarget(p: PlantEntity, sight = Infinity): boolean {
+    for (const z of this.zombies.values()) if (z.life === 'alive' && z.row === p.row && z.x > p.col + 0.5 && z.x <= SIM.targetableX && z.x <= p.col + 0.5 + sight) return true;
     return false;
   }
 
@@ -290,11 +326,11 @@ export class Simulation {
         }
       } else if (def.kind === 'shooter') {
         p.timer = Math.max(0, p.timer - dt);
-        if (p.timer <= 0 && this.hasTarget(p)) {
+        if (p.timer <= 0 && this.hasTarget(p, this.sightOf(p))) {
           p.timer = def.interval;
           const id = this.nextId++;
           const x = p.col + 0.8;
-          this.projectiles.set(id, { id, row: p.row, x, speed: def.projectileSpeed, damage: def.damage, from: p.id });
+          this.projectiles.set(id, { id, row: p.row, x, speed: def.projectileSpeed, damage: def.damage * tagFactor(this.fx, p.plant, 'damage'), from: p.id });
           this.emit({ type: 'projectile-fired', id, from: p.id, row: p.row, x });
         }
       } else if (def.kind === 'heal') {
@@ -324,7 +360,8 @@ export class Simulation {
     }
     p.timer = Math.max(0, p.timer - dt);
     if (p.timer > 0) return;
-    const ahead = seen().filter((z) => z.row === p.row && z.x >= p.col && z.x <= p.col + 0.5 + def.range).sort((a, b) => a.x - b.x);
+    const reach = Math.min(def.range, this.sightOf(p));
+    const ahead = seen().filter((z) => z.row === p.row && z.x >= p.col && z.x <= p.col + 0.5 + reach).sort((a, b) => a.x - b.x);
     const first = ahead[0];
     if (!first) return;
     const hits = def.radius ? seen().filter((z) => z.row === first.row && Math.abs(z.x - first.x) <= def.radius!) : ahead.slice(0, def.chain ?? 1);
@@ -332,7 +369,7 @@ export class Simulation {
     this.emit({ type: 'ability', id: p.id, plant: p.plant, kind: 'attack' });
     for (const z of hits) {
       if (def.slow) { z.slow = Math.min(def.slow, z.slowLeft ? z.slow ?? 1 : 1); z.slowLeft = Math.max(z.slowLeft ?? 0, def.slowTime ?? 0); }
-      this.damageZombie(z, def.damage, 'projectile', true);
+      this.damageZombie(z, def.damage * tagFactor(this.fx, p.plant, 'damage'), 'projectile', true);
     }
   }
 
@@ -420,7 +457,8 @@ export class Simulation {
       } else {
         z.eating = null;
         const slow = z.slowLeft ? (z.slow ?? 1) ** (def.slowPower ?? 1) : 1;
-        z.x -= def.speed * dt * slow * rage * this.auraSpeed(z);
+        const mud = this.fx.puddles > 0 && this.hasPuddle(z.row, Math.max(0, Math.min(SIM.cols - 1, Math.floor(z.x)))) ? this.fx.puddleSlow : 1;
+        z.x -= def.speed * dt * slow * mud * rage * this.auraSpeed(z);
       }
       const g = this.guards[z.row]!;
       if (z.x <= SIM.guardTriggerX && g.state === 'ready') {
@@ -487,6 +525,27 @@ export class Simulation {
       this.status = 'won';
       this.emit({ type: 'stage-won' });
     }
+  }
+
+  /**
+   * HANYA untuk skenario QA/performa (`?qa=perf`) dan tes: menaruh entitas tanpa biaya/cooldown.
+   * Tidak dipakai oleh permainan normal.
+   */
+  qaAddPlant(plant: PlantId, row: number, col: number): void {
+    if (!this.grid.isEmpty(row, col)) return;
+    const def = PLANT_COMBAT_BY_ID.get(plant)!;
+    const id = this.nextId++;
+    this.plants.set(id, { id, plant, row, col, hp: def.hp, maxHp: def.hp, life: 'alive', dyingLeft: 0, timer: def.kind === 'producer' ? def.firstAfter : 0.5, placedAt: this.time, ultTimer: def.kind === 'strike' && def.ult ? def.ult.every : undefined });
+    this.grid.occupy(row, col, id);
+    this.emit({ type: 'plant-placed', id, plant, row, col, cost: 0 });
+  }
+  qaAddZombie(zid: ZombieEntity['zid'], row: number, x: number): void {
+    const def = ZOMBIE_COMBAT_BY_ID.get(zid)!;
+    const id = this.nextId++;
+    const wave = Math.max(1, this.waveStarted);
+    this.zombies.set(id, { id, zid, row, x, hp: def.hp, maxHp: def.hp, life: 'alive', dyingLeft: 0, eating: null, biteTimer: 0, wave });
+    this.initZombie(this.zombies.get(id)!);
+    this.emit({ type: 'zombie-spawned', id, zid, row, wave });
   }
 
   /** Hash keadaan (FNV-1a) untuk uji replay deterministik. */

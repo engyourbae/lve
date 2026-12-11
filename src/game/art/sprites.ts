@@ -1,13 +1,15 @@
 import { SPRITE_RENDER_SCALE, SPRITE_SIZE } from '../data/visual';
 import { PLANTS, PLANT_BY_ID, type PlantId } from '../data/plants';
 import { ZOMBIES, ZOMBIE_BY_ID, type ZombieId } from '../data/zombies';
+import { NPCS, NPC_BY_ID, type NpcId } from '../data/npcs';
+import { drawNpc } from './drawNpcs';
 import { drawPlant } from './drawPlants';
 import { drawArmorPart, drawZombie, type ArmorStage } from './drawZombies';
 import { overrideImage } from './overrides';
 import { shadowBlob } from './primitives';
 
-export type SpriteKind = 'plant' | 'zombie';
-export type SpriteVariant = 'normal' | 'blink' | 'dead' | 'crack1' | 'crack2' | 'bare';
+export type SpriteKind = 'plant' | 'zombie' | 'npc';
+export type SpriteVariant = 'normal' | 'blink' | 'dead' | 'crack1' | 'crack2' | 'bare' | 'happy' | 'scared' | 'sad';
 
 export const spriteKey = (kind: SpriteKind, id: string, v: SpriteVariant = 'normal') => `${kind}:${id}:${v}`;
 
@@ -28,9 +30,15 @@ export function renderSprite(kind: SpriteKind, id: string, variant: SpriteVarian
   if (!c) throw new Error('Canvas 2D tidak tersedia');
   c.scale(SPRITE_RENDER_SCALE, SPRITE_RENDER_SCALE);
   c.lineJoin = 'round'; c.lineCap = 'round';
-  const art = overrideImage(`${kind}-${id}${variant === 'normal' ? '' : `-${variant}`}`);
+  // NPC: bila hanya npc-<id>.png yang disediakan, dipakai untuk semua ekspresi
+  const art = overrideImage(`${kind}-${id}${variant === 'normal' ? '' : `-${variant}`}`) ?? (kind === 'npc' ? overrideImage(`npc-${id}`) : undefined);
   if (art) { c.drawImage(art, 0, 0, SPRITE_SIZE, SPRITE_SIZE); cache.set(key, canvas); return canvas; }
-  if (kind === 'plant') {
+  if (kind === 'npc') {
+    const d = NPC_BY_ID.get(id as NpcId);
+    if (!d) throw new Error(`NPC tidak dikenal: ${id}`);
+    const mood = variant === 'happy' || variant === 'scared' || variant === 'sad' ? variant : 'calm';
+    drawNpc(c, d, mood, variant === 'blink');
+  } else if (kind === 'plant') {
     const d = PLANT_BY_ID.get(id as PlantId);
     if (!d) throw new Error(`Tanaman tidak dikenal: ${id}`);
     drawPlant(c, d, variant === 'blink');
@@ -44,8 +52,8 @@ export function renderSprite(kind: SpriteKind, id: string, variant: SpriteVarian
   return canvas;
 }
 
-export function spriteDataUrl(kind: SpriteKind, id: string): string {
-  return renderSprite(kind, id).toDataURL('image/png');
+export function spriteDataUrl(kind: SpriteKind, id: string, variant: SpriteVariant = 'normal'): string {
+  return renderSprite(kind, id, variant).toDataURL('image/png');
 }
 
 export const SHADOW_KEY = 'fx:shadow';
@@ -66,6 +74,7 @@ export const ARMORED: ReadonlySet<string> = new Set(['budi', 'tono']);
 
 export const ALL_SPRITES: readonly { kind: SpriteKind; id: string; variants: readonly SpriteVariant[] }[] = [
   ...PLANTS.map((p) => ({ kind: 'plant' as const, id: p.id, variants: ['normal', 'blink'] as const })),
+  ...NPCS.map((n) => ({ kind: 'npc' as const, id: n.id, variants: ['normal', 'blink', 'happy', 'scared', 'sad'] as const })),
   ...ZOMBIES.map((z) => ({ kind: 'zombie' as const, id: z.id, variants: (ARMORED.has(z.id) ? ['normal', 'dead', 'crack1', 'crack2', 'bare'] : ['normal', 'dead']) as readonly SpriteVariant[] }))
 ];
 

@@ -18,7 +18,10 @@ export function setOverride(name: string, img: HTMLImageElement | undefined): vo
 export async function loadArtOverrides(files: readonly string[], baseUrl: string): Promise<number> {
   const jobs = files.filter((f) => f.endsWith('.png')).map((f) => new Promise<void>((resolve) => {
     const img = new Image();
-    img.onload = () => { loaded.set(f.replace(/\.png$/, ''), img); resolve(); };
+    img.onload = () => {
+      if (!(img.naturalWidth > 0 && img.naturalHeight > 0)) { console.warn(`[LvE] aset kosong, memakai gambar dari kode: art/${f}`); resolve(); return; }
+      loaded.set(f.replace(/\.png$/, ''), img); resolve();
+    };
     img.onerror = () => { console.warn(`[LvE] aset gagal dimuat, memakai gambar dari kode: art/${f}`); resolve(); };
     img.src = `${baseUrl}art/${f}`;
   }));

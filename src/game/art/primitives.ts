@@ -57,7 +57,7 @@ export function leaf(c: Ctx, x: number, y: number, len: number, wid: number, ang
   c.restore();
 }
 
-export type Expression = 'happy' | 'calm' | 'angry' | 'focused' | 'proud' | 'dead' | 'groan';
+export type Expression = 'happy' | 'calm' | 'angry' | 'focused' | 'proud' | 'dead' | 'groan' | 'sad' | 'scared';
 
 /** Wajah: mata + mulut. `closed` = kedip. */
 export function face(c: Ctx, cx: number, cy: number, s: number, expr: Expression, closed: boolean, eyeColor = INK): void {
@@ -82,6 +82,11 @@ export function face(c: Ctx, cx: number, cy: number, s: number, expr: Expression
       ellipse(c, px + 1.6 * s, cy + 2 * s, er * 0.1, er * 0.1, '#ffffff', '#fff', 0);
       if (expr === 'groan') { c.strokeStyle = INK; c.lineWidth = 2 * s; c.beginPath(); c.moveTo(ex - er, cy - er * 0.2); c.lineTo(ex + er, cy - er * 0.55); c.stroke(); } // kelopak berat
     }
+    if (expr === 'sad' || expr === 'scared') { // alis: sedih = miring ke atas di tengah; kaget = tinggi melengkung
+      c.strokeStyle = INK; c.lineWidth = 2.6 * s; c.beginPath();
+      if (expr === 'sad') { c.moveTo(ex - dir * 6 * s, cy - 8 * s); c.lineTo(ex + dir * 5 * s, cy - 12.5 * s); } else { c.arc(ex, cy - 11 * s, 6 * s, 1.15 * Math.PI, 1.85 * Math.PI); }
+      c.stroke();
+    }
     if (expr === 'angry' || expr === 'focused') {
       c.strokeStyle = INK; c.lineWidth = 3.2 * s;
       c.beginPath(); c.moveTo(ex - dir * 6 * s, cy - 10 * s); c.lineTo(ex + dir * 5 * s, cy - 6 * s - (expr === 'angry' ? 3.5 * s : 0)); c.stroke();
@@ -96,6 +101,8 @@ export function face(c: Ctx, cx: number, cy: number, s: number, expr: Expression
   }
   else if (expr === 'calm') { c.moveTo(cx - 4.5 * s, my); c.quadraticCurveTo(cx, my + 3.5 * s, cx + 4.5 * s, my); c.stroke(); }
   else if (expr === 'angry') { c.moveTo(cx - 7 * s, my + 2 * s); c.quadraticCurveTo(cx, my - 6 * s, cx + 7 * s, my + 2 * s); c.stroke(); }
+  else if (expr === 'sad') { c.arc(cx, my + 6 * s, 6 * s, 1.15 * Math.PI, 1.85 * Math.PI); c.stroke(); c.save(); c.fillStyle = '#7ad0ff'; c.beginPath(); c.ellipse(cx + gap * 1.15, cy + 9 * s, 1.8 * s, 3 * s, 0, 0, Math.PI * 2); c.fill(); c.restore(); }
+  else if (expr === 'scared') { c.ellipse(cx, my + 1 * s, 4 * s, 5.2 * s, 0, 0, Math.PI * 2); c.fillStyle = '#5a1a22'; c.fill(); c.stroke(); }
   else if (expr === 'groan' || expr === 'dead') { c.ellipse(cx, my, 5 * s, 6.2 * s, 0, 0, Math.PI * 2); c.fill(); }
   else { c.moveTo(cx - 3.5 * s, my); c.lineTo(cx + 3.5 * s, my); c.stroke(); }
 }

@@ -12,15 +12,19 @@ export class PlantCard {
   private unaffordable = false;
   private selected = false;
   private cooling = false;
+  private cost: number;
+  private costEl: HTMLElement;
 
   constructor(readonly def: PlantVisualDef, readonly index: number, onActivate: (c: PlantCard) => void) {
+    this.cost = def.provisionalCost;
+    this.costEl = h('span', { class: 'card__cost' }, String(def.provisionalCost));
     this.cd = h('span', { class: 'card__cd', 'aria-hidden': 'true' });
     this.el = h('button', { type: 'button', class: 'card', 'data-plant': def.id, 'aria-pressed': 'false',
       'aria-label': `${def.name}, ${def.category}, ${def.provisionalCost} Sun`, onClick: (() => onActivate(this)) as EventListener },
       h('span', { class: 'card__key', 'aria-hidden': 'true' }, String((index + 1) % 10)),
       img(spriteDataUrl('plant', def.id), ''),
       h('span', { class: 'card__name' }, def.name),
-      h('span', { class: 'card__cost' }, String(def.provisionalCost)),
+      this.costEl,
       this.cd);
   }
 
@@ -29,8 +33,16 @@ export class PlantCard {
   }
   get available(): boolean { return !this.cooling && !this.unaffordable; }
 
+  /** Biaya efektif (setelah efek lingkungan). Bisa berbeda dari harga dasar kartu. */
+  setCost(cost: number): void {
+    this.cost = cost;
+    this.costEl.textContent = String(cost);
+    this.el.setAttribute('aria-label', `${this.def.name}, ${this.def.category}, ${cost} Sun`);
+  }
+  get currentCost(): number { return this.cost; }
+
   setSun(sun: number): void {
-    this.unaffordable = this.def.provisionalCost > sun;
+    this.unaffordable = this.cost > sun;
     this.sync();
   }
   setSelected(v: boolean): void { this.selected = v; this.el.setAttribute('aria-pressed', String(v)); }

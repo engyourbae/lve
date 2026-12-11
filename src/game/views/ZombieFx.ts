@@ -1,4 +1,5 @@
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
+import { hopLift } from '../systems/motion';
 import { ZOMBIE_COMBAT_BY_ID } from '../data/combat';
 import type { Actor } from '../entities/Actor';
 import type { ZombieEntity, EntityId } from '../sim/types';
@@ -67,16 +68,20 @@ export class ZombieFx {
     // --- lompat lajur (Roni) ---
     if (z.row !== s.row) {
       s.row = z.row;
-      this.hops.set(z.id, { t: 0, from: a.py, to: foot(z.row) });
-      a.setDepth(10 + Math.max(z.row, Math.round((a.py - l.y0) / l.ch - 0.5)) + 0.2);
-      if (!reduced) this.fx.burst(a.px, a.py, { tint: 0xcfe8b0, count: 6, speed: l.cell * 0.9, size: l.cell * 0.2, life: 380 }, false);
+      if (reduced) { // reduced motion: pindah lajur seketika, tanpa lompatan beranimasi
+        a.setFootY(foot(z.row)); a.bonus.dy = 0; a.setDepth(10 + z.row + 0.2);
+      } else {
+        this.hops.set(z.id, { t: 0, from: a.py, to: foot(z.row) });
+        a.setDepth(10 + Math.max(z.row, Math.round((a.py - l.y0) / l.ch - 0.5)) + 0.2);
+        this.fx.burst(a.px, a.py, { tint: 0xcfe8b0, count: 6, speed: l.cell * 0.9, size: l.cell * 0.2, life: 380 }, false);
+      }
     }
     const hop = this.hops.get(z.id);
     if (hop) {
       hop.t += dt;
       const k = Math.min(1, hop.t / HOP_MS);
       a.setFootY(hop.from + (hop.to - hop.from) * smooth(k));
-      a.bonus.dy = reduced ? 0 : -Math.sin(Math.PI * k) * 34;
+      a.bonus.dy = hopLift(k, reduced);
       if (k >= 1) { this.hops.delete(z.id); a.bonus.dy = 0; a.setFootY(hop.to); a.setDepth(10 + z.row + 0.2); }
     }
 

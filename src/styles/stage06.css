@@ -1,0 +1,49 @@
+/* ===== Stage 06: banner gelombang besar, dialog hasil landscape, tombol bisu, transisi muat ===== */
+
+/* Banner gelombang besar: bendera kiri-kanan + getar ringan (dimatikan saat reduced motion) */
+.banner--big{display:flex;align-items:center;gap:10px;background:linear-gradient(180deg,#7a1020,#4d0a16);border:3px solid #ffd24a;color:#fff3c0;padding:4px 22px;text-shadow:0 2px 0 rgba(0,0,0,.5);box-shadow:0 0 0 3px #1c0508,0 6px 18px rgba(0,0,0,.5);animation:bannerIn var(--dur) var(--ease),bigShake .5s .2s var(--ease) 1}
+.banner__flag{flex:none;width:.9em;height:1.1em;background:#e5352f;border-left:3px solid #fff;clip-path:polygon(0 0,100% 22%,0 50%,0 100%);filter:drop-shadow(0 2px 0 #1c0508)}
+.banner__flag--r{transform:scaleX(-1)}
+@keyframes bigShake{0%,100%{translate:0 0}20%{translate:-4px 1px}40%{translate:4px -1px}60%{translate:-3px 0}80%{translate:2px 1px}}
+:root[data-reduced-motion="true"] .banner,:root[data-reduced-motion="true"] .banner--big{animation:none!important}
+@media (prefers-reduced-motion:reduce){.banner--big{animation:none}}
+
+/* Tombol bisu */
+.play .topright .btn--mute{padding:0 8px}
+.play .ico--sound{width:26px;height:26px;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><path d='M6 18h8l10-8v28l-10-8H6z' fill='%23fff1c9' stroke='%233a210e' stroke-width='2.5' stroke-linejoin='round'/><path d='M31 17c4 4 4 10 0 14M36 12c7 7 7 17 0 24' stroke='%233a210e' stroke-width='2.8' stroke-linecap='round' fill='none'/></svg>")}
+.play .btn--mute[aria-pressed="true"] .ico--sound{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><path d='M6 18h8l10-8v28l-10-8H6z' fill='%23cdbf9c' stroke='%233a210e' stroke-width='2.5' stroke-linejoin='round'/><path d='M32 17l12 14M44 17L32 31' stroke='%23e5352f' stroke-width='3.4' stroke-linecap='round'/></svg>")}
+
+/* Transisi muat: tutup layar memakai warna lingkungan lalu memudar (tanpa kedip hijau/hitam) */
+.play .loading{background:linear-gradient(180deg,var(--env-sky,#6ec6ff),var(--env-grass,#58b04a));transition:opacity .45s var(--ease)}
+.play .loading.is-leaving{opacity:0;pointer-events:none}
+:root[data-reduced-motion="true"] .play .loading{transition:none}
+
+/* Layar menang/kalah: ringkasan + pemeran + tombol besar, nyaman di landscape pendek */
+.dialog--victory,.dialog--defeat{width:min(100%,40rem)}
+.result{display:grid;gap:12px}
+.result__cast{display:flex;justify-content:center;gap:10px}
+.result__npc{display:grid;justify-items:center;gap:2px;min-width:0}
+.result__npc img{width:84px;height:84px;object-fit:contain}
+.result__npc small{font-size:11px;color:var(--c-text-dim);text-align:center}
+.result__quote{margin:0;text-align:center;font-style:italic}
+.dialog--victory .dialog__actions .btn,.dialog--defeat .dialog__actions .btn{min-height:48px;min-width:96px;font-size:16px;font-weight:800}
+@media (orientation:landscape) and (max-height:520px){
+  .dialog--victory,.dialog--defeat{width:min(100%,46rem)}
+  .dialog--victory .dialog__body,.dialog--defeat .dialog__body{overflow:auto}
+  .result{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:8px 16px}
+  .result__cast{grid-column:1;grid-row:1 / span 2}
+  .result__npc img{width:72px;height:72px}
+  .result__quote{grid-column:2}
+  .result .stat-grid{grid-column:2}
+  .result__note{grid-column:1 / -1}
+  .dialog--victory .dialog__actions,.dialog--defeat .dialog__actions{flex-wrap:nowrap;gap:12px;padding-top:6px}
+  .dialog--victory .dialog__actions .btn,.dialog--defeat .dialog__actions .btn{flex:1}
+}
+
+/* Briefing: Wak We berbicara */
+.sayer{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.07)}
+.sayer img{flex:none;width:64px;height:64px;object-fit:contain}
+.sayer p{margin:0}
+.cast-list{display:grid;gap:8px}
+.cast-list__row{display:flex;gap:10px;align-items:center}
+.cast-list__row img{flex:none;width:56px;height:56px;object-fit:contain}

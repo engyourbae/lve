@@ -1,4 +1,5 @@
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
+import { PARTICLE_BUDGET } from './motion';
 
 interface P { img: Phaser.GameObjects.Image; life: number; max: number; vx: number; vy: number; s0: number; s1: number; a0: number }
 
@@ -8,7 +9,7 @@ export interface BurstOpts { tint: number; count: number; speed: number; size: n
 export class FxPool {
   private ps: P[] = [];
   private gravity = 0;
-  constructor(scene: Phaser.Scene, readonly size = 48) {
+  constructor(scene: Phaser.Scene, readonly size: number = PARTICLE_BUDGET.burst) {
     for (let i = 0; i < size; i++) {
       const img = scene.add.image(0, 0, 'fx:puff').setDepth(40).setVisible(false);
       this.ps.push({ img, life: 0, max: 1, vx: 0, vy: 0, s0: 1, s1: 0, a0: 1 });
@@ -18,7 +19,8 @@ export class FxPool {
   get active(): number { return this.ps.reduce((n, p) => n + (p.life > 0 ? 1 : 0), 0); }
 
   burst(x: number, y: number, o: BurstOpts, reduced: boolean): void {
-    const n = reduced ? Math.min(2, o.count) : o.count;
+    if (reduced) return; // reduced motion: tidak ada partikel sama sekali (Stage 06)
+    const n = o.count;
     let made = 0;
     for (const p of this.ps) {
       if (made >= n) break;

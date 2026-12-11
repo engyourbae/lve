@@ -27,8 +27,13 @@ const MIN_CELL_RATIO = 0.8;
 export function hudTopFor(height: number): number {
   return Math.max(44, Math.min(72, Math.round(Math.max(1, height) * 0.155)));
 }
+/** Tinggi bar progres kanan-bawah (px). Rumus yang sama dengan CSS: clamp(18px, hud*0.4, 26px). */
+export function progressBarHeightFor(height: number): number {
+  return Math.max(18, Math.min(26, hudTopFor(height) * 0.4));
+}
+/** Ruang bawah papan: bar progres + 2px napas, agar bar tidak pernah menutupi petak/zombie lajur terbawah (temuan uji HP 844×350). */
 export function bottomPadFor(height: number): number {
-  return Math.max(10, Math.min(24, Math.round(Math.max(1, height) * 0.05)));
+  return Math.ceil(progressBarHeightFor(height)) + 2;
 }
 
 /** Hitung geometri papan dari ukuran viewport. Fungsi murni → mudah diuji. */

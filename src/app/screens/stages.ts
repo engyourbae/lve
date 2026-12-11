@@ -4,18 +4,21 @@ import { spriteDataUrl } from '../../game/art/sprites';
 import type { AppCtx, ScreenInstance } from '../router';
 import { button, h, img } from '../ui/dom';
 import { openDialog } from '../ui/dialog';
+import { npcPortrait } from '../ui/npcView';
+import { WAKWE_BRIEFING } from '../../game/data/npcs';
 
 export function briefing(stage: StageDef, onStart: () => void): void {
   const body = h('div', { style: 'display:grid;gap:12px' },
     h('p', {}, stage.env.summary),
+    h('div', { class: 'sayer' }, npcPortrait('wakwe', 'calm'), h('p', {}, h('b', {}, 'Wak We: '), `“${WAKWE_BRIEFING[stage.env.id] ?? stage.env.summary}”`)),
     h('h3', {}, 'Efek lingkungan'),
     h('ul', { class: 'dialog-list' }, ...stage.env.effects.map((e) => h('li', {}, e))),
-    h('h3', {}, 'Zombie lingkungan ini (pratinjau)'),
+    h('h3', {}, 'Zombie di lingkungan ini'),
     h('div', { class: 'chips' }, ...stage.previewZombies.map((z) => {
       const d = ZOMBIE_BY_ID.get(z)!;
       return h('span', { class: 'chip' }, img(spriteDataUrl('zombie', z)), d.name);
     })),
-    h('p', { class: 'settings__note' }, 'Peta uji Stage 03: 5 lajur, 3 tanaman, 3 zombie, 5 gelombang. Efek lingkungan di atas belum diterapkan (Stage 06); zombie tampil sebagai pratinjau visual.'));
+    h('p', { class: 'settings__note' }, 'Peta uji: 5 lajur, 8 gelombang. Efek lingkungan di atas berlaku selama permainan; zombie peta uji sama di semua lingkungan.'));
   openDialog({ title: `Lingkungan ${stage.number}: ${stage.name}`, body,
     actions: [{ label: 'Batal', kind: 'ghost' }, { label: 'Mulai peta uji', kind: 'primary', autofocus: true, onClick: onStart }] });
 }

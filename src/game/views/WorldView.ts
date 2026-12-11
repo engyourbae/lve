@@ -31,6 +31,9 @@ export class WorldView {
   private suns = new Map<EntityId, Phaser.GameObjects.Image>();
   private guards: Phaser.GameObjects.Image[] = [];
   private danger: Phaser.GameObjects.Image[] = [];
+  private laneGlow?: Phaser.GameObjects.Graphics;
+  private splashAt = new Map<EntityId, number>();
+  private trailAt = new Map<number, number>();
   private flying: Flying[] = [];
   private bars: Phaser.GameObjects.Graphics;
   private marks?: Phaser.GameObjects.Graphics;
@@ -41,6 +44,7 @@ export class WorldView {
 
   constructor(private scene: Phaser.Scene, private fx: FxPool) {
     this.bars = scene.add.graphics().setDepth(35);
+    this.laneGlow = scene.add.graphics().setDepth(4);
     this.zfx = new ZombieFx(scene, fx);
   }
 
@@ -129,6 +133,11 @@ export class WorldView {
         if (f.reduced) break;
         const ring = this.scene.add.circle(a.px, a.py - l.cell * 0.4, l.cell * 0.3).setStrokeStyle(ult ? 8 : 4, color).setDepth(40);
         this.scene.tweens.add({ targets: ring, scale: ult ? 12 : e.kind === 'heal' ? 4 : 2, alpha: 0, duration: ult ? 900 : 400, onComplete: () => ring.destroy() });
+        break;
+      }
+      case 'guard-triggered': { // gerobak meluncur: ledakan debu awal + cincin peringatan
+        const y = this.foot(e.row);
+        this.fx.burst(l.x0, y - l.cell * 0.1, { tint: 0xe2d2a6, count: 10, speed: l.cell * 1.4, size: l.cell * 0.34, life: 520, gravity: l.cell * 0.6 }, f.reduced);
         break;
       }
       case 'sun-spawned': this.addSun(e.id); break;
@@ -247,23 +256,50 @@ export class WorldView {
     }
     for (const a of this.plants.values()) a.update(now, f.reduced || frozen);
     for (const a of this.zombies.values()) a.update(now, f.reduced || frozen);
-    // Gerobak pengaman
+    // Gerobak pengaman: saat meluncur bergoyang naik-turun, meninggalkan jejak debu (dinonaktifkan saat reduced motion)
     for (const g of sim.guards) {
       const img = this.guards[g.row]; if (!img) continue;
-      if (g.state === 'spent') img.setVisible(false);
-      else img.setVisible(true).setX(g.state === 'ready' ? this.cartHome() : l.x0 + g.x * l.cw);
+      if (g.state === 'spent') { img.setVisible(false); continue; }
+      if (g.state === 'ready') { img.setVisible(true).setX(this.cartHome()).setY(this.foot(g.row)); continue; }
+      const gx = l.x0 + g.x * l.cw;
+      const bob = f.reduced ? 0 : Math.sin(now / 55) * l.cell * 0.025;
+      img.setVisible(true).setX(gx).setY(this.foot(g.row) + bob);
+      if (!f.reduced && !frozen) {
+        const t = (this.trailAt.get(g.row) ?? 0) - dtMs;
+        if (t <= 0) { this.trailAt.set(g.row, 70); this.fx.burst(gx - l.cell * 0.45, this.foot(g.row) - l.cell * 0.04, { tint: 0xd8c597, count: 2, speed: l.cell * 0.7, size: l.cell * 0.26, life: 420, gravity: l.cell * 0.5 }, false); }
+        else this.trailAt.set(g.row, t);
+      }
     }
-    // Penanda bahaya lajur
-    const threats = sim.laneThreats();
+    // Indikator ancaman per lajur: pita lajur berdenyut (jingga = sedang digigit, merah = dekat rumah / pengaman habis)
+    const threats = sim.laneThreats(), attacked = sim.lanesUnderAttack();
+    const lg = this.laneGlow!; lg.clear();
     this.danger.forEach((d, r) => {
-      const lvl = threats[r] ?? 0;
-      d.setVisible(lvl >= 2).setAlpha(f.reduced ? 1 : 0.55 + 0.45 * Math.abs(Math.sin(now / 160)));
+      const lvl = threats[r] ?? 0, hit = attacked[r] === true;
+      const beat = f.reduced ? 1 : 0.55 + 0.45 * Math.abs(Math.sin(now / (hit ? 140 : 190)));
+      d.setVisible(lvl >= 2 || hit).setAlpha(beat).setScale((hit ? 1.25 : 1) * (f.reduced ? 1 : 0.92 + 0.12 * beat) * (l.cell * 0.34 / 40));
+      if (lvl >= 1 || hit) {
+        const rc = cellRect(l, r, 0), col = lvl >= 2 ? 0xff4d4d : hit ? 0xff9a3a : 0xffd24a;
+        const a = (lvl >= 2 ? 0.1 : hit ? 0.09 : 0.05) + (f.reduced ? 0.05 : 0.07 * beat);
+        lg.fillStyle(col, a).fillRect(l.x0, rc.y + 1, l.boardW, rc.h - 2);
+        lg.fillStyle(col, Math.min(0.9, a * 5)).fillRect(l.x0, rc.y + 1, Math.max(3, l.cw * 0.07), rc.h - 2);
+      }
     });
+    // Kabut & genangan pada zombie (hanya tampilan)
+    for (const z of sim.zombies.values()) {
+      const a = this.zombies.get(z.id); if (!a || z.life !== 'alive') continue;
+      const target = sim.isFogged(z) ? 0.36 : 1;
+      a.fog += (target - a.fog) * (f.reduced ? 1 : 0.15);
+      if (!f.reduced && !frozen && z.eating === null && sim.fx.puddles > 0 && sim.hasPuddle(z.row, Math.max(0, Math.min(8, Math.floor(z.x))))) {
+        const t = (this.splashAt.get(z.id) ?? 0) - dtMs;
+        if (t <= 0) { this.splashAt.set(z.id, 300); this.fx.burst(a.px, a.py - l.cell * 0.03, { tint: 0x9bd3f2, count: 4, speed: l.cell * 0.9, size: l.cell * 0.17, life: 380, gravity: l.cell * 2.4 }, false); }
+        else this.splashAt.set(z.id, t);
+      }
+    }
     // Bar HP (hanya yang terluka)
     const b = this.bars; b.clear();
     const bw = l.cell * 0.5, bh = Math.max(3, l.cell * 0.07);
     const bar = (a: Actor, hp: number, max: number) => {
-      if (hp >= max || hp <= 0) return;
+      if (hp >= max || hp <= 0 || a.fog < 0.9) return;
       const r = hp / max, x = a.px - bw / 2, y = a.py - a.displaySize * 0.9;
       b.fillStyle(0x0b1328, 0.85).fillRect(x - 1, y - 1, bw + 2, bh + 2);
       b.fillStyle(hpColor(r), 1).fillRect(x, y, bw * r, bh);
@@ -280,9 +316,10 @@ export class WorldView {
     this.flying.forEach((f) => f.img.destroy()); this.flying = [];
     this.guards.forEach((g) => g.destroy()); this.guards = [];
     this.danger.forEach((g) => g.destroy()); this.danger = [];
+    this.splashAt.clear(); this.trailAt.clear(); this.laneGlow?.clear();
     this.bars.clear();
     this.zfx.clear(); this.stones.forEach((t) => t.img.destroy()); this.stones = [];
   }
 
-  destroy(): void { this.zfx.destroy(); this.marks?.destroy(); this.destroyViews(); this.bars.destroy(); }
+  destroy(): void { this.zfx.destroy(); this.marks?.destroy(); this.laneGlow?.destroy(); this.destroyViews(); this.bars.destroy(); }
 }

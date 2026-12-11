@@ -11,8 +11,9 @@ export default defineConfig({
     timeout: 120_000
   },
   projects: [
-    { name: 'mobile-360x800', use: { viewport: { width: 360, height: 800 } } },
-    { name: 'tablet-800x600', use: { viewport: { width: 800, height: 600 } } },
-    { name: 'desktop-1440x900', use: { viewport: { width: 1440, height: 900 } } }
+    { name: 'phone-844x350', testMatch: /stage06.*\.spec\.ts|perf\.spec\.ts/, use: { viewport: { width: 844, height: 350 }, hasTouch: true } },
+    { name: 'mobile-360x800', testIgnore: /stage06|perf/, use: { viewport: { width: 360, height: 800 } } },
+    { name: 'tablet-800x600', testIgnore: /stage06|perf/, use: { viewport: { width: 800, height: 600 } } },
+    { name: 'desktop-1440x900', testIgnore: /stage06|perf/, use: { viewport: { width: 1440, height: 900 } } }
   ]
 });

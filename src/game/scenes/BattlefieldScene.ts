@@ -7,6 +7,11 @@ import { renderBackground } from '../art/background';
 import { spriteKey } from '../art/sprites';
 import { cellCenter, cellRect, computeLayout, pointToCell, type BoardLayout } from '../systems/layout';
 import { WeatherSystem } from '../systems/weather';
+import { RippleSystem } from '../systems/ripples';
+import { motionPolicy, type MotionPolicy } from '../systems/motion';
+import { puddleCells } from '../data/envEffects';
+import { LightPools } from '../views/LightPools';
+import { PorchView } from '../views/PorchView';
 import { FxPool } from '../systems/fxPool';
 import { WorldView } from '../views/WorldView';
 import type { GameEvent } from '../sim/types';
@@ -23,7 +28,13 @@ export class BattlefieldScene extends Phaser.Scene {
   private bgKey = '';
   private bgN = 0;
   private clouds: Phaser.GameObjects.Image[] = [];
+  private shadows: Phaser.GameObjects.Image[] = [];
+  private veil?: Phaser.GameObjects.Image;
   private weather?: WeatherSystem;
+  private ripples?: RippleSystem;
+  private lights?: LightPools;
+  private porch?: PorchView;
+  private firstBuild = true;
   private world!: WorldView;
   private fx!: FxPool;
   private hl!: Phaser.GameObjects.Graphics;
@@ -38,7 +49,7 @@ export class BattlefieldScene extends Phaser.Scene {
   create(): void {
     this.session = this.registry.get('session') as GameSession;
     this.hl = this.add.graphics().setDepth(5);
-    this.fx = new FxPool(this, 48);
+    this.fx = new FxPool(this);
     this.world = new WorldView(this, this.fx);
     this.build();
 
@@ -64,7 +75,12 @@ export class BattlefieldScene extends Phaser.Scene {
     this.bg?.destroy(); this.bg = undefined;
     if (this.bgKey && this.textures.exists(this.bgKey)) this.textures.remove(this.bgKey);
     this.clouds.forEach((c) => c.destroy()); this.clouds = [];
+    this.shadows.forEach((c) => c.destroy()); this.shadows = [];
+    this.veil?.destroy(); this.veil = undefined;
     this.weather?.destroy(); this.weather = undefined;
+    this.ripples?.destroy(); this.ripples = undefined;
+    this.lights?.destroy(); this.lights = undefined;
+    this.porch?.destroy(); this.porch = undefined;
     this.ghost?.destroy(); this.ghost = undefined;
   }
 
@@ -80,16 +96,35 @@ export class BattlefieldScene extends Phaser.Scene {
     this.textures.addCanvas(this.bgKey, renderBackground(l, env, dpr));
     this.bg = this.add.image(0, 0, this.bgKey).setOrigin(0, 0).setDepth(0).setDisplaySize(l.width, l.height);
 
-    if (env.id !== 'malam') {
+    if (env.ambience.clouds) {
       const n = Math.max(2, Math.round(l.width / (l.cell * 4)));
       for (let i = 0; i < n; i++) {
         const sc = (l.cell / 52) * (0.9 + (i % 3) * 0.35);
         const img = this.add.image((i / n) * l.width + l.cell, Math.max(6, l.y0 - l.cell * (0.9 + (i % 2) * 0.3)), 'fx:cloud').setScale(sc).setAlpha(env.weather === 'rain' || env.weather === 'mist' ? 0.35 : 0.6).setDepth(0.5);
-        if (env.weather === 'rain' || env.id === 'bos') img.setTint(0x8f9aa6);
+        if (env.weather === 'rain' || env.bossArena) img.setTint(0x8f9aa6);
         this.clouds.push(img);
       }
     }
-    this.weather = new WeatherSystem(this, env.weather, l);
+    if (env.ambience.cloudShadow) { // bayangan awan menyapu rumput (3 saja)
+      for (let i = 0; i < 3; i++) {
+        this.shadows.push(this.add.image(l.x0 + (i / 3) * l.boardW, l.y0 + l.boardH * (0.2 + 0.3 * i), 'fx:cloudshadow').setScale((l.cell / 52) * (2.6 + i * 0.5)).setAlpha(0.55).setDepth(1));
+      }
+    }
+    if (env.fx.fog) this.veil = this.add.image(l.x0, l.y0, 'fx:fogveil').setOrigin(0, 0).setDisplaySize(l.boardW, l.boardH).setDepth(8.4).setAlpha(0.85);
+    this.weather = new WeatherSystem(this, env.weather, l, env.ambience.leaves);
+    this.ripples = new RippleSystem(this, l, puddleCells(env.id, env.fx.puddles, l.rows, l.cols), env.weather === 'rain');
+    this.lights = new LightPools(this, l, env.ambience.dim >= 0.1 || !!env.fx.fog);
+    this.porch = new PorchView(this, l, this.clock);
+    if (new URLSearchParams(location.search).has('qa')) { // pengait QA (hanya dengan ?qa=…): bukti reduced motion & FPS di e2e
+      (window as unknown as { __lveQa?: unknown }).__lveQa = {
+        particles: () => this.fx.active + (this.weather?.visibleParticles() ?? 0) + (this.ripples?.visibleCount() ?? 0),
+        layout: () => ({ ...this.layout })
+      };
+    }
+    if (this.firstBuild) { // transisi bersih: fade dari warna langit lingkungan (tanpa kedip), dilewati saat reduced motion
+      this.firstBuild = false;
+      if (this.policy.fade) { const sky = Phaser.Display.Color.HexStringToColor(env.palette.skyBottom); this.cameras.main.fadeIn(520, sky.red, sky.green, sky.blue); }
+    }
     this.world.reset(this.session.sim, l, this.clock);
     this.updateGhost();
   }
@@ -97,15 +132,18 @@ export class BattlefieldScene extends Phaser.Scene {
   private onRestart(): void {
     this.flashes = []; this.fx.clear();
     this.pointer.active = false;
+    this.porch?.destroy(); this.porch = new PorchView(this, this.layout, this.clock);
     this.world.reset(this.session.sim, this.layout, this.clock);
     this.updateGhost();
   }
 
   // ===== Peristiwa =====
   private get flags() { return { reduced: this.session.state.reducedMotion }; }
+  private get policy(): MotionPolicy { return motionPolicy(this.session.state.reducedMotion, this.session.state.screenShake); }
 
   private onSimEvent(e: GameEvent): void {
     this.world.handle(e, this.clock, this.flags);
+    this.porch?.handle(e);
     switch (e.type) {
       case 'placement-rejected':
         if (this.session.sim.grid.inBounds(e.row, e.col)) this.addFlash(e.row, e.col, 0xff5a5a);
@@ -122,8 +160,7 @@ export class BattlefieldScene extends Phaser.Scene {
   }
 
   private shake(ms: number, intensity: number): void {
-    const s = this.session.state;
-    if (s.screenShake && !s.reducedMotion) this.cameras.main.shake(ms, intensity);
+    if (this.policy.shake) this.cameras.main.shake(ms, intensity);
   }
 
   private onState(s: Readonly<UiState>): void { void s; this.updateGhost(); }
@@ -159,17 +196,22 @@ export class BattlefieldScene extends Phaser.Scene {
     const st = this.session.state;
     const dt = Math.min(delta, 50);
     const frozen = st.paused || this.session.sim.status !== 'running';
-    const reduced = st.reducedMotion;
     if (!st.paused) this.clock += dt;
 
     this.session.advance(delta / 1000);
 
-    const moving = !st.paused && !reduced;
-    this.weather?.update(dt, moving);
-    if (moving) for (const c of this.clouds) { c.x += dt * 0.006 * (c.scaleX * 2); if (c.x > this.layout.width + 100) c.x = -100; }
+    const policy = this.policy;
+    this.weather?.update(dt, policy, st.paused);
+    this.ripples?.update(dt, policy, st.paused);
+    if (policy.ambientMotion && !st.paused) {
+      for (const c of this.clouds) { c.x += dt * 0.006 * (c.scaleX * 2); if (c.x > this.layout.width + 100) c.x = -100; }
+      for (const c of this.shadows) { c.x += dt * 0.008 * (c.scaleX / 2.6); if (c.x > this.layout.x0 + this.layout.boardW + 120) c.x = this.layout.x0 - 120; }
+    }
+    this.lights?.update(this.session.sim, this.clock, policy);
+    this.porch?.update(this.clock, dt, policy, st.paused);
     this.world.sync(this.clock, dt, this.flags, st.paused);
     this.fx.update(st.paused ? 0 : dt);
-    for (const f of this.flashes) f.t += st.paused ? 0 : dt;
+    for (const f of this.flashes) f.t += dt; // waktu nyata: kilatan tidak membeku saat jeda (temuan uji HP)
     this.flashes = this.flashes.filter((f) => f.t < FLASH_MS);
     this.drawHighlight();
     void frozen;
