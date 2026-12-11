@@ -1,10 +1,21 @@
 import type { Shell } from './shell';
 import type { StageDef } from '../game/data/stages';
+import type { LevelDef } from '../game/data/levels';
+import type { SimMapDef } from '../game/sim/waves';
 
 export interface ScreenInstance { el: HTMLElement; destroy?: () => void; focus?: () => void }
-export type ScreenName = 'title' | 'stages' | 'play' | 'credits';
-export interface AppCtx { shell: Shell; go(name: 'title' | 'stages' | 'credits'): void; play(stage: StageDef): void }
-type Factory = (ctx: AppCtx, arg?: StageDef) => ScreenInstance;
+export type ScreenName = 'title' | 'stages' | 'cards' | 'play' | 'credits';
+/** Satu sesi bermain: level + lingkungan + peta simulasi dengan kartu pilihan pemain. */
+export interface PlayRun { level: LevelDef; stage: StageDef; map: SimMapDef }
+export type ScreenArg = LevelDef | PlayRun;
+export interface AppCtx {
+  shell: Shell;
+  go(name: 'title' | 'stages' | 'credits'): void;
+  /** Layar pilih kartu untuk sebuah level. */
+  pick(level: LevelDef): void;
+  play(run: PlayRun): void;
+}
+type Factory = (ctx: AppCtx, arg?: ScreenArg) => ScreenInstance;
 
 /** Router layar sederhana: satu layar aktif, siklus hidup eksplisit (destroy). */
 export class App implements AppCtx {
@@ -13,9 +24,10 @@ export class App implements AppCtx {
   constructor(readonly shell: Shell, private factories: Record<ScreenName, Factory>) {}
 
   go(name: 'title' | 'stages' | 'credits'): void { this.show(name); }
-  play(stage: StageDef): void { this.show('play', stage); }
+  pick(level: LevelDef): void { this.show('cards', level); }
+  play(run: PlayRun): void { this.show('play', run); }
 
-  show(name: ScreenName, arg?: StageDef): void {
+  show(name: ScreenName, arg?: ScreenArg): void {
     this.current?.destroy?.();
     this.shell.screenHost.replaceChildren();
     this.shell.root.classList.toggle('app--play', name === 'play');

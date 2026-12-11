@@ -176,7 +176,7 @@ export class SettingsPanel {
 
     const note = d.createElement('p');
     note.className = 'settings__note';
-    note.textContent = 'Pengaturan belum disimpan permanen (tersedia di tahap persistensi).';
+    note.textContent = 'Pengaturan disimpan otomatis di perangkat ini (jika penyimpanan browser tersedia).';
 
     const close = d.createElement('button');
     close.type = 'button';

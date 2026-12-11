@@ -7,7 +7,6 @@ import { paintBackground, renderFxTextures } from '../../src/game/art/background
 import { renderSprite } from '../../src/game/art/sprites';
 import { computeLayout, cellRect } from '../../src/game/systems/layout';
 import { puddleCells, PLANT_TAGS } from '../../src/game/data/envEffects';
-import { NPCS } from '../../src/game/data/npcs';
 import { PORCH_SLOTS } from '../../src/game/views/PorchView';
 import type { PlantId } from '../../src/game/data/plants';
 import type { ZombieId } from '../../src/game/data/zombies';
@@ -31,7 +30,7 @@ for (const env of ENVIRONMENTS) {
   // teras: NPC mengintip
   const wallW = Math.max(l.ch * 0.5, l.x0 * 0.34);
   for (const s of PORCH_SLOTS) {
-    const n = NPCS.find((q) => q.id === s.id)!; void n;
+    
     const door = s.door; const ry = l.y0 + s.row * l.ch; const size = l.ch * (door ? 0.98 : 0.8);
     const cx = door ? wallW * 0.5 + l.ch * 0.06 : wallW * 0.5, base = door ? ry + l.ch * 0.97 : ry + l.ch * 0.76;
     c.drawImage(renderSprite('npc', s.id, env.id === 'hujan' || env.id === 'bos' ? 'scared' : 'normal'), cx - size / 2, base - size * (118 / 128), size, size);
@@ -42,7 +41,7 @@ for (const env of ENVIRONMENTS) {
   if (env.ambience.dim >= 0.1 || env.fx.fog) for (const [p, r, col] of PLANTS) if (PLANT_TAGS[p].includes('light')) { const rc = cellRect(l, r, col); c.save(); c.globalCompositeOperation = 'lighter'; draw('fx:glow', rc.x + rc.w / 2, rc.y + rc.h / 2, l.cw * 3.2, l.cw * 3.2, 0.32); c.restore(); }
   // tanaman + zombie (urut baris agar tumpang tindih benar)
   const items = [...PLANTS.map(([p, r, col]) => ({ r, t: 'p' as const, id: p, x: col + 0.5 })), ...ZOMBS.map(([z, r, x]) => ({ r, t: 'z' as const, id: z, x }))].sort((a, b) => a.r - b.r);
-  const fogLit = (r: number, x: number) => PLANTS.some(([p, pr, pc]) => pr === r && x <= pc + 0.5 + (env.fx.fog ? env.fx.fog.sight + (PLANTS.some(([q, qr, qc]) => PLANT_TAGS[q].includes('light') && Math.abs(qr - pr) <= 1 && Math.abs(qc - pc) <= 1) ? env.fx.fog.lightBonus : 0) : 99));
+  const fogLit = (r: number, x: number) => PLANTS.some(([, pr, pc]) => pr === r && x <= pc + 0.5 + (env.fx.fog ? env.fx.fog.sight + (PLANTS.some(([q, qr, qc]) => PLANT_TAGS[q].includes('light') && Math.abs(qr - pr) <= 1 && Math.abs(qc - pc) <= 1) ? env.fx.fog.lightBonus : 0) : 99));
   for (const it of items) {
     const rc = cellRect(l, it.r, 0), foot = rc.y + rc.h * 0.9, x = l.x0 + it.x * l.cw, size = l.ch * (it.t === 'p' ? 1.0 : 1.15);
     const fogged = env.fx.fog && it.t === 'z' && it.x > env.fx.fog.nearX && !fogLit(it.r, it.x);

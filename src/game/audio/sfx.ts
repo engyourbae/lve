@@ -5,7 +5,9 @@ import type { GameEvent } from '../sim/types';
  * Aturan: AudioContext TIDAK dibuat sebelum interaksi pertama pengguna (`unlock()` dipanggil dari gestur);
  * volume = utama × efek; tombol bisu mematikan semuanya.
  */
-export type SfxId = 'plant' | 'sun' | 'shoot' | 'hit' | 'zombie_down' | 'big_wave' | 'guard' | 'win' | 'lose';
+export const SFX_IDS = ['plant_place', 'sun_collect', 'plant_attack', 'projectile_hit', 'zombie_defeat', 'wave_warning', 'guard_launch', 'stage_win', 'stage_lose'] as const;
+/** Kunci efek suara = kunci di public/audio/manifest.json (satu daftar; dijaga tes audio-manifest). */
+export type SfxId = typeof SFX_IDS[number];
 
 export interface Tone {
   type: OscillatorType | 'noise';
@@ -16,32 +18,32 @@ export interface Tone {
 }
 
 export const SFX_DEFS: Readonly<Record<SfxId, readonly Tone[]>> = {
-  plant: [{ type: 'sine', f0: 220, f1: 140, at: 0, dur: 0.12, vol: 0.5 }, { type: 'noise', f0: 500, f1: 500, at: 0, dur: 0.08, vol: 0.25 }],
-  sun: [{ type: 'sine', f0: 660, f1: 880, at: 0, dur: 0.1, vol: 0.4 }, { type: 'sine', f0: 990, f1: 1320, at: 0.07, dur: 0.14, vol: 0.35 }],
-  shoot: [{ type: 'triangle', f0: 520, f1: 260, at: 0, dur: 0.09, vol: 0.3 }],
-  hit: [{ type: 'noise', f0: 900, f1: 900, at: 0, dur: 0.06, vol: 0.35 }, { type: 'square', f0: 180, f1: 120, at: 0, dur: 0.05, vol: 0.2 }],
-  zombie_down: [{ type: 'sawtooth', f0: 240, f1: 70, at: 0, dur: 0.35, vol: 0.3 }, { type: 'noise', f0: 300, f1: 300, at: 0.05, dur: 0.18, vol: 0.2 }],
-  big_wave: [{ type: 'sawtooth', f0: 110, f1: 110, at: 0, dur: 0.5, vol: 0.35 }, { type: 'sawtooth', f0: 165, f1: 165, at: 0.35, dur: 0.5, vol: 0.35 }, { type: 'sawtooth', f0: 220, f1: 196, at: 0.7, dur: 0.8, vol: 0.4 }],
-  guard: [{ type: 'noise', f0: 700, f1: 700, at: 0, dur: 0.5, vol: 0.3 }, { type: 'square', f0: 140, f1: 90, at: 0, dur: 0.4, vol: 0.2 }],
-  win: [{ type: 'triangle', f0: 523, f1: 523, at: 0, dur: 0.18, vol: 0.4 }, { type: 'triangle', f0: 659, f1: 659, at: 0.16, dur: 0.18, vol: 0.4 }, { type: 'triangle', f0: 784, f1: 784, at: 0.32, dur: 0.18, vol: 0.4 }, { type: 'triangle', f0: 1047, f1: 1047, at: 0.5, dur: 0.5, vol: 0.45 }],
-  lose: [{ type: 'triangle', f0: 392, f1: 392, at: 0, dur: 0.25, vol: 0.4 }, { type: 'triangle', f0: 330, f1: 330, at: 0.22, dur: 0.25, vol: 0.4 }, { type: 'triangle', f0: 262, f1: 196, at: 0.44, dur: 0.7, vol: 0.45 }]
+  plant_place: [{ type: 'sine', f0: 220, f1: 140, at: 0, dur: 0.12, vol: 0.5 }, { type: 'noise', f0: 500, f1: 500, at: 0, dur: 0.08, vol: 0.25 }],
+  sun_collect: [{ type: 'sine', f0: 660, f1: 880, at: 0, dur: 0.1, vol: 0.4 }, { type: 'sine', f0: 990, f1: 1320, at: 0.07, dur: 0.14, vol: 0.35 }],
+  plant_attack: [{ type: 'triangle', f0: 520, f1: 260, at: 0, dur: 0.09, vol: 0.3 }],
+  projectile_hit: [{ type: 'noise', f0: 900, f1: 900, at: 0, dur: 0.06, vol: 0.35 }, { type: 'square', f0: 180, f1: 120, at: 0, dur: 0.05, vol: 0.2 }],
+  zombie_defeat: [{ type: 'sawtooth', f0: 240, f1: 70, at: 0, dur: 0.35, vol: 0.3 }, { type: 'noise', f0: 300, f1: 300, at: 0.05, dur: 0.18, vol: 0.2 }],
+  wave_warning: [{ type: 'sawtooth', f0: 110, f1: 110, at: 0, dur: 0.5, vol: 0.35 }, { type: 'sawtooth', f0: 165, f1: 165, at: 0.35, dur: 0.5, vol: 0.35 }, { type: 'sawtooth', f0: 220, f1: 196, at: 0.7, dur: 0.8, vol: 0.4 }],
+  guard_launch: [{ type: 'noise', f0: 700, f1: 700, at: 0, dur: 0.5, vol: 0.3 }, { type: 'square', f0: 140, f1: 90, at: 0, dur: 0.4, vol: 0.2 }],
+  stage_win: [{ type: 'triangle', f0: 523, f1: 523, at: 0, dur: 0.18, vol: 0.4 }, { type: 'triangle', f0: 659, f1: 659, at: 0.16, dur: 0.18, vol: 0.4 }, { type: 'triangle', f0: 784, f1: 784, at: 0.32, dur: 0.18, vol: 0.4 }, { type: 'triangle', f0: 1047, f1: 1047, at: 0.5, dur: 0.5, vol: 0.45 }],
+  stage_lose: [{ type: 'triangle', f0: 392, f1: 392, at: 0, dur: 0.25, vol: 0.4 }, { type: 'triangle', f0: 330, f1: 330, at: 0.22, dur: 0.25, vol: 0.4 }, { type: 'triangle', f0: 262, f1: 196, at: 0.44, dur: 0.7, vol: 0.45 }]
 };
 
 /** Jeda minimum antar pemutaran id yang sama (ms) agar tidak berisik saat banyak tembakan. */
-export const SFX_MIN_GAP_MS: Readonly<Record<SfxId, number>> = { plant: 60, sun: 40, shoot: 90, hit: 60, zombie_down: 80, big_wave: 1500, guard: 500, win: 2000, lose: 2000 };
+export const SFX_MIN_GAP_MS: Readonly<Record<SfxId, number>> = { plant_place: 60, sun_collect: 40, plant_attack: 90, projectile_hit: 60, zombie_defeat: 80, wave_warning: 1500, guard_launch: 500, stage_win: 2000, stage_lose: 2000 };
 export const MAX_VOICES = 10;
 
 export function sfxForEvent(e: GameEvent): SfxId | null {
   switch (e.type) {
-    case 'plant-placed': return e.cost > 0 ? 'plant' : null;
-    case 'sun-collected': return 'sun';
-    case 'projectile-fired': return 'shoot';
-    case 'projectile-hit': return 'hit';
-    case 'zombie-defeated': return 'zombie_down';
-    case 'wave-started': return e.big ? 'big_wave' : null;
-    case 'guard-triggered': return 'guard';
-    case 'stage-won': return 'win';
-    case 'stage-lost': return 'lose';
+    case 'plant-placed': return e.cost > 0 ? 'plant_place' : null;
+    case 'sun-collected': return 'sun_collect';
+    case 'projectile-fired': return 'plant_attack';
+    case 'projectile-hit': return 'projectile_hit';
+    case 'zombie-defeated': return 'zombie_defeat';
+    case 'wave-started': return e.big ? 'wave_warning' : null;
+    case 'guard-triggered': return 'guard_launch';
+    case 'stage-won': return 'stage_win';
+    case 'stage-lost': return 'stage_lose';
     default: return null;
   }
 }

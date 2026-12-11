@@ -1,21 +1,39 @@
 {
   "version": 1,
-  "notes": "Replace file paths here; keep semantic event keys stable. If a file is absent, use procedural fallback.",
+  "notes": "Satu daftar kunci: setiap SfxId di src/game/audio/sfx.ts dan setiap MusicId di music.ts HARUS ada di sini (dijaga tests/audio-manifest.test.ts). Kunci lain (ui_click, zombie_*, luti_o_ultimate) dicadangkan untuk aset berkas nanti. Jika berkas null/absen, dipakai suara prosedural.",
   "music": {
-    "menu": null,
-    "gameplay": null,
-    "boss": null,
-    "victory": null
+    "halaman": null,
+    "belakang": null,
+    "tanahbasah": null,
+    "malam": null,
+    "kabut": null,
+    "hujan": null,
+    "boss": null
   },
   "sfx": {
-    "ui_click": null,
     "plant_place": null,
+    "sun_collect": null,
     "plant_attack": null,
     "projectile_hit": null,
-    "zombie_spawn": null,
     "zombie_defeat": null,
-    "zombie_abdul": null, "zombie_udin": null, "zombie_budi": null, "zombie_joko": null, "zombie_siti": null, "zombie_roni": null, "zombie_dedi": null, "zombie_agus": null, "zombie_tono": null, "zombie_pakrt": null, "zombie_bangjago": null, "zombie_boskampung": null,
     "wave_warning": null,
+    "guard_launch": null,
+    "stage_win": null,
+    "stage_lose": null,
+    "ui_click": null,
+    "zombie_spawn": null,
+    "zombie_abdul": null,
+    "zombie_udin": null,
+    "zombie_budi": null,
+    "zombie_joko": null,
+    "zombie_siti": null,
+    "zombie_roni": null,
+    "zombie_dedi": null,
+    "zombie_agus": null,
+    "zombie_tono": null,
+    "zombie_pakrt": null,
+    "zombie_bangjago": null,
+    "zombie_boskampung": null,
     "luti_o_ultimate": null
   }
 }

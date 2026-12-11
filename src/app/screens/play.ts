@@ -4,12 +4,11 @@ import { openEncyclopedia } from '../ui/encyclopedia';
 import type Phaser from 'phaser';
 import { PLANTS, type PlantId } from '../../game/data/plants';
 import { plantCooldown } from '../../game/data/combat';
-import { TEST_MAP } from '../../game/data/testmap';
-import type { StageDef } from '../../game/data/stages';
+import { LEVELS } from '../../game/data/levels';
 import { GameSession } from '../../game/session';
 import type { GameEvent } from '../../game/sim/types';
 import { spriteDataUrl } from '../../game/art/sprites';
-import type { AppCtx, ScreenInstance } from '../router';
+import type { AppCtx, PlayRun, ScreenInstance } from '../router';
 import { button, h, img } from '../ui/dom';
 import { confirmDialog, openDialog, type DialogHandle } from '../ui/dialog';
 import { PlantCard } from '../ui/PlantCard';
@@ -18,6 +17,7 @@ import { applyQaScenario, qaName } from '../qa';
 import { resultCast } from '../ui/npcView';
 import { NPC_LINES } from '../../game/data/npcs';
 import { SfxEngine, sfxForEvent } from '../../game/audio/sfx';
+import { MusicEngine, type MusicId } from '../../game/audio/music';
 
 let tutorialSeen = false;
 
@@ -54,9 +54,10 @@ export function showTutorial(onDone?: () => void): void {
 export const newSeed = (): number => ((Date.now() & 0xffffffff) ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
 export const fmtTime = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-export function playScreen(ctx: AppCtx, stage: StageDef): ScreenInstance {
+export function playScreen(ctx: AppCtx, run: PlayRun): ScreenInstance {
+  const { level, stage, map: MAP } = run;
   const store = ctx.shell.store;
-  const session = new GameSession(stage, TEST_MAP, newSeed(), { reducedMotion: store.get().reducedMotion, screenShake: store.get().screenShake });
+  const session = new GameSession(stage, MAP, newSeed(), { reducedMotion: store.get().reducedMotion, screenShake: store.get().screenShake });
   const offStore = store.subscribe((s) => session.patch({ reducedMotion: s.reducedMotion, screenShake: s.screenShake }));
   const toast = new Toast();
   let game: Phaser.Game | undefined;
@@ -66,11 +67,15 @@ export function playScreen(ctx: AppCtx, stage: StageDef): ScreenInstance {
   const sim = () => session.sim;
   // Audio dasar: AudioContext baru dibuat saat gestur pertama (aturan autoplay browser mobile)
   const sfx = new SfxEngine();
-  const applyAudio = () => { const st = store.get(); sfx.setLevels(st.masterVolume, st.sfxVolume, st.muted); };
+  const music = new MusicEngine();
+  const trackId = (stage.env.bossArena ? 'boss' : stage.env.id) as MusicId;
+  music.play(trackId);
+  const applyAudio = () => { const st = store.get(); sfx.setLevels(st.masterVolume, st.sfxVolume, st.muted); music.setLevels(st.masterVolume, st.musicVolume, st.muted); };
   applyAudio();
   const offAudio = store.subscribe(() => applyAudio());
-  const unlockAudio = () => { if (sfx.unlock()) applyAudio(); };
-  const onVis = () => sfx.setHidden(document.hidden);
+  const unlockAudio = () => { const a = sfx.unlock(), b = music.unlock(); if (a || b) applyAudio(); };
+  const onVis = () => { sfx.setHidden(document.hidden); music.setHidden(document.hidden); };
+  const offDuck = session.on('change', (st) => music.setPaused(st.paused));
 
   // ===== HUD =====
   const sunVal = h('span', { class: 'hud__sun-value' }, String(sim().sun));
@@ -78,7 +83,7 @@ export function playScreen(ctx: AppCtx, stage: StageDef): ScreenInstance {
   const waveBar = h('i', { style: '--v:0%' });
   const waveText = h('span', {}, `0 / ${sim().totalWaves}`);
   const total = Math.max(1, sim().totalWaves);
-  const flags = TEST_MAP.waves.map((w, i) => (w.big ? h('b', { class: 'flag', title: 'Gelombang besar', style: `--p:${((i + 1) / total) * 100}%` }) : null)).filter((x): x is HTMLElement => x !== null);
+  const flags = MAP.waves.map((w, i) => (w.big ? h('b', { class: 'flag', title: 'Gelombang besar', style: `--p:${((i + 1) / total) * 100}%` }) : null)).filter((x): x is HTMLElement => x !== null);
   const waveMeter = h('div', { class: 'meter meter--wave', role: 'progressbar', 'aria-label': 'Gelombang dimulai', 'aria-valuemin': '0', 'aria-valuemax': String(sim().totalWaves), 'aria-valuenow': '0' }, waveBar, ...flags);
   const guardBar = h('i', { style: '--v:100%' });
   const guardText = h('span', {}, '5 / 5');
@@ -128,7 +133,7 @@ export function playScreen(ctx: AppCtx, stage: StageDef): ScreenInstance {
     bannerTimer = window.setTimeout(() => { banner.hidden = true; }, ms);
   }
   const loading = h('div', { class: 'loading', role: 'status' }, h('div', { class: 'spinner' }), h('p', {}, 'Memuat kebun…'));
-  const field = h('div', { class: 'play__field' }, h('span', { class: 'play__chip' }, `${TEST_MAP.name} · ${stage.name}`), loading, banner, toast.el);
+  const field = h('div', { class: 'play__field' }, h('span', { class: 'play__chip' }, `${MAP.name} · ${stage.name}`), loading, banner, toast.el);
 
   // ===== Tray =====
   const detail = h('div', { class: 'tray__detail', 'aria-live': 'polite' });
@@ -139,7 +144,7 @@ export function playScreen(ctx: AppCtx, stage: StageDef): ScreenInstance {
     const cost = sim().costOf(d.id as PlantId);
     detail.replaceChildren(h('b', {}, d.name), `${d.category} · ${d.role} · ${cost} Sun${cost !== d.provisionalCost ? ` (harga dasar ${d.provisionalCost})` : ''} · cooldown ${d.provisionalCooldown} dtk. ${d.description}`);
   };
-  const cards = PLANTS.filter((p) => TEST_MAP.loadout.includes(p.id)).map((p, i) => new PlantCard(p, i, (c) => {
+  const cards = PLANTS.filter((p) => MAP.loadout.includes(p.id)).map((p, i) => new PlantCard(p, i, (c) => {
     if (!session.running) return;
     if (c.state === 'cooldown') { toast.show(`${c.def.name} sedang cooldown`); showDetail(c); return; }
     if (c.state === 'disabled') { toast.show(`Sun tidak cukup untuk ${c.def.name} (${c.currentCost})`); flashShort(); showDetail(c); return; }
@@ -227,8 +232,8 @@ export function playScreen(ctx: AppCtx, stage: StageDef): ScreenInstance {
       case 'wave-warning': showBanner('Gelombang besar mendekat!', 'warn', 2800); break;
       case 'placement-rejected': if (e.reason === 'insufficient-sun') flashShort(); break;
       case 'guard-triggered': showBanner(`Gerobak pengaman lajur ${e.row + 1} aktif!`, 'danger'); syncHud(); break;
-      case 'stage-won': endTimer = window.setTimeout(() => result('victory'), 1000); showBanner('Semua gelombang tertahan!', 'ok', 3000); break;
-      case 'stage-lost': endTimer = window.setTimeout(() => result('defeat'), 1000); showBanner('Rumah tertembus!', 'danger', 3000); break;
+      case 'stage-won': music.stop(); endTimer = window.setTimeout(() => result('victory'), 1000); showBanner('Semua gelombang tertahan!', 'ok', 3000); break;
+      case 'stage-lost': music.stop(); endTimer = window.setTimeout(() => result('defeat'), 1000); showBanner('Rumah tertembus!', 'danger', 3000); break;
       default: break;
     }
     if (e.type === 'wave-completed' && e.wave < e.total) showBanner(`Gelombang ${e.wave} selesai`, 'ok');
@@ -243,15 +248,22 @@ export function playScreen(ctx: AppCtx, stage: StageDef): ScreenInstance {
     const dl = h('dl', { class: 'stat-grid' });
     for (const [k, v] of [['Zombie dikalahkan', String(s.stats.zombiesDefeated)], ['Sun terkumpul', String(s.stats.sunCollected)], ['Tanaman hilang', String(s.stats.plantsLost)], ['Gerobak pengaman terpakai', `${5 - s.guardsReady} dari 5`], ['Waktu', fmtTime(s.time)]] as const) dl.append(h('dt', {}, k), h('dd', {}, v));
     const win = kind === 'victory';
+    const rec = win ? ctx.shell.progress.win(level.id, 5 - s.guardsReady, s.stats.plantsLost, s.time) : null;
+    const next = LEVELS[level.number] ?? null;
     const lines = win ? NPC_LINES.win : NPC_LINES.lose;
     track(openDialog({
       title: win ? 'Kebun Aman!' : 'Rumah Tertembus', variant: kind, onClose: () => { dialog = null; syncHud(); },
       body: h('div', { class: 'result', 'data-result': kind },
         resultCast(win),
         h('p', { class: 'result__quote' }, `“${lines.wakwe}” — Wak We`),
+        ...(rec ? [h('p', { class: 'result__stars', role: 'img', 'aria-label': `${rec.stars} dari 3 bintang` }, '★'.repeat(rec.stars) + '☆'.repeat(3 - rec.stars), rec.improved ? ' · rekor baru!' : '')] : []),
         dl,
-        h('p', { class: 'settings__note result__note' }, win ? `Semua ${s.totalWaves} gelombang berhasil ditahan di ${stage.name}.` : 'Zombie lolos ke rumah saat gerobak pengaman lajur itu sudah habis. Perkuat lajur yang jebol dan coba lagi.', ` Peta uji · seed ${session.currentSeed}`)),
-      actions: [{ label: 'Ke menu', kind: 'ghost', onClick: () => ctx.go('title') }, { label: 'Ulangi', kind: 'primary', autofocus: true, onClick: () => restartGame() }]
+        h('p', { class: 'settings__note result__note' }, win ? `Semua ${s.totalWaves} gelombang berhasil ditahan di ${stage.name}.` : 'Zombie lolos ke rumah saat gerobak pengaman lajur itu sudah habis. Perkuat lajur yang jebol dan coba lagi.', ` Level ${level.id} · seed ${session.currentSeed}`)),
+      actions: [
+        { label: 'Menu', kind: 'ghost', onClick: () => ctx.go('title') },
+        { label: 'Ulangi', kind: win && next ? 'ghost' : 'primary', autofocus: !(win && next), onClick: () => restartGame() },
+        ...(win && next ? [{ label: 'Level berikutnya', kind: 'primary' as const, autofocus: true, onClick: () => ctx.pick(next) }] : [])
+      ]
     }));
   }
 
@@ -278,6 +290,7 @@ export function playScreen(ctx: AppCtx, stage: StageDef): ScreenInstance {
     window.clearTimeout(endTimer); window.clearTimeout(bannerTimer);
     banner.hidden = true; toast.el.hidden = true;
     session.restart();
+    music.stop(); music.play(trackId);
     cards.forEach((c) => { c.setSelected(false); c.setCooldown(0); });
     showDetail(null);
   }
@@ -310,7 +323,7 @@ export function playScreen(ctx: AppCtx, stage: StageDef): ScreenInstance {
       field.append(banner, toast.el);
     } catch (e) {
       console.error('[LvE] gagal memulai permainan', e);
-      loading.replaceChildren(h('p', { role: 'alert' }, 'Gagal memuat permainan.'), button('Coba lagi', () => ctx.play(stage), 'btn--primary'), button('Menu', () => ctx.go('title')));
+      loading.replaceChildren(h('p', { role: 'alert' }, 'Gagal memuat permainan.'), button('Coba lagi', () => ctx.play(run), 'btn--primary'), button('Menu', () => ctx.go('title')));
     }
   }
 
@@ -343,7 +356,7 @@ export function playScreen(ctx: AppCtx, stage: StageDef): ScreenInstance {
       document.removeEventListener('visibilitychange', onVisibility);
       document.removeEventListener('visibilitychange', onVis);
       el.removeEventListener('pointerdown', unlockAudio, true); document.removeEventListener('keydown', unlockAudio, true);
-      offAudio(); offMute(); sfx.dispose();
+      offAudio(); offMute(); offDuck(); sfx.dispose(); music.dispose();
       offStore(); cards.forEach((c) => c.destroy()); toast.destroy();
       session.dispose();
       game?.destroy(true);

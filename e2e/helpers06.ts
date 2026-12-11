@@ -1,14 +1,25 @@
 import type { Page } from '@playwright/test';
 
-/** Buka peta uji untuk lingkungan tertentu (nama kartu di layar Stage) dan lewati tutorial. */
+/** Buka level untuk lingkungan tertentu (nama kartu di layar Stage) dan lewati tutorial. */
 export async function startStage(page: Page, envName: string | RegExp = /Halaman|Siang/, query = ''): Promise<void> {
+  await unlockAll(page);
   await page.goto(`/lve/${query}`);
   await page.getByRole('button', { name: /Main · Adventure/ }).click();
   await page.locator('.stage-card').filter({ hasText: envName }).first().click();
-  await page.getByRole('button', { name: 'Mulai peta uji' }).click();
+  await page.getByRole('button', { name: 'Pilih kartu' }).click();   // briefing → layar pilih kartu
+  await page.getByRole('button', { name: 'Mulai', exact: true }).click();
   const skip = page.getByRole('button', { name: 'Lewati' });
   if (await skip.isVisible().catch(() => false)) await skip.click();
   await page.locator('canvas').waitFor();
+}
+
+/** Isi progres tersimpan agar semua level terbuka (untuk uji per lingkungan). */
+export async function unlockAll(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const levels: Record<string, { stars: number }> = {};
+    for (let i = 1; i <= 7; i++) levels[`1-${i}`] = { stars: 3 };
+    if (!localStorage.getItem('lve.progress.v1')) localStorage.setItem('lve.progress.v1', JSON.stringify({ v: 1, levels }));
+  });
 }
 
 export interface Box { x: number; y: number; width: number; height: number }

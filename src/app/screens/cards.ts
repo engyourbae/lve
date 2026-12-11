@@ -1,0 +1,53 @@
+import { defaultLoadout, mapFor, stageOf, type LevelDef } from '../../game/data/levels';
+import { PLANT_BY_ID, type PlantId } from '../../game/data/plants';
+import { tagFactor } from '../../game/data/envEffects';
+import { plantCost } from '../../game/data/combat';
+import { spriteDataUrl } from '../../game/art/sprites';
+import type { AppCtx, ScreenInstance } from '../router';
+import { button, h, img } from '../ui/dom';
+
+/** Layar pilih kartu sebelum level mulai. Target sentuh ≥ 56px; muat di landscape pendek (844×350). */
+export function cardsScreen(ctx: AppCtx, level: LevelDef): ScreenInstance {
+  const stage = stageOf(level);
+  const picked = new Set<PlantId>(defaultLoadout(level));
+  const back = button('← Peta', () => ctx.go('stages'));
+  const counter = h('span', { class: 'badge', role: 'status', 'aria-live': 'polite' });
+  const hint = h('p', { class: 'settings__note cards__hint', role: 'status' });
+  const start = button('Mulai', () => ctx.play({ level, stage, map: mapFor(level, [...picked]) }), 'btn--primary cards__start');
+  const grid = h('div', { class: 'cards-grid', role: 'group', 'aria-label': 'Kartu tanaman' });
+  const buttons = new Map<PlantId, HTMLButtonElement>();
+
+  const sync = (): void => {
+    counter.textContent = `Kartu ${picked.size} / ${level.maxCards}`;
+    for (const [id, b] of buttons) {
+      const on = picked.has(id);
+      b.setAttribute('aria-pressed', String(on)); b.classList.toggle('is-picked', on);
+      const full = !on && picked.size >= level.maxCards;
+      b.classList.toggle('is-full', full); b.setAttribute('aria-disabled', String(full));
+    }
+    const needSun = !picked.has('suryasprout');
+    hint.textContent = picked.size === 0 ? 'Pilih minimal satu kartu.' : needSun ? 'Tanpa SuryaSprout, Sun hanya dari langit dan awal level.' : 'Ketuk kartu untuk memilih atau melepas.';
+    (start as HTMLButtonElement).disabled = picked.size === 0;
+  };
+
+  for (const id of level.available) {
+    const d = PLANT_BY_ID.get(id)!;
+    const cost = Math.max(1, Math.round(plantCost(id) * tagFactor(stage.env.fx, id, 'cost')));
+    const b = h('button', { type: 'button', class: 'pick', 'data-plant': id, 'aria-pressed': 'false',
+      'aria-label': `${d.name}, ${cost} Sun. ${d.role}`,
+      onClick: (() => {
+        if (picked.has(id)) picked.delete(id);
+        else if (picked.size < level.maxCards) picked.add(id);
+        sync();
+      }) as EventListener },
+      img(spriteDataUrl('plant', id)), h('span', { class: 'pick__name' }, d.name), h('span', { class: 'pick__cost' }, String(cost))) as HTMLButtonElement;
+    buttons.set(id, b); grid.append(b);
+  }
+  sync();
+
+  const el = h('section', { class: 'page cards', 'aria-labelledby': 'cards-h' },
+    h('div', { class: 'page__head' }, back, h('h2', { id: 'cards-h' }, `Pilih Kartu · ${level.id} ${level.name}`), counter),
+    grid,
+    h('div', { class: 'cards__foot' }, hint, start));
+  return { el, focus: () => start.focus() };
+}

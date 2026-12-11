@@ -20,16 +20,16 @@ describe('Audio dasar Stage 06', () => {
   it('tidak ada autoplay: AudioContext baru dibuat setelah unlock() dari gestur', () => {
     const { e } = mk(); e.setLevels(80, 80, false);
     expect(FakeCtx.created).toBe(0);
-    expect(e.play('plant')).toBe(false); expect(e.unlocked).toBe(false); expect(FakeCtx.created).toBe(0);
+    expect(e.play('plant_place')).toBe(false); expect(e.unlocked).toBe(false); expect(FakeCtx.created).toBe(0);
     expect(e.unlock()).toBe(true); expect(e.unlocked).toBe(true); expect(FakeCtx.created).toBe(1);
     e.unlock(); expect(FakeCtx.created).toBe(1);
   });
   it('setelah unlock suara diputar; volume nol/bisu tidak memutar apa pun', () => {
     const { e, t } = mk(); e.unlock();
-    e.setLevels(80, 80, false); expect(e.play('sun')).toBe(true);
-    t.now += 1000; e.setLevels(80, 80, true); expect(e.play('sun')).toBe(false);
-    t.now += 1000; e.setLevels(0, 80, false); expect(e.play('sun')).toBe(false);
-    t.now += 1000; e.setLevels(80, 0, false); expect(e.play('sun')).toBe(false);
+    e.setLevels(80, 80, false); expect(e.play('sun_collect')).toBe(true);
+    t.now += 1000; e.setLevels(80, 80, true); expect(e.play('sun_collect')).toBe(false);
+    t.now += 1000; e.setLevels(0, 80, false); expect(e.play('sun_collect')).toBe(false);
+    t.now += 1000; e.setLevels(80, 0, false); expect(e.play('sun_collect')).toBe(false);
   });
   it('rumus volume mengikuti Pengaturan (utama × efek) dan bisu = 0', () => {
     expect(sfxGain(100, 100, false)).toBeGreaterThan(sfxGain(50, 100, false));
@@ -40,23 +40,23 @@ describe('Audio dasar Stage 06', () => {
   });
   it('pembatas laju: id yang sama tidak diputar berulang terlalu cepat', () => {
     const { e, t } = mk(); e.unlock(); e.setLevels(80, 80, false);
-    expect(e.play('shoot')).toBe(true); expect(e.play('shoot')).toBe(false);
-    t.now += 200; expect(e.play('shoot')).toBe(true);
+    expect(e.play('plant_attack')).toBe(true); expect(e.play('plant_attack')).toBe(false);
+    t.now += 200; expect(e.play('plant_attack')).toBe(true);
   });
   it('jumlah suara serentak dibatasi', () => {
     const { e, t } = mk(); e.unlock(); e.setLevels(80, 80, false);
-    const ids: SfxId[] = ['plant', 'sun', 'shoot', 'hit', 'zombie_down', 'big_wave', 'guard', 'win', 'lose'];
+    const ids: SfxId[] = ['plant_place', 'sun_collect', 'plant_attack', 'projectile_hit', 'zombie_defeat', 'wave_warning', 'guard_launch', 'stage_win', 'stage_lose'];
     for (let i = 0; i < 30; i++) { for (const id of ids) { t.now += 5000; e.play(id); } }
     expect(e.activeVoices).toBeLessThanOrEqual(MAX_VOICES + 4);
   });
   it('peristiwa sim → efek yang benar; hal lain diam', () => {
     const ev = (e: GameEvent) => sfxForEvent(e);
-    expect(ev({ type: 'plant-placed', id: 1, plant: 'barabiji', row: 0, col: 0, cost: 100 })).toBe('plant');
-    expect(ev({ type: 'sun-collected', id: 1, value: 25, x: 0, y: 0 })).toBe('sun');
-    expect(ev({ type: 'projectile-fired', id: 1, from: 2, row: 0, x: 1 })).toBe('shoot');
-    expect(ev({ type: 'projectile-hit', id: 1, zombie: 2, damage: 1, row: 0, x: 1 })).toBe('hit');
-    expect(ev({ type: 'zombie-defeated', id: 1, zid: 'abdul', row: 0, x: 1, by: 'projectile' })).toBe('zombie_down');
-    expect(ev({ type: 'wave-started', wave: 5, total: 8, big: true })).toBe('big_wave');
+    expect(ev({ type: 'plant-placed', id: 1, plant: 'barabiji', row: 0, col: 0, cost: 100 })).toBe('plant_place');
+    expect(ev({ type: 'sun-collected', id: 1, value: 25, x: 0, y: 0 })).toBe('sun_collect');
+    expect(ev({ type: 'projectile-fired', id: 1, from: 2, row: 0, x: 1 })).toBe('plant_attack');
+    expect(ev({ type: 'projectile-hit', id: 1, zombie: 2, damage: 1, row: 0, x: 1 })).toBe('projectile_hit');
+    expect(ev({ type: 'zombie-defeated', id: 1, zid: 'abdul', row: 0, x: 1, by: 'projectile' })).toBe('zombie_defeat');
+    expect(ev({ type: 'wave-started', wave: 5, total: 8, big: true })).toBe('wave_warning');
     expect(ev({ type: 'wave-started', wave: 2, total: 8, big: false })).toBeNull();
     expect(ev({ type: 'paused', paused: true })).toBeNull();
   });
@@ -67,6 +67,6 @@ describe('Audio dasar Stage 06', () => {
     }
   });
   it('tanpa dukungan Web Audio: tidak melempar galat', () => {
-    const e = new SfxEngine(undefined); expect(e.supported).toBe(false); expect(e.unlock()).toBe(false); expect(e.play('sun')).toBe(false);
+    const e = new SfxEngine(undefined); expect(e.supported).toBe(false); expect(e.unlock()).toBe(false); expect(e.play('sun_collect')).toBe(false);
   });
 });

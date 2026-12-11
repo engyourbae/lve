@@ -1,20 +1,26 @@
 import { APP_INFO } from '../game/data/config';
 import { SettingsPanel } from './SettingsPanel';
-import { SettingsStore } from './settings';
+import { SettingsStore, persistSettings } from './settings';
+import { ProgressStore } from './progress';
+import type { KV } from './storage';
 
 export interface Shell {
   root: HTMLElement;
   screenHost: HTMLElement;
   settings: SettingsPanel;
   store: SettingsStore;
+  /** Progres kampanye (level selesai + bintang). Aman tanpa localStorage. */
+  progress: ProgressStore;
 }
 
 export const asset = (p: string): string => `${import.meta.env.BASE_URL}${p}`;
 
 /** Shell DOM aksesibel: topbar (+Pengaturan), host layar, footer copyright. */
-export function buildShell(root: HTMLElement, initial: Partial<import('./settings').SettingsState> = {}): Shell {
+export function buildShell(root: HTMLElement, initial: Partial<import('./settings').SettingsState> = {}, kv: KV | null = null): Shell {
   const doc = root.ownerDocument;
   const store = new SettingsStore(initial);
+  persistSettings(store, kv);
+  const progress = new ProgressStore(kv);
 
   const header = doc.createElement('header');
   header.className = 'topbar';
@@ -43,5 +49,5 @@ export function buildShell(root: HTMLElement, initial: Partial<import('./setting
   footer.append(logo, copy);
 
   root.replaceChildren(header, main, footer);
-  return { root, screenHost: main, settings, store };
+  return { root, screenHost: main, settings, store, progress };
 }

@@ -1,0 +1,29 @@
+/* ===== Stage 07: peta level, pilih kartu, bintang ===== */
+.level-map{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+.stage-card--locked{opacity:.55;filter:grayscale(.6);cursor:not-allowed}
+.stage-card__lock{position:absolute;inset:0;display:grid;place-items:center;font-size:2rem}
+.stage-card__art{position:relative}
+.stage-card__env{margin:0;font-size:.8rem;color:var(--c-text-dim)}
+.stage-card__wakwe{margin:2px 0;font-size:.82rem}
+.stars{margin:2px 0 0;font-size:1.15rem;letter-spacing:2px;color:#9a8a5a}
+.stars--1,.stars--2,.stars--3{color:#ffc93c;text-shadow:0 1px 0 #6b4b00}
+.result__stars{margin:0;text-align:center;font-size:1.6rem;letter-spacing:4px;color:#ffc93c;text-shadow:0 2px 0 #6b4b00}
+
+.cards__foot{display:flex;align-items:center;gap:12px;justify-content:space-between;position:sticky;bottom:0;padding:8px 0;background:linear-gradient(180deg,transparent,var(--c-bg,#14231a) 40%)}
+.cards__hint{margin:0;flex:1}
+.cards__start{min-height:56px;min-width:140px;font-size:1.1rem;font-weight:800}
+.cards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
+.pick{position:relative;display:grid;justify-items:center;gap:2px;min-height:96px;padding:6px 4px 8px;border-radius:14px;border:3px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:inherit;cursor:pointer;touch-action:manipulation}
+.pick img{width:56px;height:56px;object-fit:contain}
+.pick__name{font-size:.78rem;font-weight:700;text-align:center}
+.pick__cost{font-weight:800;font-size:.9rem;padding:0 8px;border-radius:99px;background:#ffd24a;color:#4a2f00}
+.pick.is-picked{border-color:#ffd24a;background:rgba(255,210,74,.16);box-shadow:0 0 0 2px rgba(255,210,74,.35) inset}
+.pick.is-full{opacity:.45}
+.pick:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media (orientation:landscape) and (max-height:520px){
+  .cards .page__head{margin-bottom:4px}
+  .cards-grid{grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;overflow:auto;max-height:calc(100dvh - 190px)}
+  .pick{min-height:84px}
+  .pick img{width:44px;height:44px}
+  .level-map{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+}

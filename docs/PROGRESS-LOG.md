@@ -83,3 +83,29 @@ Header aplikasi disembunyikan saat bermain (bentrok kelas .topbar), kanvas diren
 - Audio belum didengar di perangkat sungguhan (hanya logika/aturan yang diuji dengan AudioContext palsu).
 - Posisi/ukuran NPC di jendela teras hanya divalidasi lewat komposit; perlu mata manusia di 844×350 (jendela kecil, NPC sengaja sedikit melebihi bingkai).
 - Slider Volume musik belum berfungsi (tidak ada musik).
+
+## Stage 07 (2026-12-12): level kampanye, musik, progres, polish — Bagian 0 BELUM bisa dibuktikan
+**Penting (jujur):** sandbox pengerjaan Stage 07 juga tanpa jaringan (`npm ci` gagal ENOTFOUND), jadi **Bagian 0 (verifikasi nyata dengan Phaser/Vite/Vitest/Playwright asli) TIDAK dijalankan**. Yang saya siapkan agar Anda bisa menjalankannya dengan satu perintah: `tools/verify-stage07.sh` (npm ci → typecheck → npm test → build → e2e semua proyek → FPS → screenshot game asli ke `docs/qa-screenshots/stage06-<lingkungan>.png` dan `stage07-*.png`). Mohon jalankan lalu tempel hasilnya di bagian "Hasil verifikasi" di bawah.
+
+**Dikerjakan:**
+- **Bagian 0 (yang bisa tanpa alat asli):** (5) kunci audio disatukan: `SFX_IDS` di `sfx.ts` = kunci `public/audio/manifest.json` (dan `MUSIC_IDS` = kunci `music`), dijaga tes `music.test.ts`. Skrip verifikasi + `e2e/screenshots.spec.ts` ditulis. Spec e2e Stage 06 disesuaikan ke alur baru (peta level → briefing → pilih kartu); helper `unlockAll` mengisi progres agar semua level terbuka saat uji per lingkungan.
+- **Bagian A (musik):** `src/game/audio/music.ts` — 7 lagu prosedural (6 tenang per lingkungan + 1 tegang untuk bos), pola dibangkitkan deterministik (motif A/B), pergantian lagu memudar silang 1,6 dtk, slider Volume musik di Pengaturan berfungsi (utama × musik), bisu mematikan musik dan efek, Jeda mengecilkan musik ke 25%, tab tersembunyi → suspend, tidak ada autoplay (AudioContext dibuat setelah gestur pertama), musik memudar saat menang/kalah dan mulai lagi saat Ulangi. Tes dengan AudioContext palsu (`tests/music.test.ts`, 12 tes).
+- **Bagian B (level):** `src/game/data/levels.ts` — 1-1 … 1-7 memakai 7 lingkungan Stage 06 berurutan. 1-1 hanya SuryaSprout + BaraBiji + Abdul; tiap level menambah tanaman/zombie baru (semua 10 tanaman terbuka di 1-7, 12 zombie diperkenalkan bertahap, dijaga tes). Tiap level: kartu terbuka (kumulatif), `maxCards` (2→8), Sun awal, jadwal gelombang dengan gelombang besar di akhir. Layar pilih kartu baru (`screens/cards.ts`, target ≥56 px, tata letak landscape). Peta uji lama (`testmap.ts`) tetap dipakai hanya oleh tes/bot.
+- **Bagian C (progres/menu):** `progress.ts` + `storage.ts` — progres (level selesai, bintang, waktu terbaik) dan **Pengaturan** tersimpan di localStorage; aman bila penyimpanan tidak ada/melempar galat/data rusak (fallback ke progres baru, per kolom untuk pengaturan). Bintang: 3 = tanpa gerobak terpakai & ≤3 tanaman hilang; 2 = ≤2 gerobak; 1 = menang. Peta level (`screens/stages.ts`) menampilkan terkunci/terbuka/selesai + bintang + komentar Wak We. Layar menang: bintang, "Level berikutnya" / "Ulangi" / "Menu". Panel "Pemain Lokal" dan menu Ensiklopedia di judul kini berfungsi.
+- **Bagian D (polish):** (1) Belang saja yang terkejut dan melompat saat gerobak meluncur (tidak ada lompatan saat reduced motion); NPC lain tetap tenang. (2) Kilatan merah beku saat Jeda sudah diperbaiki di Stage 06 (waktu nyata); Ulangi membersihkan kilatan, partikel, dan NPC. (3) Teks "peta uji/Stage 0x" yang basi dibersihkan; catatan Pengaturan diperbarui.
+
+**Balance (kampanye, bot seimbang 6 seed menang / idle):** 1-1 6/6, 1-2 6/6, 1-3 6/6, 1-4 6/6, 1-5 6/6, 1-6 5/6, 1-7 4/6 (12 seed: 10/12); idle selalu kalah di semua. Catatan: bot sederhana (hanya SuryaSprout/BaraBiji/PetirPandan/PakuPerisai), sangat sensitif terhadap Sun awal (1-7 menang 6/12 pada 100, 10/12 pada 150, 6/12 pada 200 — bukan monoton, itu perilaku bot) — angka manusia perlu uji nyata. Level 1-7 mendapat +200 Sun awal tambahan dari efek arena bos.
+
+**Bukti yang SUDAH dijalankan:** tes unit via `tsx` + shim vitest: levels 7, progress 7, music 12, audio 8, environment 19, stage06-motion 14, art-override 4, sim 33, layout 10 dst — semua lulus. `tsc --strict` (stub tipe Phaser/Vite) tanpa galat selain artefak stub.
+
+**BELUM diuji / tertunda:**
+- Semua yang membutuhkan alat asli: `npm run typecheck`, `npm test` (termasuk **tes jsdom yang diubah: `tests/ui.test.ts` — peta level & pilih kartu — belum pernah dijalankan**), `npm run build`, seluruh e2e (spec lama yang diubah + `stage06.spec.ts` + `perf.spec.ts` + `screenshots.spec.ts`).
+- Screenshot game asli (Stage 06 per lingkungan, Stage 07 peta level/pilih kartu/level per lingkungan): belum ada; dihasilkan oleh `screenshots.spec.ts`.
+- FPS ≥ 50 di HP menengah; pemeriksaan visual NPC/efek di game asli; uji reduced motion & PNG override di browser sungguhan.
+- Suara/musik belum didengar di perangkat sungguhan (keseimbangan volume musik vs efek, kenyamanan loop). Kualitas musik prosedural adalah titik awal; mungkin perlu disetel setelah didengar.
+- Layar pilih kartu dan peta level belum dilihat di 844×350 (CSS landscape ditulis tanpa render).
+
+### Hasil verifikasi (isi setelah menjalankan tools/verify-stage07.sh)
+- typecheck: …  | npm test: …  | build: …  | e2e: …
+- FPS hujan/kabut (perangkat): …
+- Temuan uji HP: …

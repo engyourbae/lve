@@ -1,16 +1,21 @@
 import './styles/main.css';
 import './styles/stage06.css';
+import './styles/stage07.css';
 import { buildShell } from './app/shell';
 import { installGlobalErrorHandlers, showFatalError } from './app/fallback';
 import { registerServiceWorker } from './app/pwa';
 import { App } from './app/router';
 import { titleScreen } from './app/screens/title';
 import { stagesScreen } from './app/screens/stages';
+import { cardsScreen } from './app/screens/cards';
+import { safeStorage } from './app/storage';
+import { loadSettings } from './app/settings';
+import type { PlayRun } from './app/router';
+import type { LevelDef } from './game/data/levels';
 import { creditsScreen } from './app/screens/credits';
 import { playScreen } from './app/screens/play';
 import artFiles from 'virtual:art-list';
 import { loadArtOverrides } from './game/art/overrides';
-import type { StageDef } from './game/data/stages';
 
 const root = document.getElementById('app');
 if (!root) throw new Error('Elemen #app tidak ditemukan');
@@ -22,7 +27,8 @@ async function boot(host: HTMLElement): Promise<void> {
     // PNG opsional di public/art/ dimuat dulu; jika kosong/gagal, semua gambar dibuat dari kode.
     await loadArtOverrides(artFiles, import.meta.env.BASE_URL);
     const prefersReduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const shell = buildShell(host, { reducedMotion: prefersReduced });
+    const kv = safeStorage();
+    const shell = buildShell(host, loadSettings(kv, { reducedMotion: prefersReduced }), kv);
     const applyDoc = () => {
       const s = shell.store.get();
       document.documentElement.dataset.reducedMotion = String(s.reducedMotion);
@@ -34,8 +40,9 @@ async function boot(host: HTMLElement): Promise<void> {
     const app = new App(shell, {
       title: (ctx) => titleScreen(ctx),
       stages: (ctx) => stagesScreen(ctx),
+      cards: (ctx, level) => cardsScreen(ctx, level as LevelDef),
       credits: (ctx) => creditsScreen(ctx),
-      play: (ctx, stage) => playScreen(ctx, stage as StageDef)
+      play: (ctx, run) => playScreen(ctx, run as PlayRun)
     });
     app.show('title');
     registerServiceWorker();

@@ -113,6 +113,19 @@ describe('NPC Rumah Wak We (Bagian E)', () => {
     expect(moodFor({ type: 'wave-started', wave: 2, total: 8, big: false })).toBeNull();
     expect(moodFor({ type: 'paused', paused: true })).toBeNull();
   });
+  it('Belang saja yang terkejut & melompat saat gerobak meluncur (Stage 07); reduced motion: ekspresi berubah, tanpa lompatan', () => {
+    const ev = { type: 'guard-triggered', row: 2 } as never;
+    expect(moodFor(ev)?.only).toEqual(['belang']);
+    const run = (reduced: boolean) => {
+      const { scene, made } = fakeScene(); const porch = new PorchView(scene, layout, 0);
+      porch.handle(ev);
+      expect(porch.moods()).toEqual(['calm', 'calm', 'scared']);
+      const ys: number[] = []; for (let t = 0; t < 480; t += 40) { porch.update(1000 + t, 40, motionPolicy(reduced, true), false); ys.push(made[2]!.y); }
+      return Math.max(...ys) - Math.min(...ys);
+    };
+    expect(run(false)).toBeGreaterThan(layout.ch * 0.1);
+    expect(run(true)).toBe(0);
+  });
   it('porch bereaksi pada peristiwa dan kembali tenang; ekspresi menang menetap', () => {
     const { scene } = fakeScene(); const porch = new PorchView(scene, layout, 0);
     porch.handle({ type: 'wave-started', wave: 5, total: 8, big: true });

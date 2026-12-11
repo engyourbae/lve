@@ -74,3 +74,10 @@ Ekspresi opsional: `npc-<id>-happy.png`, `npc-<id>-scared.png`, `npc-<id>-sad.pn
 Musik latar: belum ada (Stage 07).
 ### Fixture uji (bukan aset game)
 `tests/fixtures/art/plant-barabiji.png` (nyata, 256×256, gambar sederhana buatan skrip) dan `plant-rotanranger.png` (sengaja terpotong/rusak). Tidak dikirim ke `public/art/`.
+
+## Stage 07
+### Audio — musik latar
+| Sumber | Lisensi |
+|---|---|
+| 7 loop musik prosedural (`src/game/audio/music.ts`: osilator Web Audio, pola dibangkitkan dari biji tetap; 6 tenang per lingkungan + 1 tegang untuk bos) | Orisinal, dibuat dari kode proyek; tanpa berkas audio, tanpa pihak ketiga |
+Kunci audio (efek + musik) satu daftar: `public/audio/manifest.json` (dijaga `tests/music.test.ts`).

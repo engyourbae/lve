@@ -1,4 +1,5 @@
-/** State pengaturan di memori. Persistensi baru diimplementasikan di Stage 08. */
+/** State pengaturan. Disimpan di localStorage lewat `loadSettings`/`persistSettings` (aman bila penyimpanan tidak tersedia). */
+import { readJson, writeJson, SETTINGS_KEY, type KV } from './storage';
 export type Language = 'id' | 'en';
 
 export interface SettingsState {
@@ -50,4 +51,25 @@ export class SettingsStore {
     this.listeners.add(l);
     return () => this.listeners.delete(l);
   }
+}
+
+const num = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? clampVolume(v) : d);
+const bool = (v: unknown, d: boolean): boolean => (typeof v === 'boolean' ? v : d);
+
+/** Baca pengaturan tersimpan; nilai rusak/asing diganti bawaan per kolom. `fallback` = bawaan dinamis (mis. reduced motion dari OS). */
+export function loadSettings(kv: KV | null, fallback: Partial<SettingsState> = {}): SettingsState {
+  const base = { ...DEFAULT_SETTINGS, ...fallback };
+  const raw = readJson(kv, SETTINGS_KEY);
+  if (!raw || typeof raw !== 'object') return base;
+  const o = raw as Record<string, unknown>;
+  return {
+    masterVolume: num(o.masterVolume, base.masterVolume), musicVolume: num(o.musicVolume, base.musicVolume), sfxVolume: num(o.sfxVolume, base.sfxVolume),
+    reducedMotion: bool(o.reducedMotion, base.reducedMotion), screenShake: bool(o.screenShake, base.screenShake), muted: bool(o.muted, base.muted),
+    language: o.language === 'en' || o.language === 'id' ? o.language : base.language
+  };
+}
+
+/** Simpan otomatis setiap perubahan. Mengembalikan fungsi berhenti. */
+export function persistSettings(store: SettingsStore, kv: KV | null): () => void {
+  return store.subscribe((s) => { writeJson(kv, SETTINGS_KEY, s); });
 }

@@ -84,3 +84,15 @@ Tidak ada perubahan angka balance. Hanya geometri tampilan (topPad 0.9 -> 0.3).
 | Hujan | normal | api (BaraBiji) ×0,7; ledakan (MeriamNangka) ×0,85; petir (PetirPandan) ×1,3 | −22% di petak genangan (10 petak) | — |
 | Arena bos | tidak ada | — | — | +200 Sun awal (kompensasi) |
 Genangan: posisi deterministik dari id lingkungan, kolom 0 selalu kering. Bot seimbang 6 seed menang: siang 6, sore 6, basah 6, malam 5, kabut 6, hujan 5, bos 5 (tes `environment.test.ts`).
+
+## Kampanye bab 1 (Stage 07; data: `src/game/data/levels.ts`)
+| Level | Lingkungan | Kartu terbuka / maks | Sun awal | Gelombang | Zombie baru | Bot menang (6 seed) |
+|---|---|---|---|---|---|---|
+| 1-1 Pagi Pertama | Halaman (siang) | 2 / 2 | 150 | 5 | Abdul | 6 |
+| 1-2 Sore yang Santai | Belakang (sore) | 3 / 3 | 150 | 6 | Udin | 6 |
+| 1-3 Tanah Basah | Tanah basah | 4 / 4 | 150 | 6 | Budi | 6 |
+| 1-4 Malam Berkunang | Malam | 6 / 5 | 175 | 7 | Joko | 6 |
+| 1-5 Kabut Pagi | Kabut | 7 / 6 | 175 | 7 | Siti, Roni | 6 |
+| 1-6 Hujan Deras | Hujan | 9 / 7 | 200 | 8 | Dedi, Agus | 5 |
+| 1-7 Arena Bos Kampung | Arena bos (+200 Sun awal dari efek) | 10 / 8 | 150 | 8 | Tono, Pak RT, Bang Jago, Bos Kampung | 4 (10/12 pada 12 seed) |
+Bintang: 3 = menang tanpa gerobak terpakai dan ≤3 tanaman hilang; 2 = menang dengan ≤2 gerobak; 1 = menang. Bot idle kalah di semua level (dijaga `tests/levels.test.ts`).

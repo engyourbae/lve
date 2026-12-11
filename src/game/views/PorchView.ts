@@ -6,21 +6,22 @@ import type { GameEvent } from '../sim/types';
 import type { BoardLayout } from '../systems/layout';
 import type { MotionPolicy } from '../systems/motion';
 
-interface Slot { id: NpcId; img: Phaser.GameObjects.Image; baseY: number; phase: number; mood: NpcMood; moodLeft: number; blinkAt: number; blinkUntil: number; hold: boolean }
+interface Slot { id: NpcId; img: Phaser.GameObjects.Image; baseY: number; phase: number; mood: NpcMood; moodLeft: number; hopLeft: number; blinkAt: number; blinkUntil: number; hold: boolean }
 
 /** Posisi (baris jendela/pintu) tiap NPC di teras. */
 export const PORCH_SLOTS: readonly { id: NpcId; row: number; door: boolean }[] = [
   { id: 'wakwe', row: 1, door: false }, { id: 'nia', row: 2, door: true }, { id: 'belang', row: 3, door: false }
 ];
 
+export const HOP_MS = 480;
 const variantOf = (m: NpcMood, blink: boolean): SpriteVariant => (m === 'calm' ? (blink ? 'blink' : 'normal') : m);
 
 /** Mood berikutnya akibat peristiwa sim (murni; diuji). `hold` = ekspresi menetap (menang/kalah). */
-export function moodFor(e: GameEvent): { mood: NpcMood; ms: number; hold: boolean } | null {
+export function moodFor(e: GameEvent): { mood: NpcMood; ms: number; hold: boolean; only?: readonly NpcId[] } | null {
   switch (e.type) {
     case 'wave-warning': return { mood: 'scared', ms: 3000, hold: false };
     case 'wave-started': return e.big ? { mood: 'scared', ms: 2600, hold: false } : null;
-    case 'guard-triggered': return { mood: 'scared', ms: 2400, hold: false };
+    case 'guard-triggered': return { mood: 'scared', ms: 2400, hold: false, only: ['belang'] }; // hanya Belang yang terkejut dan melompat
     case 'stage-won': return { mood: 'happy', ms: 0, hold: true };
     case 'stage-lost': return { mood: 'sad', ms: 0, hold: true };
     default: return null;
@@ -42,7 +43,7 @@ export class PorchView {
       const baseY = s.door ? ry + l.ch * 0.97 : ry + l.ch * 0.76;
       const size = l.ch * (s.door ? 0.98 : 0.8);
       const img = scene.add.image(cx, baseY, spriteKey('npc', s.id)).setOrigin(0.5, 118 / SPRITE_SIZE).setDisplaySize(size, size).setDepth(3);
-      this.slots.push({ id: s.id, img, baseY, phase: Math.random() * 6, mood: 'calm', moodLeft: 0, blinkAt: now + 1500 + Math.random() * 2500, blinkUntil: 0, hold: false });
+      this.slots.push({ id: s.id, img, baseY, phase: Math.random() * 6, mood: 'calm', moodLeft: 0, hopLeft: 0, blinkAt: now + 1500 + Math.random() * 2500, blinkUntil: 0, hold: false });
     }
   }
 
@@ -53,7 +54,8 @@ export class PorchView {
     const m = moodFor(e);
     if (!m) return;
     for (const s of this.slots) {
-      if (s.hold) continue;
+      if (s.hold || (m.only && !m.only.includes(s.id))) continue;
+      if (m.only) s.hopLeft = HOP_MS;
       s.mood = m.mood; s.moodLeft = m.ms; s.hold = m.hold;
       if (s.id === 'belang' && m.mood === 'happy') s.mood = 'calm'; // kucing tetap kalem saat menang
       s.img.setTexture(spriteKey('npc', s.id, variantOf(s.mood, false)));
@@ -74,7 +76,8 @@ export class PorchView {
       if (policy.ambientMotion && !paused) {
         const peek = 0.5 + 0.5 * Math.sin(now / 1700 + s.phase);
         dy = -this.l.ch * 0.05 * peek + (s.mood === 'scared' ? Math.sin(now / 45) * 1.2 : 0);
-      }
+        if (s.hopLeft > 0) { s.hopLeft -= dt; dy -= Math.sin(Math.PI * (1 - Math.max(0, s.hopLeft) / HOP_MS)) * this.l.ch * 0.2; }
+      } else s.hopLeft = 0;
       s.img.setY(s.baseY + dy);
     }
   }

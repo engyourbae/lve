@@ -8,6 +8,8 @@ import { PLANTS } from '../src/game/data/plants';
 import { titleScreen } from '../src/app/screens/title';
 import { creditsScreen } from '../src/app/screens/credits';
 import { stagesScreen } from '../src/app/screens/stages';
+import { cardsScreen } from '../src/app/screens/cards';
+import { LEVELS } from '../src/game/data/levels';
 import { App, type AppCtx } from '../src/app/router';
 import { buildShell } from '../src/app/shell';
 import { TypedEmitter } from '../src/game/events';
@@ -73,7 +75,7 @@ function mkApp() {
   const root = document.getElementById('app')!;
   const shell = buildShell(root);
   const calls: string[] = [];
-  const ctx: AppCtx = { shell, go: (n) => calls.push(n), play: (s) => calls.push(`play:${s.id}`) };
+  const ctx: AppCtx = { shell, go: (n) => calls.push(n), pick: (l) => calls.push(`pick:${l.id}`), play: (r) => calls.push(`play:${r.level.id}:${r.map.loadout.join(',')}`) };
   return { shell, ctx, calls };
 }
 
@@ -85,7 +87,7 @@ describe('layar', () => {
     const labels = Array.from(el.querySelectorAll('.menu button')).map((b) => b.firstChild?.textContent);
     expect(labels).toEqual(['Main · Adventure', 'Survival', 'Challenge', 'Ensiklopedia', 'Pemain Lokal', 'Pengaturan', 'Kredit']);
     const disabled = Array.from(el.querySelectorAll<HTMLButtonElement>('.menu button[disabled]'));
-    expect(disabled).toHaveLength(3);
+    expect(disabled).toHaveLength(2); // Survival & Challenge; Ensiklopedia kini aktif
     expect(disabled.every((b) => b.getAttribute('aria-disabled') === 'true' && b.querySelector('.badge'))).toBe(true);
     expect(el.textContent).toContain('© 2026 engyourbae');
     expect(el.querySelector('img[alt="engyourbae"]')).not.toBeNull();
@@ -103,21 +105,45 @@ describe('layar', () => {
     const t = creditsScreen(ctx).el.textContent!;
     expect(t).toContain('engyourbae'); expect(t).toContain('Wak We'); expect(t).toContain('© 2026 engyourbae');
   });
-  it('pilih lingkungan: 7 kartu, klik membuka briefing dengan efek lalu memulai', () => {
+  it('peta level: 7 kartu; hanya 1-1 terbuka di progres baru; klik membuka briefing lalu layar pilih kartu', () => {
     const { ctx, calls } = mkApp();
     const el = stagesScreen(ctx).el; document.body.append(el);
     const cards = el.querySelectorAll<HTMLButtonElement>('.stage-card');
     expect(cards).toHaveLength(7);
-    cards[3]!.click();
+    expect(Array.from(cards).map((c) => c.dataset.status)).toEqual(['open', 'locked', 'locked', 'locked', 'locked', 'locked', 'locked']);
+    expect(cards[1]!.disabled).toBe(true);
+    cards[0]!.click();
     expect(document.querySelector('.overlay [role=dialog]')!.textContent).toContain('Efek lingkungan');
-    (Array.from(document.querySelectorAll('.dialog__actions button')).find((b) => b.textContent === 'Mulai peta uji') as HTMLElement).click();
-    expect(calls).toEqual(['play:s4']);
+    (Array.from(document.querySelectorAll('.dialog__actions button')).find((b) => b.textContent === 'Pilih kartu') as HTMLElement).click();
+    expect(calls).toEqual(['pick:1-1']);
+  });
+  it('peta level: level yang selesai membuka berikutnya dan menampilkan bintang', () => {
+    const { ctx, shell } = mkApp();
+    shell.progress.win('1-1', 0, 0, 100);
+    const el = stagesScreen(ctx).el; document.body.append(el);
+    const cards = el.querySelectorAll<HTMLButtonElement>('.stage-card');
+    expect(cards[0]!.dataset.status).toBe('done'); expect(cards[1]!.dataset.status).toBe('open'); expect(cards[2]!.dataset.status).toBe('locked');
+    expect(cards[0]!.querySelector('.stars')!.getAttribute('aria-label')).toBe('3 dari 3 bintang');
+  });
+  it('pilih kartu: pilihan awal terisi, ketuk melepas/memilih, batas maxCards, Mulai membawa kartu terpilih', () => {
+    const { ctx, calls } = mkApp();
+    const lv = LEVELS[1]!; // 1-2: 3 tanaman terbuka, maksimal 3 kartu
+    const el = cardsScreen(ctx, lv).el; document.body.append(el);
+    const picks = el.querySelectorAll<HTMLButtonElement>('.pick');
+    expect(picks).toHaveLength(3);
+    expect(Array.from(picks).every((b) => b.getAttribute('aria-pressed') === 'true')).toBe(true);
+    picks[2]!.click(); expect(picks[2]!.getAttribute('aria-pressed')).toBe('false');
+    expect(el.querySelector('[role=status].badge')!.textContent).toBe('Kartu 2 / 3');
+    const start = el.querySelector<HTMLButtonElement>('.cards__start')!;
+    start.click(); expect(calls).toEqual(['play:1-2:suryasprout,barabiji']);
+    for (const b of Array.from(picks)) if (b.getAttribute('aria-pressed') === 'true') b.click();
+    expect(start.disabled).toBe(true);
   });
   it('router: berpindah layar, memanggil destroy, mengatur kelas app--play', () => {
     const { shell } = mkApp();
     const destroy = vi.fn();
     const mk = (cls: string) => () => ({ el: Object.assign(document.createElement('div'), { className: cls }), destroy });
-    const app = new App(shell, { title: mk('a'), stages: mk('b'), credits: mk('c'), play: mk('d') });
+    const app = new App(shell, { title: mk('a'), stages: mk('b'), cards: mk('e'), credits: mk('c'), play: mk('d') });
     app.show('title'); expect(shell.screenHost.querySelector('.a')).not.toBeNull();
     app.show('play'); expect(destroy).toHaveBeenCalledTimes(1);
     expect(shell.root.classList.contains('app--play')).toBe(true);

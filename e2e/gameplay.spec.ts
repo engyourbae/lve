@@ -4,7 +4,8 @@ test('gameplay: tanam memakai Sun, cooldown, jeda menghentikan, ulangi mereset',
   await page.goto('/lve/');
   await page.getByRole('button', { name: /Main · Adventure/ }).click();
   await page.locator('.stage-card').first().click();
-  await page.getByRole('button', { name: 'Mulai peta uji' }).click();
+  await page.getByRole('button', { name: 'Pilih kartu' }).click();
+  await page.getByRole('button', { name: 'Mulai', exact: true }).click();
   await page.getByRole('button', { name: 'Lewati' }).click();
   const sun = page.locator('.hud__sun-value');
   await expect(sun).toHaveText('150');
