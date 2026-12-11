@@ -149,5 +149,5 @@ describe('Stage 06 — efek lingkungan berbasis data', () => {
       expect(wins, e.id).toBeGreaterThanOrEqual(4);
       expect(playBot(1, { strategy: 'idle', fx: e.fx, envId: e.id }).status, e.id).toBe('lost');
     }
-  });
+  }, 120_000); // simulasi bot penuh di 7 lingkungan: lambat di CI (default 5 dtk tidak cukup)
 });
