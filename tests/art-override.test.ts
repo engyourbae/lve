@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { crc32 } from 'node:zlib';
 import { loadArtOverrides, overrideImage, overrideCount, setOverride } from '../src/game/art/overrides';
 import { renderSprite } from '../src/game/art/sprites';
@@ -10,7 +11,9 @@ import { SPRITE_SIZE } from '../src/game/data/visual';
  * Image palsu mendekode berkas fixture sungguhan: tanda tangan PNG + panjang + CRC tiap chunk harus valid
  * (seperti dekoder browser yang menolak PNG rusak lewat onerror). Kanvas palsu merekam panggilan gambar.
  */
-const DIR = new URL('./fixtures/art/', import.meta.url);
+// Path dari akar proyek (di Vitest+jsdom, import.meta.url bukan file://).
+const DIR = join(process.cwd(), 'tests', 'fixtures', 'art');
+const fixture = (name: string): string => join(DIR, name);
 
 function decodes(buf: Buffer): { w: number; h: number } | null {
   const sig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -33,7 +36,7 @@ class FakeImage {
   set src(url: string) {
     const name = url.split('art/')[1]!;
     queueMicrotask(() => {
-      const u = new URL(name, DIR);
+      const u = fixture(name);
       if (!existsSync(u)) { this.onerror?.(); return; }
       const d = decodes(readFileSync(u));
       if (!d) { this.onerror?.(); return; }
@@ -55,10 +58,17 @@ function fakeCanvas() {
   return { canvas, calls };
 }
 
+/** Di jsdom `globalThis.document` tidak bisa diganti; cukup ganti createElement('canvas') dengan kanvas palsu. */
+function useCanvas(c: { canvas: unknown }): void {
+  vi.spyOn(document, 'createElement').mockImplementation(((tag: string) => (tag === 'canvas' ? c.canvas : Document.prototype.createElement.call(document, tag))) as never);
+}
+
 describe('Sistem PNG public/art/ (Stage 06 Bagian 0.4)', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
   it('fixture: berkas nyata valid 256×256, berkas rusak ditolak dekoder', () => {
-    expect(decodes(readFileSync(new URL('plant-barabiji.png', DIR)))).toEqual({ w: 256, h: 256 });
-    expect(decodes(readFileSync(new URL('plant-rotanranger.png', DIR)))).toBeNull();
+    expect(decodes(readFileSync(fixture('plant-barabiji.png')))).toEqual({ w: 256, h: 256 });
+    expect(decodes(readFileSync(fixture('plant-rotanranger.png')))).toBeNull();
   });
 
   it('memuat yang nyata, melewati yang rusak/tidak ada tanpa galat (peringatan saja)', async () => {
@@ -76,14 +86,14 @@ describe('Sistem PNG public/art/ (Stage 06 Bagian 0.4)', () => {
 
   it('render: PNG nyata dipakai (drawImage); rusak → fallback ke gambar kode tanpa galat', () => {
     const real = fakeCanvas();
-    (globalThis as unknown as { document: unknown }).document = { createElement: () => real.canvas };
+    useCanvas(real);
     const a = renderSprite('plant', 'barabiji');
     expect(a).toBe(real.canvas);
     expect(real.calls.filter((c) => c === 'drawImage')).toHaveLength(1);
     expect(real.calls.filter((c) => c === 'fill' || c === 'stroke').length).toBe(0);
 
     const code = fakeCanvas();
-    (globalThis as unknown as { document: unknown }).document = { createElement: () => code.canvas };
+    vi.restoreAllMocks(); useCanvas(code);
     expect(() => renderSprite('plant', 'rotanranger')).not.toThrow();   // rusak → tidak terdaftar → gambar kode
     expect(code.calls.includes('drawImage')).toBe(false);
     expect(code.calls.filter((c) => c === 'fill').length).toBeGreaterThan(10);
@@ -94,12 +104,12 @@ describe('Sistem PNG public/art/ (Stage 06 Bagian 0.4)', () => {
     setOverride('npc-wakwe', img);
     try {
       for (const v of ['normal', 'happy', 'sad', 'scared'] as const) {
-        const c = fakeCanvas(); (globalThis as unknown as { document: unknown }).document = { createElement: () => c.canvas };
+        const c = fakeCanvas(); vi.restoreAllMocks(); useCanvas(c);
         renderSprite('npc', 'wakwe', v);
         expect(c.calls.filter((x) => x === 'drawImage'), v).toHaveLength(1);
       }
     } finally { setOverride('npc-wakwe', undefined); }
-    const c = fakeCanvas(); (globalThis as unknown as { document: unknown }).document = { createElement: () => c.canvas };
+    const c = fakeCanvas(); vi.restoreAllMocks(); useCanvas(c);
     renderSprite('npc', 'nia', 'happy');
     expect(c.calls.includes('drawImage')).toBe(false);
     expect(c.calls.filter((x) => x === 'fill').length).toBeGreaterThan(5);
