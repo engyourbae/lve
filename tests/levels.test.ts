@@ -64,5 +64,5 @@ describe('Level kampanye 1-1…1-7 (Stage 07)', () => {
       expect(wins, `${l.id} menang ${wins}/6`).toBeGreaterThanOrEqual(4);
       for (const seed of [1, 2, 3]) expect(playBot(seed, { strategy: 'idle', map, fx: st.env.fx, envId: st.env.id }).status, `${l.id} idle`).toBe('lost');
     }
-  });
+  }, 120_000); // bot di 7 level: hampir 5 dtk di CI, beri batas waktu longgar
 });
