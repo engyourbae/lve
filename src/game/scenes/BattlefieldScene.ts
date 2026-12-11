@@ -32,7 +32,7 @@ export class BattlefieldScene extends Phaser.Scene {
   private veil?: Phaser.GameObjects.Image;
   private weather?: WeatherSystem;
   private ripples?: RippleSystem;
-  private lights?: LightPools;
+  private lightPools?: LightPools;
   private porch?: PorchView;
   private firstBuild = true;
   private world!: WorldView;
@@ -79,7 +79,7 @@ export class BattlefieldScene extends Phaser.Scene {
     this.veil?.destroy(); this.veil = undefined;
     this.weather?.destroy(); this.weather = undefined;
     this.ripples?.destroy(); this.ripples = undefined;
-    this.lights?.destroy(); this.lights = undefined;
+    this.lightPools?.destroy(); this.lightPools = undefined;
     this.porch?.destroy(); this.porch = undefined;
     this.ghost?.destroy(); this.ghost = undefined;
   }
@@ -113,7 +113,7 @@ export class BattlefieldScene extends Phaser.Scene {
     if (env.fx.fog) this.veil = this.add.image(l.x0, l.y0, 'fx:fogveil').setOrigin(0, 0).setDisplaySize(l.boardW, l.boardH).setDepth(8.4).setAlpha(0.85);
     this.weather = new WeatherSystem(this, env.weather, l, env.ambience.leaves);
     this.ripples = new RippleSystem(this, l, puddleCells(env.id, env.fx.puddles, l.rows, l.cols), env.weather === 'rain');
-    this.lights = new LightPools(this, l, env.ambience.dim >= 0.1 || !!env.fx.fog);
+    this.lightPools = new LightPools(this, l, env.ambience.dim >= 0.1 || !!env.fx.fog);
     this.porch = new PorchView(this, l, this.clock);
     if (new URLSearchParams(location.search).has('qa')) { // pengait QA (hanya dengan ?qa=…): bukti reduced motion & FPS di e2e
       (window as unknown as { __lveQa?: unknown }).__lveQa = {
@@ -207,7 +207,7 @@ export class BattlefieldScene extends Phaser.Scene {
       for (const c of this.clouds) { c.x += dt * 0.006 * (c.scaleX * 2); if (c.x > this.layout.width + 100) c.x = -100; }
       for (const c of this.shadows) { c.x += dt * 0.008 * (c.scaleX / 2.6); if (c.x > this.layout.x0 + this.layout.boardW + 120) c.x = this.layout.x0 - 120; }
     }
-    this.lights?.update(this.session.sim, this.clock, policy);
+    this.lightPools?.update(this.session.sim, this.clock, policy);
     this.porch?.update(this.clock, dt, policy, st.paused);
     this.world.sync(this.clock, dt, this.flags, st.paused);
     this.fx.update(st.paused ? 0 : dt);
