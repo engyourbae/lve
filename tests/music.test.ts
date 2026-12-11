@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { MusicEngine, MUSIC_IDS, TRACKS, buildPattern, loopSeconds, stepSeconds, musicGain, degreeToMidi, LOOP_STEPS, DUCK, FADE_SECONDS, type MusicId } from '../src/game/audio/music';
 import { SFX_IDS } from '../src/game/audio/sfx';
 import { ENVIRONMENTS } from '../src/game/data/stages';
@@ -20,7 +21,7 @@ const mk = () => { Ctx.made = []; Ctx.started = 0; let cb: (() => void) | null =
 describe('Musik latar prosedural (Stage 07 Bagian A)', () => {
   it('ada 7 lagu: satu per lingkungan Stage 06 + satu untuk arena bos; kunci = manifest (satu daftar)', () => {
     expect([...MUSIC_IDS]).toEqual(['halaman', 'belakang', 'tanahbasah', 'malam', 'kabut', 'hujan', 'boss']);
-    const manifest = JSON.parse(readFileSync(new URL('../public/audio/manifest.json', import.meta.url), 'utf8'));
+    const manifest = JSON.parse(readFileSync(join(process.cwd(), 'public', 'audio', 'manifest.json'), 'utf8'));
     expect(Object.keys(manifest.music).sort()).toEqual([...MUSIC_IDS].sort());
     for (const id of SFX_IDS) expect(Object.keys(manifest.sfx), id).toContain(id);
     for (const env of ENVIRONMENTS) expect(MUSIC_IDS.includes((env.bossArena ? 'boss' : env.id) as MusicId), env.id).toBe(true);
