@@ -1,6 +1,7 @@
 import './styles/main.css';
 import './styles/stage06.css';
 import './styles/stage07.css';
+import './styles/stage08.css';
 import { buildShell } from './app/shell';
 import { installGlobalErrorHandlers, showFatalError } from './app/fallback';
 import { registerServiceWorker } from './app/pwa';

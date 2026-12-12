@@ -1,6 +1,9 @@
 import { LEVELS, starsFor } from '../game/data/levels';
 import { STAGES } from '../game/data/stages';
 import { betterScore, type SurvivalScore } from '../game/data/survival';
+import { PLANTS, type PlantId } from '../game/data/plants';
+import { ZOMBIES, type ZombieId } from '../game/data/zombies';
+import { seenKey } from '../game/data/tips';
 
 /* Skema progres TETAP versi 1: level disimpan per id ('1-1', '2-3', ...). Id bab 2 baru dikenali `parseProgress`
    karena diturunkan dari LEVELS, sehingga simpanan lama dari Stage 07 terbaca apa adanya (tanpa migrasi). */
@@ -11,13 +14,18 @@ export const PROGRESS_KEY = 'lve.progress.v1';
 
 export type Stars = 0 | 1 | 2 | 3;
 /** `survival` (opsional, ditambahkan Stage 08): rekor per id lingkungan ('s1'…). Simpanan lama tanpa kunci ini tetap sah. */
-export interface Progress { v: 1; levels: Record<string, { stars: Stars; best?: number }>; survival?: Record<string, SurvivalScore> }
+export interface Progress {
+  v: 1; levels: Record<string, { stars: Stars; best?: number }>; survival?: Record<string, SurvivalScore>;
+  /** Opsional (Stage 08 Bagian C): hal yang sudah dikenalkan/ditampilkan ('plant:id', 'zombie:id', 'level:id'). Simpanan lama tanpa kunci ini tetap sah. */
+  seen?: string[];
+}
 export type LevelStatus = 'locked' | 'open' | 'done';
 
 export const freshProgress = (): Progress => ({ v: 1, levels: {} });
 
 const ids = new Set(LEVELS.map((l) => l.id));
 const stageIds = new Set(STAGES.map((s) => s.id));
+const seenIds = new Set<string>([...PLANTS.map((p) => seenKey.plant(p.id)), ...ZOMBIES.map((z) => seenKey.zombie(z.id)), ...LEVELS.map((l) => seenKey.level(l.id))]);
 
 /** Validasi ketat: data rusak/aneh → progres baru (tanpa melempar). Bintang di luar 1..3 dan id tak dikenal dibuang. */
 export function parseProgress(raw: unknown): Progress {
@@ -44,6 +52,11 @@ export function parseProgress(raw: unknown): Progress {
       rec[id] = { waves, kills };
     }
     if (Object.keys(rec).length) out.survival = rec;
+  }
+  const seen = (raw as { seen?: unknown }).seen;
+  if (Array.isArray(seen)) {
+    const ok = [...new Set(seen.filter((k): k is string => typeof k === 'string' && seenIds.has(k)))];
+    if (ok.length) out.seen = ok;
   }
   return out;
 }
@@ -83,6 +96,32 @@ export function recordSurvival(p: Progress, stageId: string, score: SurvivalScor
   return { progress: { ...p, survival: { ...p.survival, [stageId]: next } }, record: true };
 }
 
+export const hasSeen = (p: Progress, key: string): boolean => !!p.seen?.includes(key);
+
+/** Tandai beberapa kunci sebagai sudah dilihat. Mengembalikan objek yang sama bila tidak ada yang berubah. */
+export function markSeen(p: Progress, keys: readonly string[]): Progress {
+  const fresh = [...new Set(keys)].filter((k) => seenIds.has(k) && !hasSeen(p, k));
+  return fresh.length ? { ...p, seen: [...(p.seen ?? []), ...fresh] } : p;
+}
+
+/** Tanaman yang sudah terbuka di progres: gabungan kartu level kampanye yang tidak terkunci (urutan sama dengan daftar tanaman). */
+export function unlockedPlants(p: Progress): PlantId[] {
+  const open = new Set<PlantId>(LEVELS.filter((l) => statusOf(p, l.id) !== 'locked').flatMap((l) => l.available));
+  return PLANTS.map((x) => x.id).filter((id) => open.has(id));
+}
+
+/** Zombie yang sudah dikenal: diperkenalkan di level yang terbuka, atau muncul di jadwal level yang sudah selesai. */
+export function knownZombies(p: Progress): ZombieId[] {
+  const known = new Set<ZombieId>();
+  for (const l of LEVELS) {
+    const st = statusOf(p, l.id);
+    if (st === 'locked') continue;
+    for (const z of l.newZombies) known.add(z);
+    if (st === 'done') for (const w of l.waves) for (const sp of w.spawns) known.add(sp.zid);
+  }
+  return ZOMBIES.map((x) => x.id).filter((id) => known.has(id));
+}
+
 /** Status level kampanye 'locked' untuk id tertentu (dipakai Survival untuk menentukan lingkungan terbuka). */
 export const isLevelLocked = (p: Progress) => (id: string): boolean => statusOf(p, id) === 'locked';
 
@@ -100,6 +139,12 @@ export class ProgressStore {
     const r = recordSurvival(this.p, stageId, score);
     if (r.record) { this.p = r.progress; writeJson(this.kv, PROGRESS_KEY, this.p); }
     return r.record;
+  }
+  hasSeen(key: string): boolean { return hasSeen(this.p, key); }
+  /** Tandai dilihat dan simpan (aman bila penyimpanan rusak). */
+  see(keys: readonly string[]): void {
+    const next = markSeen(this.p, keys);
+    if (next !== this.p) { this.p = next; writeJson(this.kv, PROGRESS_KEY, this.p); }
   }
   reset(): void { this.p = freshProgress(); writeJson(this.kv, PROGRESS_KEY, this.p); }
 }

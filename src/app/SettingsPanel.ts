@@ -152,7 +152,7 @@ export class SettingsPanel {
     fs.type = 'button';
     fs.className = 'btn';
     const canFs = typeof d.documentElement.requestFullscreen === 'function' && d.fullscreenEnabled !== false;
-    fs.textContent = canFs ? 'Alihkan' : 'Tidak didukung';
+    fs.textContent = canFs ? 'Nyalakan/matikan' : 'Tidak didukung';
     fs.disabled = !canFs;
     fs.addEventListener('click', () => {
       if (d.fullscreenElement) void d.exitFullscreen?.();

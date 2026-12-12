@@ -204,3 +204,32 @@ Bagian 0 dan A dinyatakan selesai oleh pemilik; hanya Bagian B yang dikerjakan (
 - Balance hanya diuji bot sederhana; stel `SURVIVAL` setelah Anda memainkannya di HP. Layar kalah Survival di 844×350 belum dilihat (dialog menggulir di dalam badan, tombol di footer).
 - FPS pada gelombang akhir (zombie sangat banyak), musik/suara di perangkat: belum diukur. Entitas zombie di sim tidak dibatasi; kesulitan tinggi (>gelombang 25) tidak dites untuk performa di HP.
 - Bagian C (polish) belum dikerjakan.
+
+
+## Stage 08 — Bagian C: polish (2026-12-12)
+Bagian 0, A, dan B dinyatakan selesai oleh pemilik; hanya Bagian C yang dikerjakan. Alat asli (Phaser 4.2.1, Vite, Vitest, Playwright; Chromium 1243 lewat `LVE_CHROME_EXE`) tersedia dan dijalankan.
+
+**Dikerjakan:**
+- **C1 Peta level.** Level yang baru terbuka (belum pernah tampil di peta) mendapat pita "Baru" + animasi pop dan cincin berdenyut 3 kali (`.stage-card.is-new`); animasi mati oleh aturan reduced motion yang sudah ada (pita tetap tampil, diuji e2e: `animationName` = `none`). Sekali tampil langsung ditandai dilihat, jadi tidak berulang. Level terbuka digulir ke tengah di landscape pendek. Komentar Wak We per progres (`src/game/data/wakwe.ts`, murni dan diuji): belum main, tengah bab 1, bintang kurang, bab 1 selesai, tengah bab 2, semua selesai (3 bintang / belum), maksimal 110 karakter.
+- **C2 Pengenalan tanaman/zombie baru.** `src/game/data/tips.ts` (tip per tanaman dan zombie; angka dijaga tes terhadap `combat.ts`) + `src/app/ui/intro.ts`. Muncul di layar pilih kartu saat menekan Mulai, jadi **papan belum ada dan tidak ada yang tertutup**; satu kartu per langkah (Lewati / Kembali / Lanjut), sekali saja per item (tersimpan), Escape membatalkan tanpa menandai. Level 1-1 dilewati (sudah ada "Cara Bermain"), bab 2 dan Survival tidak mengenalkan apa pun.
+- **C3 Teks dan aria.** Tutorial: "kartu di bawah / angka 1–3" → "bar kiri atas / angka 1–8" (kartu memang di kiri atas, maksimal 8). Panel Pemain Lokal: "Tanaman terbuka" kini dari progres (sebelumnya selalu menghitung level terdepan), tambah rekor Survival, kalimat penyimpanan dirapikan. Kredit: kata "Stage 02" dihapus. Overlay putar HP, tombol layar penuh ("Nyalakan/matikan"), alt potret NPC berbahasa Indonesia (tenang/senang/kaget/sedih; sebelumnya "calm"). Pilih kartu: petunjuk "Kartu penuh (N)". Layar baru: komentar Wak We berlabel dan potretnya dekoratif; dialog pengenalan `aria-labelledby` + status "Kenalan X dari Y"; bagian ensiklopedia `aria-labelledby`, gambar dekoratif.
+- **C4 Ensiklopedia sesuai progres.** Hanya tanaman terbuka, zombie dikenal, dan lingkungan terbuka yang tampil, dengan hitungan "X dari Y" dan tanpa menyebut nama yang masih terkunci. Bagian Zombie baru (sebelumnya ensiklopedia hanya memuat tanaman): HP, gigitan, kemampuan, kelemahan. Aturan: tanaman = kartu level kampanye yang tidak terkunci; zombie = yang diperkenalkan level terbuka atau muncul di jadwal level selesai; lingkungan = yang dipakai level terbuka.
+- **Progres:** skema **tetap v1**; kunci opsional baru `seen` (daftar `plant:/zombie:/level:`), divalidasi ketat (id tak dikenal dan duplikat dibuang), simpanan lama terbaca utuh, aman bila penyimpanan rusak. Tidak ada perubahan balance.
+
+**Hasil yang dijalankan (sandbox ini):**
+| Langkah | Hasil |
+|---|---|
+| typecheck (`tsc -b --force`) | lulus |
+| `npm test` | 23 berkas, 285 tes lulus (baru: `tests/polish.test.ts` 17 tes) |
+| `npm run build` | lulus |
+| e2e semua proyek | **41 lulus** (baru: `e2e/stage08-polish.spec.ts` 6 tes, 844×350) |
+
+**Screenshot asli 844×350:** `docs/qa-screenshots/stage08c-peta-level-baru.png`, `stage08c-kenalan.png`, `stage08c-ensiklopedia-awal.png`; `stage08-*.png` diperbarui (peta kini memuat komentar Wak We) dan layar Survival (`stage08-survival-*.png`) kini ada.
+
+**BELUM diuji / catatan jujur:**
+- Semua dari renderer perangkat lunak; tidak ada uji di HP sungguhan (sentuhan, kenyamanan teks kecil di jendela 844×350, FPS, suara).
+- Ensiklopedia di 844×350 hanya menyisakan ±100 px area gulir (dialog + tombol Tutup 48px); bisa digulir tetapi terasa sempit, perlu penilaian di HP.
+- Pengenalan memakai dialog di layar pilih kartu, bukan kartu mengambang di papan; ini disengaja agar tidak menutup papan. Jika ingin tip kontekstual di dalam permainan, itu perubahan terpisah.
+- Level pertama kali muncul tidak otomatis menandai "Baru" untuk level yang dimuat dari simpanan lama (level terbuka yang belum pernah tampil di peta akan bertanda "Baru" sekali).
+- `e2e/helpers06.ts` kini mengisi `seen` penuh pada `unlockAll` agar dialog pengenalan/animasi tidak mengganggu uji lain.
+- Berkas Survival B yang masih tertunda dari log sebelumnya sudah ada; Challenge tetap "Segera" (di luar Stage 08).

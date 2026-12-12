@@ -1,5 +1,6 @@
-import { PLANT_COMBAT_BY_ID } from './combat';
+import { PLANT_COMBAT_BY_ID, ZOMBIE_COMBAT_BY_ID } from './combat';
 import type { PlantId } from './plants';
+import type { ZombieId } from './zombies';
 
 export const PLANT_COUNTER: Record<PlantId, string> = {
   suryasprout: 'Rapuh dan tidak menyerang; lindungi di lajur belakang.',
@@ -26,4 +27,27 @@ export function plantStats(id: PlantId): string {
   if (d.kind === 'shooter') return `${hp}, damage ${d.damage} tiap ${d.interval} dtk, jangkauan satu lajur`;
   if (d.kind === 'strike') return `${hp}, damage ${d.damage} tiap ${d.interval} dtk, jangkauan ${d.range} petak${d.ult ? `, ultimate ${d.ult.damage} tiap ${d.ult.every} dtk` : ''}`;
   return hp;
+}
+
+const ABILITY_TEXT = (id: ZombieId): string => {
+  const a = ZOMBIE_COMBAT_BY_ID.get(id)?.ability;
+  if (!a) return '';
+  switch (a.kind) {
+    case 'shield': return `perisai ${a.hp} HP (menahan tembakan lurus)`;
+    case 'armor': return `armor ${a.hp} HP`;
+    case 'summon': return `memanggil zombie tiap ${a.every} dtk (maks ${a.max})`;
+    case 'switch': return 'pindah lajur saat mendekat';
+    case 'burrow': return 'menggali melewati pertahanan';
+    case 'ranged': return `melempar batu ${a.damage} damage tiap ${a.every} dtk, jangkauan ${a.range} petak`;
+    case 'aura': return `aura ${a.range} petak: zombie di dekatnya lebih cepat`;
+    case 'rage': return `mengamuk di bawah ${Math.round(a.below * 100)}% HP`;
+    case 'slam': return `menghentak ${a.damage} damage tiap ${a.every} dtk, lalu terdiam ${a.stun} dtk`;
+  }
+};
+
+/** Ringkasan angka zombie untuk ensiklopedia, diturunkan dari data tempur. */
+export function zombieStats(id: ZombieId): string {
+  const d = ZOMBIE_COMBAT_BY_ID.get(id)!;
+  const ab = ABILITY_TEXT(id);
+  return `HP ${d.hp}, gigitan ${d.biteDamage} damage${ab ? `, ${ab}` : ''}`;
 }

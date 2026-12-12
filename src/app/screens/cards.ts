@@ -6,6 +6,8 @@ import { plantCost } from '../../game/data/combat';
 import { spriteDataUrl } from '../../game/art/sprites';
 import type { AppCtx, ScreenInstance } from '../router';
 import { button, h, img } from '../ui/dom';
+import { openIntro } from '../ui/intro';
+import { introItems } from '../../game/data/tips';
 
 /** Layar pilih kartu sebelum level mulai. Target sentuh ≥ 56px; muat di landscape pendek (844×350). */
 export function cardsScreen(ctx: AppCtx, level: LevelDef): ScreenInstance {
@@ -15,7 +17,13 @@ export function cardsScreen(ctx: AppCtx, level: LevelDef): ScreenInstance {
   const back = button(survival ? '← Survival' : '← Peta', () => ctx.go(survival ? 'survival' : 'stages'));
   const counter = h('span', { class: 'badge', role: 'status', 'aria-live': 'polite' });
   const hint = h('p', { class: 'settings__note cards__hint', role: 'status' });
-  const start = button('Mulai', () => ctx.play({ level, stage, map: survival ? survivalMap(level, [...picked]) : mapFor(level, [...picked]) }), 'btn--primary cards__start');
+  const begin = (): void => ctx.play({ level, stage, map: survival ? survivalMap(level, [...picked]) : mapFor(level, [...picked]) });
+  // Tanaman/zombie baru dikenalkan sekali, di layar ini (papan belum ada), lalu tidak muncul lagi.
+  const start = button('Mulai', () => {
+    const items = introItems(level, (k) => ctx.shell.progress.hasSeen(k));
+    if (!items.length) { begin(); return; }
+    openIntro(items, () => { ctx.shell.progress.see(items.map((it) => it.key)); begin(); });
+  }, 'btn--primary cards__start');
   const grid = h('div', { class: 'cards-grid', role: 'group', 'aria-label': 'Kartu tanaman' });
   const buttons = new Map<PlantId, HTMLButtonElement>();
 
@@ -28,7 +36,7 @@ export function cardsScreen(ctx: AppCtx, level: LevelDef): ScreenInstance {
       b.classList.toggle('is-full', full); b.setAttribute('aria-disabled', String(full));
     }
     const needSun = !picked.has('suryasprout');
-    hint.textContent = picked.size === 0 ? 'Pilih minimal satu kartu.' : needSun ? 'Tanpa SuryaSprout, Sun hanya dari langit dan awal level.' : 'Ketuk kartu untuk memilih atau melepas.';
+    hint.textContent = picked.size === 0 ? 'Pilih minimal satu kartu.' : picked.size >= level.maxCards ? `Kartu penuh (${level.maxCards}). Ketuk kartu terpilih untuk melepasnya.` : needSun ? 'Tanpa SuryaSprout, Sun hanya dari langit dan awal level.' : 'Ketuk kartu untuk memilih atau melepas.';
     (start as HTMLButtonElement).disabled = picked.size === 0;
   };
 

@@ -5,19 +5,22 @@ import type { AppCtx, ScreenInstance } from '../router';
 import { button, h, img } from '../ui/dom';
 import { openEncyclopedia } from '../ui/encyclopedia';
 import { LEVELS } from '../../game/data/levels';
-import { freshProgress, totalStars, type Progress } from '../progress';
+import { freshProgress, totalStars, unlockedPlants, type Progress } from '../progress';
+import { STAGES } from '../../game/data/stages';
 import { openDialog } from '../ui/dialog';
 
 export function playerPanel(progress: Progress = freshProgress()): void {
   const dl = h('dl', { class: 'stat-grid' });
   const done = LEVELS.filter((l) => progress.levels[l.id]);
-  const frontier = LEVELS[Math.min(done.length, LEVELS.length - 1)]!;
-  for (const [k, v] of [['Level selesai', `${done.length} dari ${LEVELS.length}`], ['Bintang', `${totalStars(progress)} dari ${LEVELS.length * 3}`], ['Tanaman terbuka', `${frontier.available.length} dari 10`]] as const) dl.append(h('dt', {}, k), h('dd', {}, v));
+  const records = STAGES.map((s) => progress.survival?.[s.id]).filter((r): r is NonNullable<typeof r> => !!r);
+  const bestWave = records.reduce((n, r) => Math.max(n, r.waves), 0);
+  const rows: [string, string][] = [['Level selesai', `${done.length} dari ${LEVELS.length}`], ['Bintang', `${totalStars(progress)} dari ${LEVELS.length * 3}`], ['Tanaman terbuka', `${unlockedPlants(progress).length} dari 10`], ['Rekor Survival', records.length ? `gelombang ${bestWave}` : 'belum ada']];
+  for (const [k, v] of rows) dl.append(h('dt', {}, k), h('dd', {}, v));
   openDialog({
     title: 'Pemain Lokal',
     body: h('div', { class: 'dialog__body', style: 'padding:0' },
       h('div', { class: 'step-art' }, img(spriteDataUrl('plant', 'lutio'), "Luti'o")),
-      h('p', {}, 'Tanpa akun dan tanpa profil. Progres hanya akan disimpan di perangkat ini.'),
+      h('p', {}, 'Tanpa akun dan tanpa profil. Progresmu tersimpan di perangkat ini.'),
       dl,
       h('p', { class: 'settings__note' }, 'Progres tersimpan otomatis di browser ini. Jika penyimpanan browser dimatikan, progres hilang saat halaman ditutup.')),
     actions: [{ label: 'Tutup', kind: 'primary', autofocus: true }]
@@ -35,7 +38,7 @@ export function titleScreen(ctx: AppCtx): ScreenInstance {
     first,
     menuItem('Survival', () => ctx.go('survival')),
     menuItem('Challenge', () => undefined, { soon: 'Segera' }),
-    menuItem('Ensiklopedia', () => { openEncyclopedia(() => undefined); }),
+    menuItem('Ensiklopedia', () => { openEncyclopedia(ctx.shell.progress.get(), () => undefined); }),
     menuItem('Pemain Lokal', () => playerPanel(ctx.shell.progress.get())),
     menuItem('Pengaturan', () => ctx.shell.settings.open()),
     menuItem('Kredit', () => ctx.go('credits')));

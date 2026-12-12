@@ -2,12 +2,13 @@ import { NPCS, NPC_BY_ID, type NpcId, type NpcMood } from '../../game/data/npcs'
 import { spriteDataUrl, type SpriteVariant } from '../../game/art/sprites';
 import { h, img } from './dom';
 
+const MOOD_ID: Record<NpcMood, string> = { calm: 'tenang', happy: 'senang', scared: 'kaget', sad: 'sedih' };
 const variantFor = (m: NpcMood): SpriteVariant => (m === 'calm' ? 'normal' : m);
 
 /** Potret NPC (ilustrasi dekoratif) dengan ekspresi tertentu. */
 export function npcPortrait(id: NpcId, mood: NpcMood): HTMLImageElement {
   const d = NPC_BY_ID.get(id)!;
-  const el = img(spriteDataUrl('npc', id, variantFor(mood)), `${d.name} (${mood})`);
+  const el = img(spriteDataUrl('npc', id, variantFor(mood)), `${d.name} (${MOOD_ID[mood]})`);
   el.dataset.npc = id; el.dataset.mood = mood;
   return el;
 }

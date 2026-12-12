@@ -8,6 +8,8 @@ import { button, h, img } from '../ui/dom';
 import { openDialog } from '../ui/dialog';
 import { npcPortrait } from '../ui/npcView';
 import { chapterStats, statusOf, totalStars, type Progress } from '../progress';
+import { seenKey } from '../../game/data/tips';
+import { wakweMapComment } from '../../game/data/wakwe';
 
 /** Semua jenis zombie di jadwal level (urutan kemunculan pertama). */
 function waveZombies(lv: LevelDef): string[] {
@@ -49,6 +51,8 @@ export function stagesScreen(ctx: AppCtx): ScreenInstance {
   const back = button('← Menu', () => ctx.go('title'));
   const chapters = h('div', { class: 'chapters' });
   let firstOpen: HTMLElement | null = null;
+  /** Level yang baru terbuka (belum pernah tampil di peta): diberi pita "Baru" dan animasi pop (mati saat reduced motion). */
+  const fresh: string[] = [];
   for (const ch of CHAPTERS) {
     const cs = chapterStats(progress, ch.n);
     const grid = h('div', { class: 'stage-grid level-map', 'data-chapter': String(ch.n) });
@@ -62,8 +66,10 @@ export function stagesScreen(ctx: AppCtx): ScreenInstance {
         h('p', { class: 'stage-card__env' }, st.name),
         status === 'locked' ? h('p', {}, lockHint(lv)) : h('p', { class: 'stage-card__wakwe' }, `Wak We: “${lv.wakwe}”`),
         h('p', { class: `stars stars--${stars}`, role: 'img', 'aria-label': `${stars} dari 3 bintang` }, starText(stars)));
-      const label = `Level ${lv.id} ${lv.name}, ${st.name}. ${status === 'locked' ? 'Terkunci' : status === 'done' ? `Selesai, ${stars} bintang` : 'Terbuka'}`;
-      const card = h('button', { type: 'button', class: `stage-card stage-card--${status}`, 'data-level': lv.id, 'data-status': status, 'aria-label': label,
+      const isNew = status === 'open' && !ctx.shell.progress.hasSeen(seenKey.level(lv.id));
+      if (isNew) { fresh.push(seenKey.level(lv.id)); art.append(h('span', { class: 'stage-card__new', 'aria-hidden': 'true' }, 'Baru')); }
+      const label = `Level ${lv.id} ${lv.name}, ${st.name}. ${status === 'locked' ? 'Terkunci' : status === 'done' ? `Selesai, ${stars} bintang` : isNew ? 'Terbuka, baru' : 'Terbuka'}`;
+      const card = h('button', { type: 'button', class: `stage-card stage-card--${status}${isNew ? ' is-new' : ''}`, 'data-level': lv.id, 'data-status': status, 'aria-label': label,
         ...(status === 'locked' ? { 'aria-disabled': 'true', disabled: true } : {}),
         onClick: (() => { if (status !== 'locked') briefing(lv, () => ctx.pick(lv)); }) as EventListener }, art, body);
       if (status === 'open' && !firstOpen) firstOpen = card;
@@ -76,8 +82,18 @@ export function stagesScreen(ctx: AppCtx): ScreenInstance {
         h('p', { class: 'chapter__blurb' }, ch.blurb)),
       grid));
   }
+  const portrait = npcPortrait('wakwe', 'calm'); portrait.alt = ''; portrait.setAttribute('aria-hidden', 'true');
+  const say = h('div', { class: 'wakwe-say', 'aria-label': 'Komentar Wak We' }, portrait, h('p', {}, h('b', {}, 'Wak We: '), `“${wakweMapComment(progress.levels)}”`));
   const el = h('section', { class: 'page', 'aria-labelledby': 'stages-h' },
     h('div', { class: 'page__head' }, back, h('h2', { id: 'stages-h' }, 'Peta Level'), h('span', { class: 'badge' }, `★ ${totalStars(progress)} / ${LEVELS.length * 3}`)),
-    chapters);
-  return { el, focus: () => (firstOpen ?? back).focus() };
+    say, chapters);
+  // Tandai sudah tampil agar animasi hanya berjalan sekali per level.
+  if (fresh.length) ctx.shell.progress.see(fresh);
+  return { el, focus: () => {
+    const target = firstOpen ?? back;
+    target.focus();
+    // landscape pendek: peta menggulir horizontal, jadi bawa level terbuka ke tengah layar (tanpa animasi gulir bila reduced motion)
+    const reduced = document.documentElement.dataset.reducedMotion === 'true';
+    if (firstOpen && typeof firstOpen.scrollIntoView === 'function') firstOpen.scrollIntoView({ block: 'nearest', inline: 'center', behavior: reduced ? 'auto' : 'smooth' });
+  } };
 }

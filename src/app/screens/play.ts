@@ -24,7 +24,7 @@ let tutorialSeen = false;
 
 const TUTORIAL = [
   { art: 'suryasprout', title: 'Kumpulkan Sun', text: 'Sun jatuh dari langit dan dihasilkan SuryaSprout. Ketuk atau klik Sun untuk mengambilnya (atau tekan S untuk mengambil semuanya). Sun yang dibiarkan akan menghilang.' },
-  { art: 'barabiji', title: 'Pilih kartu & tanam', text: 'Sentuh kartu di bawah atau tekan angka 1–3, lalu pilih petak. Hijau = boleh ditanam, merah = terisi. Setiap kartu punya harga Sun dan cooldown.' },
+  { art: 'barabiji', title: 'Pilih kartu & tanam', text: 'Sentuh kartu di bar kiri atas atau tekan angka 1–8, lalu pilih petak. Hijau = boleh ditanam, merah = terisi. Setiap kartu punya harga Sun dan cooldown.' },
   { art: 'abdul', title: 'Zombie datang dari kanan', text: 'Zombie berjalan di lajurnya menuju rumah Wak We. Penembak hanya menembak lajurnya sendiri; zombie memakan tanaman yang menghalangi.' },
   { art: 'pakuperisai', title: 'Gerobak pengaman & sekop', text: 'Tiap lajur punya satu gerobak pengaman di rumah: sekali pakai, menyapu bersih lajur itu. Jika zombie lolos tanpa gerobak, kamu kalah. Tombol Cabut (X) mengembalikan 50% Sun.' }
 ] as const;
@@ -191,7 +191,7 @@ export function playScreen(ctx: AppCtx, run: PlayRun): ScreenInstance {
   const bookBtn = button('', () => {
     const wasPaused = session.state.paused;
     session.setPaused(true);
-    track(openEncyclopedia(() => { dialog = null; if (!wasPaused) session.setPaused(false); syncHud(); }));
+    track(openEncyclopedia(ctx.shell.progress.get(), () => { dialog = null; if (!wasPaused) session.setPaused(false); syncHud(); }));
   }, 'btn--tool btn--book', { 'aria-label': 'Ensiklopedia', title: 'Ensiklopedia' });
   bookBtn.append(h('span', { class: 'ico ico--book', 'aria-hidden': 'true' }));
   const muteBtn = button('', () => { store.set('muted', !store.get().muted); syncMute(); }, 'btn--tool btn--mute', { 'aria-label': 'Bisukan suara', 'aria-pressed': String(store.get().muted), title: 'Bisukan / nyalakan suara' });

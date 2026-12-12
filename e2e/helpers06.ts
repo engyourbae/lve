@@ -20,7 +20,13 @@ export async function unlockAll(page: Page, chapters: 1 | 2 = 1): Promise<void> 
     for (let i = 1; i <= 7; i++) levels[`1-${i}`] = { stars: 3 };
     // chapters = 2 → bab 2 juga terbuka (2-1…2-6 selesai, jadi 2-7 terbuka)
     if (ch === 2) for (let i = 1; i <= 6; i++) levels[`2-${i}`] = { stars: 2 };
-    if (!localStorage.getItem('lve.progress.v1')) localStorage.setItem('lve.progress.v1', JSON.stringify({ v: 1, levels }));
+    // seen: semua pengenalan dan penanda "level baru" dianggap sudah dilihat, supaya dialog Kenalan Dulu dan animasi peta tidak mengganggu uji lain
+    const plants = ['suryasprout', 'barabiji', 'pakuperisai', 'embunmadu', 'akarjerat', 'petirpandan', 'meriamnangka', 'kabutmelati', 'rotanranger', 'lutio'];
+    const zombies = ['abdul', 'udin', 'budi', 'joko', 'siti', 'roni', 'dedi', 'agus', 'tono', 'pakrt', 'bangjago', 'boskampung'];
+    const lv: string[] = [];
+    for (const c of [1, 2]) for (let i = 1; i <= 7; i++) lv.push(`level:${c}-${i}`);
+    const seen = [...plants.map((x) => `plant:${x}`), ...zombies.map((x) => `zombie:${x}`), ...lv];
+    if (!localStorage.getItem('lve.progress.v1')) localStorage.setItem('lve.progress.v1', JSON.stringify({ v: 1, levels, seen }));
   }, chapters);
 }
 

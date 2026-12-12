@@ -160,7 +160,9 @@ describe('layar', () => {
     picks[2]!.click(); expect(picks[2]!.getAttribute('aria-pressed')).toBe('false');
     expect(el.querySelector('[role=status].badge')!.textContent).toBe('Kartu 2 / 3');
     const start = el.querySelector<HTMLButtonElement>('.cards__start')!;
-    start.click(); expect(calls).toEqual(['play:1-2:suryasprout,barabiji']);
+    start.click(); expect(calls).toEqual([]);   // pengenalan PakuPerisai/Udin muncul dulu (lihat polish.test.ts)
+    (Array.from(document.querySelectorAll('.dialog__actions button')).find((b) => b.textContent === 'Lewati') as HTMLElement).click();
+    expect(calls).toEqual(['play:1-2:suryasprout,barabiji']);
     for (const b of Array.from(picks)) if (b.getAttribute('aria-pressed') === 'true') b.click();
     expect(start.disabled).toBe(true);
   });

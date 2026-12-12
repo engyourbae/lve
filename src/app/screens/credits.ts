@@ -10,7 +10,7 @@ export function creditsScreen(ctx: AppCtx): ScreenInstance {
     h('dt', {}, 'Pemilik rumah'), h('dd', {}, 'Wak We'),
     h('dt', {}, 'Penjaga utama'), h('dd', {}, "Luti'o"),
     h('dt', {}, 'Mesin'), h('dd', {}, 'Phaser, Vite, TypeScript'),
-    h('dt', {}, 'Seni'), h('dd', {}, 'Gambar prosedural orisinal LvE (Stage 02); ilustrasi final menyusul'),
+    h('dt', {}, 'Seni'), h('dd', {}, 'Gambar orisinal LvE yang dibuat dari kode; ilustrasi final menyusul'),
     h('dt', {}, 'Situs'), h('dd', {}, APP_INFO.productionUrl));
   const el = h('section', { class: 'page', 'aria-labelledby': 'credits-h' },
     h('div', { class: 'page__head' }, back, h('h2', { id: 'credits-h' }, 'Kredit')),

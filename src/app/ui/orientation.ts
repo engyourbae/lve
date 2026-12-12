@@ -7,7 +7,7 @@ type Lockable = ScreenOrientation & { lock?: (o: 'landscape') => Promise<void> }
 export function guardOrientation(root: HTMLElement, session: GameSession): () => void {
   const portrait = window.matchMedia?.('(orientation: portrait) and (pointer: coarse)');
   if (!portrait) return () => {};
-  const overlay = h('div', { class: 'rotate', role: 'alert' }, h('span', { class: 'rotate__icon', 'aria-hidden': 'true' }, '📱↻'), h('p', {}, 'Putar HP kamu'));
+  const overlay = h('div', { class: 'rotate', role: 'alert' }, h('span', { class: 'rotate__icon', 'aria-hidden': 'true' }, '📱↻'), h('p', {}, 'Putar HP-mu ke mode lanskap'));
   let pausedByUs = false;
   // Dialog lain bisa melanjutkan game saat masih portrait, jadi diperiksa ulang tiap perubahan.
   const hold = () => {
