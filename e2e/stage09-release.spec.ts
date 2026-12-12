@@ -65,7 +65,7 @@ test('Reset progres: konfirmasi wajib; batal/Escape tidak menghapus; konfirmasi 
   await page.getByRole('button', { name: 'Reset progres' }).click();
   await page.getByRole('button', { name: 'Ya, hapus progres' }).click();
   await expect(page.getByRole('button', { name: /Main · Adventure/ })).toBeVisible();
-  await expect(page.locator('.toast--global')).toContainText('Progres direset');
+  await expect(page.locator('.app-notice')).toContainText('Progres direset');
   expect((await progressOf(page)).levels).toEqual({});
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('lve.settings.v1')!).masterVolume)).toBe(33);
 });
@@ -94,7 +94,7 @@ test('Ekspor lalu Impor memulihkan progres; teks rusak ditolak dengan pesan', as
   await box.fill(text);
   await page.getByRole('button', { name: 'Impor', exact: true }).last().click();
   await page.getByRole('button', { name: 'Ya, ganti progres' }).click();
-  await expect(page.locator('.toast--global')).toContainText('berhasil diimpor');
+  await expect(page.locator('.app-notice')).toContainText('berhasil diimpor');
   expect((await progressOf(page)).levels).toEqual(before.levels);
 });
 
