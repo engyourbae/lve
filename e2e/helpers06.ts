@@ -1,16 +1,30 @@
 import type { Page } from '@playwright/test';
 
+/**
+ * Potret memunculkan overlay "putar perangkat" yang menutupi tombol, jadi navigasi dilakukan
+ * dalam landscape lalu ukuran semula dikembalikan.
+ */
+async function inLandscape(page: Page, navigate: () => Promise<void>): Promise<void> {
+  const size = page.viewportSize();
+  const portrait = size !== null && size.height > size.width;
+  if (portrait) await page.setViewportSize({ width: size.height, height: size.width });
+  await navigate();
+  if (portrait) await page.setViewportSize(size);
+}
+
 /** Buka level untuk lingkungan tertentu (nama kartu di layar Stage) dan lewati tutorial. */
 export async function startStage(page: Page, envName: string | RegExp = /Halaman|Siang/, query = ''): Promise<void> {
   await unlockAll(page);
-  await page.goto(`/lve/${query}`);
-  await page.getByRole('button', { name: /Main · Adventure/ }).click();
-  await page.locator('.stage-card').filter({ hasText: envName }).first().click();
-  await page.getByRole('button', { name: 'Pilih kartu' }).click();   // briefing → layar pilih kartu
-  await page.getByRole('button', { name: 'Mulai', exact: true }).click();
-  const skip = page.getByRole('button', { name: 'Lewati' });
-  if (await skip.isVisible().catch(() => false)) await skip.click();
-  await page.locator('canvas').waitFor();
+  await inLandscape(page, async () => {
+    await page.goto(`/lve/${query}`);
+    await page.getByRole('button', { name: /Main · Adventure/ }).click();
+    await page.locator('.stage-card').filter({ hasText: envName }).first().click();
+    await page.getByRole('button', { name: 'Pilih kartu' }).click();   // briefing → layar pilih kartu
+    await page.getByRole('button', { name: 'Mulai', exact: true }).click();
+    const skip = page.getByRole('button', { name: 'Lewati' });
+    if (await skip.isVisible().catch(() => false)) await skip.click();
+    await page.locator('canvas').waitFor();
+  });
 }
 
 /** Isi progres tersimpan agar semua level terbuka (untuk uji per lingkungan). */
@@ -33,15 +47,17 @@ export async function unlockAll(page: Page, chapters: 1 | 2 = 1): Promise<void> 
 /** Mulai level tertentu lewat id (mis. '2-3'): peta → briefing → pilih kartu → Mulai. */
 export async function startLevel(page: Page, levelId: string, query = ''): Promise<void> {
   await unlockAll(page, 2);
-  await page.goto(`/lve/${query}`);
-  await page.getByRole('button', { name: /Main · Adventure/ }).click();
-  await page.locator(`.stage-card[data-level="${levelId}"]`).scrollIntoViewIfNeeded();
-  await page.locator(`.stage-card[data-level="${levelId}"]`).click();
-  await page.getByRole('button', { name: 'Pilih kartu' }).click();
-  await page.getByRole('button', { name: 'Mulai', exact: true }).click();
-  const skip = page.getByRole('button', { name: 'Lewati' });
-  if (await skip.isVisible().catch(() => false)) await skip.click();
-  await page.locator('canvas').waitFor();
+  await inLandscape(page, async () => {
+    await page.goto(`/lve/${query}`);
+    await page.getByRole('button', { name: /Main · Adventure/ }).click();
+    await page.locator(`.stage-card[data-level="${levelId}"]`).scrollIntoViewIfNeeded();
+    await page.locator(`.stage-card[data-level="${levelId}"]`).click();
+    await page.getByRole('button', { name: 'Pilih kartu' }).click();
+    await page.getByRole('button', { name: 'Mulai', exact: true }).click();
+    const skip = page.getByRole('button', { name: 'Lewati' });
+    if (await skip.isVisible().catch(() => false)) await skip.click();
+    await page.locator('canvas').waitFor();
+  });
 }
 
 export interface Box { x: number; y: number; width: number; height: number }
