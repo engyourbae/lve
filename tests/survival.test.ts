@@ -110,6 +110,23 @@ describe('Survival: simulasi tanpa akhir', () => {
     for (let r = 0; r < SIM.rows; r++) for (let c = 1; c <= 5; c++) sim.qaAddPlant(c === 5 ? 'pakuperisai' : 'barabiji', r, c);
     return sim;
   };
+  it('batas aman maxAlive: zombie hidup tidak pernah melebihi batas, spawn ditunda (bukan dibuang), dan SURVIVAL.maxAlive terpasang di peta', () => {
+    expect(survivalMap(survivalLevel('s1', open), [...BAL]).maxAlive).toBe(SURVIVAL.maxAlive);
+    const cap = 12;
+    const base = survivalMap(survivalLevel('s1', open), [...BAL]);
+    const map = { ...base, maxAlive: cap, endless: (n: number) => ({ at: 5 * n, spawns: [{ zid: 'abdul' as const, count: 60, gap: 0.05 }] }) };
+    const sim = new Simulation({ map, seed: 1, fx: stage.env.fx, envId: stage.env.id });
+    for (let r = 0; r < SIM.rows; r++) for (let c = 1; c <= 5; c++) sim.qaAddPlant(c === 5 ? 'pakuperisai' : 'barabiji', r, c);
+    let spawned = 0, peak = 0;
+    sim.on((e) => { if (e.type === 'zombie-spawned') spawned++; });
+    for (let i = 0; i < 60 * 120 && sim.status === 'running'; i++) {
+      sim.step(SIM.step); sim.collectAllSun();
+      let alive = 0; for (const z of sim.zombies.values()) if (z.life === 'alive') alive++;
+      peak = Math.max(peak, alive);
+    }
+    expect(peak).toBeLessThanOrEqual(cap);
+    expect(spawned).toBeGreaterThan(cap);
+  });
   it('appendWave menjaga urutan spawn dan tidak menyentuh spawn yang sudah dipakai', () => {
     const sch = compileSchedule({ id: 't', name: 't', loadout: ['barabiji'], startSun: 0, skySun: false, waves: [{ at: 10, spawns: [{ zid: 'abdul', count: 3, gap: 20 }] }] });
     appendWave(sch, { at: 20, spawns: [{ zid: 'udin', count: 2, gap: 1 }] }, 1);

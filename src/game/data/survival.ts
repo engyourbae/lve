@@ -36,6 +36,8 @@ export interface SurvivalTuning {
   bigBudgetMult: number;
   /** Jeda antar kemunculan dalam satu gelombang: `spread` × jeda gelombang ÷ jumlah zombie, dijepit min..max. */
   gap: { spread: number; min: number; max: number };
+  /** Batas zombie hidup bersamaan di papan (spawn ditunda, tidak dibuang). Menjaga FPS di HP pada gelombang tinggi. */
+  maxAlive: number;
   zombies: readonly SurvivalZombie[];
 }
 
@@ -46,6 +48,7 @@ export const SURVIVAL: SurvivalTuning = {
   bigEvery: 5,
   bigBudgetMult: 1.5,
   gap: { spread: 0.7, min: 0.9, max: 4 },
+  maxAlive: 48,
   zombies: [
     { zid: 'abdul', cost: 1, from: 1, weight: 10 },
     { zid: 'udin', cost: 1, from: 2, weight: 5 },
@@ -142,7 +145,7 @@ export function survivalLevel(stageId: string, isLocked: (levelId: string) => bo
 /** Peta simulasi Survival: tanpa daftar gelombang tetap; gelombang dibangkitkan `survivalWave`. */
 export function survivalMap(level: LevelDef, picked: readonly PlantId[]): SimMapDef {
   const ok = picked.filter((p, i) => level.available.includes(p) && picked.indexOf(p) === i).slice(0, level.maxCards);
-  return { id: level.id, name: level.name, loadout: ok, startSun: level.startSun, skySun: true, waves: [], endless: (n) => survivalWave(n) };
+  return { id: level.id, name: level.name, loadout: ok, startSun: level.startSun, skySun: true, waves: [], endless: (n) => survivalWave(n), maxAlive: SURVIVAL.maxAlive };
 }
 
 export const stageById = (id: string): StageDef | undefined => STAGES.find((s) => s.id === id);

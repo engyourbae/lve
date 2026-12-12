@@ -137,3 +137,9 @@ Bot seimbang selalu akhirnya kalah (tidak ada kemenangan di mode tanpa akhir; di
 1. Versi pertama (anggaran dasar 3 + 1,8·n, jeda 30 detik) membunuh bot di gelombang 3–6 karena gelombang awal terlalu padat dibanding level kampanye; diturunkan sampai gelombang 1 = 2 Abdul dan jeda awal 34 detik. Versi terlalu ringan (dasar 0,5) membuat bot bertahan ±28 gelombang; kini ±22–23 dengan suku kuadrat 0,11.
 2. "Bot idle kalah sebelum gelombang 3": dipenuhi sebagai **kalah dengan paling banyak 2 gelombang selesai** (selalu pada 6 seed yang dites; saat gelombang 3 atau 4 sudah dimulai). Pada 12 seed, 2 dari 84 run idle menyelesaikan 3 gelombang (gerobak pengaman menyapu gelombang kecil). Dasar anggaran dinaikkan ke 1,4 sempat menutup celah itu tetapi membuat bot kalah dini di Arena Bos/Malam/Hujan, jadi 1,2 dipilih.
 3. s6 (Hujan) 5/6 dan beberapa seed rendah di s4/s7 berasal dari bot sederhana (hanya 4 SuryaSprout, pola tanam tetap); **utamakan temuan main Anda di HP** untuk menyetel `SURVIVAL` (satu tempat).
+
+## Stage 09 Bagian 0 — batas aman Survival (2026-12-12)
+- `SURVIVAL.maxAlive = 48` (src/game/data/survival.ts): zombie hidup bersamaan di papan Survival. Bila tercapai, spawn berikutnya DITUNDA (urutan jadwal tetap, tidak ada yang dibuang) sampai ada zombie mati. Kampanye tidak terpengaruh (peta tanpa `maxAlive`).
+- Alasan: zombie di sim sebelumnya tidak dibatasi; gelombang tinggi bisa menumpuk ratusan entitas dan menurunkan FPS di HP. Angka 48 masih PROVISIONAL (±10 per lajur), belum diukur di HP.
+- Bot Survival (6 seed, 7 lingkungan): semua syarat lama tetap lulus setelah perubahan. Tes baru memastikan puncak zombie hidup ≤ batas.
+- Tidak ada perubahan lain pada balance, musik, volume, atau PARTICLE_BUDGET (belum ada angka FPS/temuan main dari HP).

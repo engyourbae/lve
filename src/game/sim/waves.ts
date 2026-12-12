@@ -26,6 +26,11 @@ export interface SimMapDef {
    * Simulasi memanggilnya sedikit di depan gelombang yang sedang berjalan dan tidak pernah menang.
    */
   endless?: (wave: number) => WaveDef;
+  /**
+   * Batas aman jumlah zombie hidup bersamaan (FPS di HP). Bila tercapai, spawn berikutnya DITUNDA (urutan tetap)
+   * sampai ada yang mati, bukan dibuang. Tanpa nilai = tidak dibatasi (kampanye).
+   */
+  maxAlive?: number;
 }
 
 export interface ScheduledSpawn { t: number; wave: number; zid: ZombieId; row: number | null }

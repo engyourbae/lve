@@ -233,3 +233,23 @@ Bagian 0, A, dan B dinyatakan selesai oleh pemilik; hanya Bagian C yang dikerjak
 - Level pertama kali muncul tidak otomatis menandai "Baru" untuk level yang dimuat dari simpanan lama (level terbuka yang belum pernah tampil di peta akan bertanda "Baru" sekali).
 - `e2e/helpers06.ts` kini mengisi `seen` penuh pada `unlockAll` agar dialog pengenalan/animasi tidak mengganggu uji lain.
 - Berkas Survival B yang masih tertunda dari log sebelumnya sudah ada; Challenge tetap "Segera" (di luar Stage 08).
+
+
+## Stage 09 — Bagian 0: penutup 08 (2026-12-12)
+Hanya Bagian 0 yang dikerjakan; Bagian A (Challenge) dan B (rilis) menyusul bertahap.
+
+**Masukan dari pemilik:** kolom hasil CI, FPS HP, temuan main, dan pendapat Ensiklopedia pada prompt masih berisi templat kosong, jadi tidak ada galat CI, angka FPS, atau temuan balance yang bisa dipakai.
+
+**Dikerjakan:**
+- Item 1 (CI): tidak ada log merah yang ditempel. Dijalankan ulang di sini: lihat tabel.
+- Item 2 (FPS/Survival): batas aman zombie hidup `SURVIVAL.maxAlive = 48`; spawn ditunda, bukan dibuang (`SimMapDef.maxAlive`, `Simulation.updateWaves`). Tes baru di `tests/survival.test.ts`. PARTICLE_BUDGET tidak diubah karena belum ada angka FPS di bawah 50.
+- Item 3 (balance) dan 4 (tampilan HP/Ensiklopedia): tidak diubah, menunggu temuan main dari HP.
+
+| Langkah | Hasil |
+|---|---|
+| typecheck | lulus |
+| `npm test` | 23 berkas, 286 tes lulus |
+| `npm run build` | lulus |
+| e2e | **TIDAK dijalankan** (unduhan Chromium Playwright diblokir jaringan di sandbox ini); jalankan di komputer/CI Anda |
+
+**BELUM diuji:** e2e; FPS dan angka 48 di HP sungguhan; Ensiklopedia 844x350.

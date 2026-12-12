@@ -278,7 +278,9 @@ export class Simulation {
         this.emit({ type: 'wave-started', wave: w.wave, total: this.totalWaves, big: w.big });
       }
     }
+    const cap = this.map.maxAlive;
     while (this.spawnIdx < spawns.length && spawns[this.spawnIdx]!.t <= this.time) {
+      if (cap !== undefined) { let alive = 0; for (const z of this.zombies.values()) if (z.life === 'alive') alive++; if (alive >= cap) break; }
       const s = spawns[this.spawnIdx++]!;
       const def = ZOMBIE_COMBAT_BY_ID.get(s.zid);
       if (!def) throw new Error(`Zombie tanpa data tempur: ${s.zid}`);
