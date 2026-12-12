@@ -1,0 +1,42 @@
+name: E2E (Playwright)
+
+# Menjalankan semua uji browser (termasuk keyboard, offline PWA, dan screenshot 844×350) terhadap build produksi.
+# Terpisah dari deploy.yml agar publikasi tidak tergantung Chromium; jalankan manual lewat tab Actions → Run workflow.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - name: Unggah screenshot QA
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-screenshots
+          path: docs/qa-screenshots/
+          if-no-files-found: ignore
+      - name: Unggah laporan Playwright bila gagal
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-test-results
+          path: test-results/
+          if-no-files-found: ignore
