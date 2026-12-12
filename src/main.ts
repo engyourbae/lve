@@ -56,7 +56,7 @@ async function boot(host: HTMLElement): Promise<void> {
 
     // Progres direset/diimpor lewat Pengaturan: layar yang terbuka memegang salinan lama, jadi kembali ke judul.
     const notice = new Toast();
-    notice.el.classList.add('toast--global');
+    notice.el.classList.replace('toast', 'app-notice'); // bukan kelas `toast`: uji lama memakai locator('.toast') untuk toast dalam game
     host.parentElement?.append(notice.el);
     document.addEventListener(PROGRESS_CHANGED, (e) => {
       const kind = (e as CustomEvent<{ kind: string }>).detail?.kind;
