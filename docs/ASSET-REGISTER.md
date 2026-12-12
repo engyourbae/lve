@@ -6,7 +6,7 @@
 | PWA icons (192/512/maskable/apple-touch) | `public/icons/` | Derived by resizing the owner logo onto `#101b35` background | Same as logo | Included |
 | Favicon | `public/favicon.svg` | Original text mark "LvE" (Stage 01) | Original | Included |
 | Plant sprites (10 × 5 ekspresi) | `src/game/art/drawPlants.ts`, toolkit di `src/game/art/primitives.ts` (`cel`, `faceV2`) | Original procedural Canvas2D; Stage 09-V2: cel-shading (bayangan tegas, cahaya kiri-atas, rim light, garis tepi tebal), desain ulang 10 tanaman | Original (engyourbae) | Code-drawn; PNG override supported |
-| Zombie sprites (12 + dead + armor stages) | `src/game/art/drawZombies.ts` | Original procedural; Stage 05C: armor retak/lepas (Budi, Tono) | Original | Code-drawn; PNG override supported |
+| Zombie sprites (12 × ekspresi/tahap armor) | `src/game/art/drawZombies.ts`, wajah `zface` di `src/game/art/primitives.ts` | Original procedural Canvas2D; Stage 09-V3: cel-shading (sama dengan tanaman V2), desain ulang 12 zombie, ekspresi eat/hurt/dead. Acuan gaya hanya uraian prompt; asset pack TIDAK dipakai/dikirim | Original (engyourbae) | Code-drawn; PNG override supported |
 | Battlefield (lawn, porch, fence, path, sky) | `src/game/art/background.ts` | Original procedural; Stage 05C rewrite, rendered at devicePixelRatio | Original | Code-drawn |
 | Game FX (Sun, seed, puff, cart, danger) | `src/game/art/gameFx.ts` | Original procedural; Stage 05C: bolder Sun & projectile | Original | Code-drawn; PNG override supported |
 | HUD (wooden seed bar, shovel, buttons, progress) | `src/styles/play.css` | Original CSS + inline SVG icons | Original | Included |
@@ -32,6 +32,8 @@ Letakkan PNG di `public/art/`. Saat build/dev, plugin Vite `virtual:art-list` me
 - `plant-kabutmelati.png`, `plant-kabutmelati-blink.png`
 - `plant-rotanranger.png`, `plant-rotanranger-blink.png`
 - `plant-lutio.png`, `plant-lutio-blink.png`
+
+**Stage 09-V3 — ekspresi zombie.** Zombie tanpa armor kini juga memakai `zombie-<id>-eat.png` (menggigit/mengunyah) dan `zombie-<id>-hurt.png` (terkena serangan). Keduanya **opsional**: bila tidak ada, dipakai `zombie-<id>.png` (PNG lama tetap bisa dimuat). Zombie berarmor (Budi, Tono) tidak punya eat/hurt; mereka memakai tahap armor di bawah.
 
 ### Zombie — `zombie-<id>.png` dan `zombie-<id>-dead.png`, 256×256
 - `zombie-abdul.png`, `zombie-abdul-dead.png`

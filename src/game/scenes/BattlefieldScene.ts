@@ -118,7 +118,8 @@ export class BattlefieldScene extends Phaser.Scene {
     if (new URLSearchParams(location.search).has('qa')) { // pengait QA (hanya dengan ?qa=…): bukti reduced motion & FPS di e2e
       (window as unknown as { __lveQa?: unknown }).__lveQa = {
         particles: () => this.fx.active + (this.weather?.visibleParticles() ?? 0) + (this.ripples?.visibleCount() ?? 0),
-        layout: () => ({ ...this.layout })
+        layout: () => ({ ...this.layout }),
+        boxes: () => this.world.displayBoxes()
       };
     }
     if (this.firstBuild) { // transisi bersih: fade dari warna langit lingkungan (tanpa kedip), dilewati saat reduced motion

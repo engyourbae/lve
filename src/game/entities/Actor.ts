@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import type { AnimSpec, AnimState, Hitbox } from '../data/visual';
 import { SPRITE_ANCHOR, SPRITE_RENDER_SCALE, SPRITE_SIZE } from '../data/visual';
-import { spriteKey, spriteFrame, SHADOW_KEY, type SpriteKind, type SpriteVariant } from '../art/sprites';
+import { spriteKey, spriteFrame, hasVariant, SHADOW_KEY, type SpriteKind, type SpriteVariant } from '../art/sprites';
 import { attackPose, diePose, growPose, hurtPose, idlePose, NEUTRAL, stateDuration, walkPose, type Pose } from '../art/animation';
 
 export interface ActorDef {
@@ -31,11 +31,18 @@ export class Actor {
   readonly bonus = { dx: 0, dy: 0, sx: 1, sy: 1 };
   /** Warna pengali permanen (mis. amarah Bang Jago). null = tidak ada. */
   tintMul: number | null = null;
+  /** Warna pengali status (mis. biru dingin saat terkena efek lambat). Dipakai bila `tintMul` kosong. null = tidak ada. */
+  statusTint: number | null = null;
+  /** Zombie sedang mengunyah (makan tanaman): wajah 'eat' dipertahankan di sela gigitan. Diatur view dari keadaan simulasi. */
+  chewing = false;
+  /** Stage 09-V3: zombie tanpa armor punya ekspresi eat/hurt. Zombie berarmor memakai tahap armor, bukan ekspresi. */
+  private readonly faces: boolean;
   /** Pengali transparansi akibat kabut (1 = jelas). Diatur view; tidak memengaruhi simulasi. */
   fog = 1;
 
   constructor(scene: Phaser.Scene, readonly def: ActorDef, now: number) {
     this.rest = def.kind === 'zombie' ? 'walk' : 'idle';
+    this.faces = def.kind === 'zombie' && hasVariant('zombie', def.id, 'eat') && hasVariant('zombie', def.id, 'hurt');
     this.state = this.rest;
     this.shadow = scene.add.image(0, 0, SHADOW_KEY).setAlpha(0.9);
     this.sprite = scene.add.image(0, 0, spriteKey(def.kind, def.id));
@@ -60,6 +67,12 @@ export class Actor {
   get px(): number { return this.x; }
   get py(): number { return this.footY; }
   get displaySize(): number { return this.size; }
+
+  /** Kotak tampil figur (piksel layar): gabungan kotak batas semua pose, pada ukuran tampil sekarang tanpa goyang animasi. Untuk QA. */
+  figureBox(): { x0: number; y0: number; x1: number; y1: number } {
+    const f = spriteFrame(this.def.kind, this.def.id), k = this.size / SPRITE_SIZE;
+    return { x0: this.x + (f.bx0 - 64) * k, x1: this.x + (f.bx1 - 64) * k, y0: this.footY + (f.by0 - SPRITE_ANCHOR.y * SPRITE_SIZE) * k, y1: this.footY + (f.by1 - SPRITE_ANCHOR.y * SPRITE_SIZE) * k };
+  }
 
   setAlpha(a: number): void { this.sprite.setAlpha(a); this.shadow.setAlpha(a * 0.9); }
 
@@ -122,6 +135,8 @@ export class Actor {
         if (this.blinkUntil && now <= this.blinkUntil) want = 'blink'; else this.blinkUntil = 0;
       }
       this.setLook(want);
+    } else if (this.faces && !this.dead) { // zombie: gigit/makan = mulut lebar, kena serangan = meringis, selain itu wajah biasa
+      this.setLook(this.state === 'hurt' ? 'hurt' : this.state === 'attack' || this.chewing ? 'eat' : 'normal');
     }
     this.apply(pose);
   }
@@ -137,9 +152,10 @@ export class Actor {
     this.sprite.setAlpha(p.alpha * this.fog);
     this.shadow.setAlpha(0.9 * p.alpha * this.fog);
     this.shadow.setPosition(this.x, this.footY + this.size * 0.01);
-    const want: 'none' | 'fill' | 'mul' = p.tint !== null ? 'fill' : this.tintMul !== null ? 'mul' : 'none';
+    const mul = this.tintMul ?? this.statusTint;
+    const want: 'none' | 'fill' | 'mul' = p.tint !== null ? 'fill' : mul !== null ? 'mul' : 'none';
     if (want === 'fill') { this.sprite.setTint(p.tint!).setTintMode(Phaser.TintModes.FILL); }
-    else if (want === 'mul') { this.sprite.setTint(this.tintMul!).setTintMode(Phaser.TintModes.MULTIPLY); }
+    else if (want === 'mul') { this.sprite.setTint(mul!).setTintMode(Phaser.TintModes.MULTIPLY); }
     else if (this.tinted !== 'none') { this.sprite.clearTint().setTintMode(Phaser.TintModes.MULTIPLY); }
     this.tinted = want;
   }

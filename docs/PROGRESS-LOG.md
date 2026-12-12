@@ -377,3 +377,44 @@ Hanya V2 yang dikerjakan. Simulasi, balance, hitbox, level, progres (skema v1), 
 - Kontras: harga di kartu HUD diuji otomatis (teks #3a2200 di atas gradasi emas ≥ 4,5:1). Nama di kartu layar pilih memakai token yang sudah diuji; warna di dalam gambar canvas tidak diaudit.
 - FPS belum diukur. Tekstur tanaman naik dari 2 ke 5 per tanaman (memori sedikit lebih besar) dan pembuatan bingkai memakai 5 gambar per tanaman (sekitar 1,2 dtk untuk 50 gambar di canvas Node; di HP bisa lebih lama saat boot) — mohon dicek waktu muat di HP.
 - Bila sprite terasa kecil di HP (bingkai MeriamNangka/RotanRanger lebih besar dari kotak 128), katakan; ukuran tampil bisa disetel lewat data.
+
+
+## Stage 09-V3 — Zombie (12) dan Bos
+Hanya V3 yang dikerjakan. Simulasi, balance, hitbox, level, progres (skema v1), PWA, dan logo engyourbae tidak disentuh (data zombie dikunci oleh tes).
+
+**Catatan jujur tentang acuan:** `Lutio_vs_Everybody_Asset_Pack.zip` tetap tidak terlampir (hanya `lve-main.zip`), jadi lembar konsepnya tidak saya lihat. Arah gaya mengikuti V2 (cel-shading) dan uraian di prompt.
+
+**Dikerjakan**
+- `src/game/art/drawZombies.ts` ditulis ulang: 12 zombie orisinal, cel-shading sama dengan tanaman V2. Satu kerangka tubuh (`base`) + wajah bersama `zface` (primitives.ts) agar proporsi dan ekspresi konsisten; siluet dibedakan: Abdul (kaos robek, jambul) · Udin (kurus jangkung, ikat kepala, sepatu besar) · Budi (tameng bambu bundar) · Joko (perut raksasa, kepala kecil) · Siti (sanggul, rok, pengeras suara) · Roni (tiga balon, baju belang, hidung badut) · Dedi (helm proyek berlampu, cangkul, gundukan tanah) · Agus (ketapel, kantong batu, topi pet) · Tono (zirah kuali + nampan + tutup panci) · Pak RT (peci, kumis, selempang, peluit) · Bang Jago (jambul, kacamata hitam, singlet, gelang berduri) · Bos Kampung (jubah ungu berlis emas, mahkota, mata merah menyala, bahu emas, tongkat berlentera).
+- Ekspresi baru: zombie tanpa armor punya `normal`, `eat` (mulut lebar saat menggigit/mengunyah), `hurt` (meringis, mata >< saat terkena serangan), `dead` (mata silang, lidah terjulur, roboh ke belakang, warna kusam). `Actor` menukar ekspresi otomatis; `WorldView` menandai zombie yang sedang mengunyah (`chewing`) sehingga mulut tetap terbuka di sela gigitan. Zombie berarmor (Budi, Tono) tetap memakai tahap armor utuh → retak → retak parah → lepas; pecahan (`part:`) digambar ulang dengan gaya baru.
+- Efek status: zombie yang diperlambat diberi tint biru dingin (`Actor.statusTint`, hanya tampilan); amarah Bang Jago tetap merah dan didahulukan. Bintang pusing, gundukan Dedi, cincin seruan Siti, aura Pak RT, hentakan Bos tidak diubah.
+- Bos: bar HP lebih lebar (2×) dan bertepi emas, diletakkan DI ATAS kepala figur (tidak menimpa mahkota); zombie besar (displayScale ≥ 1,25) bar 1,3× di atas kepala. Ukuran bos tidak terpotong (bingkai otomatis 162 px logis, V1).
+- Hook QA (hanya dengan `?qa=…`): `zombies` (12 jenis berjajar di 5 lajur), `wave` (tanaman + zombie), `fullboard` (10 tanaman + 12 zombie di baris 1 dan 5). `window.__lveQa.boxes()` mengembalikan kotak tampil tiap karakter (piksel layar). Bingkai `Frame` kini menyimpan kotak batas gabungan semua pose (`bx0..by1`).
+- Sistem PNG pengganti: `zombie-<id>.png` dan `zombie-<id>-dead.png` lama tetap dimuat; `zombie-<id>-eat.png` / `-hurt.png` opsional dan jatuh ke `zombie-<id>.png`.
+
+**Pengukuran kotak batas (sandbox, `auditSprites()` asli dengan canvas Node)** — 50 baris (12 zombie × pose): pelanggaran margin < 2px = **0**. Margin minimum 8 px kanvas. Bingkai terbesar: Roni 173 (balon), Siti dan Dedi 164, Bos 162 (jubah+tongkat, melewati kotak 128 sejauh 28 px; bingkai membesar otomatis); lainnya 128–138.
+
+**Hasil yang dijalankan**
+| Langkah | Hasil |
+|---|---|
+| typecheck (`tsc -b --force`) | lulus, tanpa pesan |
+| `npm test` | 32 berkas, **367 tes lulus** (353 lama + 14 baru di `tests/stage09v3-zombies.test.ts`) |
+| `npm run build` | lulus (PWA precache 14 berkas) |
+| e2e | **TIDAK dijalankan**: tidak ada browser di sandbox ini (unduhan Chromium diblokir). `e2e/stage09v3-zombies.spec.ts` lolos typecheck tetapi belum pernah jalan |
+
+**Pemeriksaan kemiripan (berdasarkan pengetahuan saya, bukan perbandingan dengan lembar konsep)**
+- Abdul: desain lama berdasi (mirip zombie dasar game lain) → diganti kaos robek berkantong + jambul, tanpa dasi. Risiko rendah.
+- Tono: helm logam penutup kepala adalah genre "zombie berember". Dikurangi: kuali dangkal bergagang telinga + puncak bergagang yang bertengger di dahi (wajah terbuka), zirah dari nampan/tutup panci. **Risiko sisa sedang.**
+- Dedi: helm tambang + alat gali ≈ zombie penggali game lain. Diubah menjadi helm proyek + cangkul (bukan beliung) + gundukan tanah. **Risiko sisa sedang** (peran "penggali" ditetapkan oleh data/desain).
+- Roni: balon di atas kepala ≈ zombie balon. Diubah: tiga balon dipegang di tangan, berjalan di tanah, baju belang, hidung badut. Risiko rendah-sedang.
+- Bos Kampung: tongkat berat diganti tongkat ramping berlentera (bukan gada raksasa); jubah + mahkota. Joko (raksasa) tanpa tiang/pelempar kecil. Risiko rendah.
+- Budi (tameng anyaman), Joko, Siti, Agus, Pak RT, Bang Jago, Udin: tidak ada padanan dekat yang saya kenali.
+- Semua nama fiktif; tidak ada yang meniru orang nyata.
+
+**BELUM diuji / keterbatasan**
+- Tidak ada tangkapan layar game asli. Yang ada hanya `docs/qa-screenshots/stage09v3-zombies-render-lineup.png` dan `...-render-poses.png` (render kode gambar yang sama lewat canvas Node, bukan layar game/Phaser). `stage09v-zombies-844x350.png`, `stage09v-wave-844x350.png`, `stage09v-fullboard-844x350.png`, `stage09v-zombies-360x800.png` dibuat otomatis oleh `e2e/stage09v3-zombies.spec.ts` saat dijalankan di komputer/CI Anda.
+- Tes e2e papan penuh baris 1 dan 5 (844×350, 915×412, 800×360, 1280×720) — memenuhi butir V1 yang sebelumnya belum dikerjakan — belum pernah dijalankan; selektor/waktu tunggu bisa perlu disesuaikan.
+- Pergantian ekspresi `eat`/`hurt`, tint dingin, bar HP bos, dan animasi belum dilihat berjalan di Phaser. Dedi saat menggali (setengah terkubur) dan Roni melompat lajur memakai efek lama, belum dilihat dengan sprite baru.
+- Catatan: kotak tampil di e2e dihitung dari bingkai gabungan semua pose pada ukuran dasar, tanpa squash/goyang animasi (cadangan 1,08 dari V1).
+- Boot: tekstur zombie naik dari 28 ke 50 gambar (10 zombie × 2 ekspresi baru); mohon cek waktu muat di HP. FPS belum diukur.
+- Roni (balon) dan Bos pada baris 1 diperkecil otomatis agar tidak menembus HUD (aturan V1), jadi terlihat sedikit lebih kecil di baris teratas.

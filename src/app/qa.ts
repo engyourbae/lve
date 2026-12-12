@@ -9,6 +9,16 @@ import type { PlantId } from '../game/data/plants';
 const MIX: readonly PlantId[] = ['suryasprout', 'barabiji', 'petirpandan', 'pakuperisai', 'akarjerat', 'kabutmelati', 'meriamnangka', 'rotanranger', 'embunmadu', 'lutio'];
 const ZOMBIES = ['abdul', 'udin', 'budi', 'joko', 'siti', 'roni', 'dedi', 'agus', 'tono', 'pakrt', 'bangjago', 'abdul'] as const;
 
+const ZOMBIES_ALL = ['abdul', 'udin', 'budi', 'joko', 'siti', 'roni', 'dedi', 'agus', 'tono', 'pakrt', 'bangjago', 'boskampung'] as const;
+/** [zombie, baris, x kolom]. Disebar agar tidak bertumpuk: tiap lajur 2-3 zombie. */
+const ZOMBIE_LINEUP: readonly [(typeof ZOMBIES_ALL)[number], number, number][] = [
+  ['boskampung', 0, 7.4], ['abdul', 0, 4.6], ['siti', 0, 2.8],
+  ['joko', 1, 7.6], ['udin', 1, 5.2], ['roni', 1, 3.2],
+  ['bangjago', 2, 7.4], ['budi', 2, 5.0], ['dedi', 2, 3.0],
+  ['pakrt', 3, 7.2], ['tono', 3, 4.8], ['agus', 3, 2.8],
+  ['boskampung', 4, 7.4], ['bangjago', 4, 5.0], ['joko', 4, 2.8]
+];
+
 export function applyQaScenario(session: GameSession, name: string): void {
   const sim = session.sim;
   if (name === 'lose') {
@@ -18,6 +28,20 @@ export function applyQaScenario(session: GameSession, name: string): void {
   }
   if (name === 'plants') { // Stage 09-V2: ke-10 tanaman di papan, dua kolom pertama, tanpa zombie (untuk tangkapan layar & cek terpotong)
     MIX.forEach((p, i) => sim.qaAddPlant(p, i % 5, Math.floor(i / 5) * 2 + 1));
+    return;
+  }
+  if (name === 'zombies') { // Stage 09-V3: SEMUA 12 zombie berjajar (dua lajur penuh + sisanya), tanpa tanaman, untuk tangkapan layar & cek terpotong
+    ZOMBIE_LINEUP.forEach(([z, row, x]) => sim.qaAddZombie(z, row, x));
+    return;
+  }
+  if (name === 'wave') { // Stage 09-V3: satu gelombang campuran di papan: tanaman di kolom kiri, zombie menyebar di lima lajur (termasuk baris 1 dan 5)
+    for (let row = 0; row < 5; row++) { sim.qaAddPlant(MIX[(row * 2) % MIX.length]!, row, 0); sim.qaAddPlant(MIX[(row * 2 + 1) % MIX.length]!, row, 1); }
+    ZOMBIE_LINEUP.forEach(([z, row, x]) => sim.qaAddZombie(z, row, x));
+    return;
+  }
+  if (name === 'fullboard') { // Stage 09-V1/V3: semua tanaman ditanam dan semua zombie dimunculkan di baris 1 dan 5
+    MIX.forEach((p, i) => sim.qaAddPlant(p, i % 2 === 0 ? 0 : 4, Math.floor(i / 2)));
+    ZOMBIES_ALL.forEach((z, i) => { sim.qaAddZombie(z, i < 6 ? 0 : 4, 8.4 - (i % 6) * 1.1); });
     return;
   }
   if (name !== 'perf') return;

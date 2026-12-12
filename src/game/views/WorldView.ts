@@ -50,6 +50,14 @@ export class WorldView {
     this.zfx = new ZombieFx(scene, fx);
   }
 
+  /** Untuk QA (`?qa=…`): kotak tampil tiap tanaman/zombie hidup (piksel layar) + ukuran ruang tampil. */
+  displayBoxes(): { kind: string; id: string; row: number; x0: number; y0: number; x1: number; y1: number }[] {
+    const out: { kind: string; id: string; row: number; x0: number; y0: number; x1: number; y1: number }[] = [];
+    for (const p of this.sim.plants.values()) { const a = this.plants.get(p.id); if (a) out.push({ kind: 'plant', id: p.plant, row: p.row, ...a.figureBox() }); }
+    for (const z of this.sim.zombies.values()) { const a = this.zombies.get(z.id); if (a) out.push({ kind: 'zombie', id: z.zid, row: z.row, ...a.figureBox() }); }
+    return out;
+  }
+
   get counts(): { plants: number; zombies: number; projectiles: number; suns: number; flying: number } {
     return { plants: this.plants.size, zombies: this.zombies.size, projectiles: this.projectiles.size, suns: this.suns.size, flying: this.flying.length };
   }
@@ -251,6 +259,8 @@ export class WorldView {
       const a = this.zombies.get(z.id); if (!a) continue;
       if (z.life === 'alive') {
         a.moveX(l.x0 + z.x * l.cw); a.setRest(z.eating !== null || (z.stun ?? 0) > 0 ? 'idle' : 'walk');
+        a.chewing = z.eating !== null && (z.stun ?? 0) <= 0;
+        a.statusTint = z.slowLeft ? 0xa8d8ff : null; // dingin saat diperlambat (hanya tampilan)
         this.zfx.update(z, a, l, (r) => this.foot(r), now, dtMs, f.reduced);
       }
     }
@@ -305,14 +315,22 @@ export class WorldView {
     // Bar HP (hanya yang terluka)
     const b = this.bars; b.clear();
     const bw = l.cell * 0.5, bh = Math.max(3, l.cell * 0.07);
-    const bar = (a: Actor, hp: number, max: number) => {
+    // wide = pengali lebar bar (bos lebih lebar); overHead = bar di atas kepala figur (zombie besar/bermahkota), tidak di dalam tubuhnya
+    const bar = (a: Actor, hp: number, max: number, wide = 1, overHead = false) => {
       if (hp >= max || hp <= 0 || a.fog < 0.9) return;
-      const r = hp / max, x = a.px - bw / 2, y = a.py - a.displaySize * 0.9;
-      b.fillStyle(0x0b1328, 0.85).fillRect(x - 1, y - 1, bw + 2, bh + 2);
-      b.fillStyle(hpColor(r), 1).fillRect(x, y, bw * r, bh);
+      const w = bw * wide, hh = bh * (wide > 1.5 ? 1.5 : 1);
+      const r = hp / max, x = a.px - w / 2, y = overHead ? Math.max(l.hudTop + 1, a.figureBox().y0 - hh - 3) : a.py - a.displaySize * 0.9;
+      b.fillStyle(0x0b1328, 0.85).fillRect(x - 1, y - 1, w + 2, hh + 2);
+      b.fillStyle(hpColor(r), 1).fillRect(x, y, w * r, hh);
+      if (wide > 1.5) b.lineStyle(1.5, 0xffcc33, 0.95).strokeRect(x - 1.5, y - 1.5, w + 3, hh + 3); // bingkai emas: bos
     };
     for (const p of sim.plants.values()) { if (p.life === 'alive') { const a = this.plants.get(p.id); if (a) bar(a, p.hp, p.maxHp); } }
-    for (const z of sim.zombies.values()) { if (z.life === 'alive') { const a = this.zombies.get(z.id); if (a) bar(a, z.hp, z.maxHp); } }
+    for (const z of sim.zombies.values()) {
+      if (z.life !== 'alive') continue;
+      const a = this.zombies.get(z.id); if (!a) continue;
+      const boss = z.zid === 'boskampung', big = (ZOMBIE_BY_ID.get(z.zid as never)?.displayScale ?? 1) >= 1.25;
+      bar(a, z.hp, z.maxHp, boss ? 2 : big ? 1.3 : 1, boss || big);
+    }
   }
 
   private dropAura(id: EntityId): void { const a = this.auras.get(id); if (a) { this.scene.tweens.killTweensOf(a); a.destroy(); this.auras.delete(id); } }

@@ -258,3 +258,67 @@ export function faceV2(c: Ctx, cx: number, cy: number, mood: Mood, o: FaceOpts =
   else if (mood === 'focused') { c.moveTo(cx - 4 * s, my + 0.5 * s); c.lineTo(cx + 4 * s, my - 0.5 * s); c.stroke(); }
   else { c.moveTo(cx - 4.2 * s, my - 0.5 * s); c.quadraticCurveTo(cx, my + 3.4 * s, cx + 4.2 * s, my - 0.5 * s); c.stroke(); }
 }
+
+/* ───────────────────────── Stage 09-V3: wajah zombie ─────────────────────────
+ * Semua zombie memakai wajah yang sama (proporsi konsisten) agar satu keluarga: mata besar-kecil (kondisi tidak setara),
+ * sklera kekuningan, alis, mulut bergigi. Wajah menghadap KIRI. `s` = skala (headR / 15). */
+export type ZMood = 'groan' | 'angry' | 'eat' | 'hurt' | 'dead';
+export interface ZFaceOpts { iris?: string; glow?: string }
+
+export function zface(c: Ctx, cx: number, cy: number, s: number, mood: ZMood, o: ZFaceOpts = {}): void {
+  const iris = o.iris ?? '#8a3a2a';
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  // mata depan (kiri, lebih besar) dan mata belakang (kanan, lebih kecil)
+  const eyes: [number, number, number][] = [[cx - 8.2 * s, cy, 6.5 * s], [cx + 7.6 * s, cy - 0.6 * s, 5 * s]];
+  eyes.forEach(([ex, ey, er], i) => {
+    if (mood === 'dead') { // mata silang
+      c.strokeStyle = INK; c.lineWidth = 2.8 * s; c.beginPath();
+      c.moveTo(ex - er * 0.7, ey - er * 0.7); c.lineTo(ex + er * 0.7, ey + er * 0.7); c.moveTo(ex + er * 0.7, ey - er * 0.7); c.lineTo(ex - er * 0.7, ey + er * 0.7); c.stroke();
+      return;
+    }
+    if (mood === 'hurt') { // mata terpejam kesakitan > <
+      c.strokeStyle = INK; c.lineWidth = 3 * s; c.beginPath();
+      const d = i === 0 ? 1 : -1;
+      c.moveTo(ex - d * er * 0.8, ey - er * 0.7); c.lineTo(ex + d * er * 0.7, ey); c.lineTo(ex - d * er * 0.8, ey + er * 0.7); c.stroke();
+      return;
+    }
+    const wide = mood === 'eat' ? 1.1 : 1;
+    celE(c, ex, ey, er * wide, er * 1.12 * wide, '#f2f1c8', { lw: 1.9 * s, shade: 0, light: 0, rim: null });
+    const px = ex - 1.7 * s, py = ey + 0.5 * s;
+    c.fillStyle = iris; c.beginPath(); c.ellipse(px, py, er * 0.62, er * 0.7, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#140c0c'; c.beginPath(); c.ellipse(px - 0.3 * s, py + 0.2 * s, er * 0.32, er * 0.4, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(px - 1.5 * s, py - 1.7 * s, er * 0.18, 0, Math.PI * 2); c.fill();
+    if (o.glow) { c.save(); c.globalAlpha = 0.55; c.fillStyle = o.glow; c.beginPath(); c.arc(px, py, er * 1.25, 0, Math.PI * 2); c.fill(); c.restore(); }
+    // alis / kelopak
+    c.strokeStyle = INK; c.lineWidth = 2.7 * s; c.beginPath();
+    if (mood === 'groan') { c.moveTo(ex - er * 1.05, ey - er * 0.35); c.lineTo(ex + er * 1.05, ey - er * 0.95); } // kelopak berat
+    else { const d = i === 0 ? 1 : -1; c.moveTo(ex + d * er * 1.1, ey - er * 1.3); c.lineTo(ex - d * er * 1.0, ey - er * 0.45 + (mood === 'angry' ? 0 : 0)); } // alis marah menukik ke tengah
+    c.stroke();
+  });
+  // hidung kecil
+  c.fillStyle = 'rgba(40,60,30,0.35)'; c.beginPath(); c.ellipse(cx - 0.4 * s, cy + 6.5 * s, 1.5 * s, 1.1 * s, 0, 0, Math.PI * 2); c.fill();
+  // mulut
+  const my = cy + 12.6 * s;
+  c.strokeStyle = INK; c.lineWidth = 2.6 * s;
+  const teeth = (n: number, x0: number, x1: number, y: number, h: number, dirDown: boolean) => {
+    c.fillStyle = '#f7f3da'; c.lineWidth = 1.2 * s;
+    for (let t = 0; t < n; t++) { const w = (x1 - x0) / n, x = x0 + t * w; c.beginPath(); c.moveTo(x, y); c.lineTo(x + w, y); c.lineTo(x + w / 2, y + (dirDown ? h : -h)); c.closePath(); c.fill(); c.stroke(); }
+  };
+  if (mood === 'groan') {
+    c.beginPath(); c.ellipse(cx - 1 * s, my, 5.4 * s, 6.4 * s, 0, 0, Math.PI * 2); c.fillStyle = '#4a1a22'; c.fill(); c.stroke();
+    teeth(2, cx - 4.4 * s, cx + 2.4 * s, my - 5.2 * s, 3.4 * s, true);
+  } else if (mood === 'angry') {
+    c.beginPath(); c.moveTo(cx - 8 * s, my + 1 * s); c.quadraticCurveTo(cx - 1 * s, my - 5 * s, cx + 7 * s, my + 1 * s); c.quadraticCurveTo(cx - 1 * s, my + 5.5 * s, cx - 8 * s, my + 1 * s); c.closePath(); c.fillStyle = '#4a1a22'; c.fill(); c.stroke();
+    teeth(4, cx - 6.4 * s, cx + 5.6 * s, my - 1.3 * s, 3 * s, true);
+  } else if (mood === 'eat') { // mulut lebar: gigi atas-bawah + lidah
+    c.beginPath(); c.ellipse(cx - 1 * s, my + 0.5 * s, 8 * s, 7.4 * s, 0, 0, Math.PI * 2); c.fillStyle = '#4a1a22'; c.fill(); c.stroke();
+    c.fillStyle = '#e25a6a'; c.beginPath(); c.ellipse(cx - 1 * s, my + 4.4 * s, 4.6 * s, 2.6 * s, 0, 0, Math.PI * 2); c.fill();
+    teeth(4, cx - 7.2 * s, cx + 5.2 * s, my - 5.6 * s, 3.6 * s, true);
+    teeth(3, cx - 5 * s, cx + 3 * s, my + 7.2 * s, 2.8 * s, false);
+  } else if (mood === 'hurt') {
+    c.beginPath(); c.moveTo(cx - 6 * s, my + 1 * s); for (let t = 1; t <= 4; t++) c.lineTo(cx - 6 * s + t * 3 * s, my + (t % 2 ? -2 : 2) * s); c.stroke();
+  } else { // dead: lidah terjulur
+    c.beginPath(); c.moveTo(cx - 6 * s, my); c.quadraticCurveTo(cx - 1 * s, my + 3 * s, cx + 5 * s, my); c.stroke();
+    c.beginPath(); c.roundRect(cx - 3 * s, my + 0.5 * s, 5.4 * s, 8 * s, 2.6 * s); c.fillStyle = '#e25a6a'; c.fill(); c.stroke();
+  }
+}

@@ -9,7 +9,7 @@ import { overrideImage } from './overrides';
 import { shadowBlob } from './primitives';
 
 export type SpriteKind = 'plant' | 'zombie' | 'npc';
-export type SpriteVariant = 'normal' | 'blink' | 'dead' | 'crack1' | 'crack2' | 'bare' | 'happy' | 'scared' | 'sad';
+export type SpriteVariant = 'normal' | 'blink' | 'dead' | 'crack1' | 'crack2' | 'bare' | 'happy' | 'scared' | 'sad' | 'eat' | 'hurt';
 
 export const spriteKey = (kind: SpriteKind, id: string, v: SpriteVariant = 'normal') => `${kind}:${id}:${v}`;
 
@@ -41,7 +41,11 @@ export function renderSprite(kind: SpriteKind, id: string, variant: SpriteVarian
 const PAD = 96;
 const MARGIN = 4;
 /** Bingkai per karakter dalam koordinat logis 128; titik pijak tetap (64, 118). */
-export interface Frame { x: number; y: number; side: number; anchorX: number; anchorY: number; figureH: number }
+export interface Frame {
+  x: number; y: number; side: number; anchorX: number; anchorY: number; figureH: number;
+  /** Kotak batas gabungan semua pose (koordinat logis 128; titik pijak = (64, 118)). Dipakai QA untuk kotak tampil. */
+  bx0: number; bx1: number; by0: number; by1: number;
+}
 const frames = new Map<string, Frame>();
 const wide = new Map<string, HTMLCanvasElement>();
 
@@ -64,8 +68,10 @@ function paintWide(kind: SpriteKind, id: string, variant: SpriteVariant): HTMLCa
 function paint(c: CanvasRenderingContext2D, kind: SpriteKind, id: string, variant: SpriteVariant): void {
   // NPC: bila hanya npc-<id>.png yang disediakan, dipakai untuk semua ekspresi
   // Stage 09-V2: tanaman punya ekspresi tambahan (happy/scared/dead). PNG lama (normal/blink) tetap dipakai untuk ekspresi yang belum disediakan.
+  // Stage 09-V3: zombie punya ekspresi tambahan (eat/hurt); PNG lama `zombie-<id>.png` dipakai bila PNG ekspresinya tidak ada.
+  const zFace = kind === 'zombie' && (variant === 'eat' || variant === 'hurt');
   const art = overrideImage(`${kind}-${id}${variant === 'normal' ? '' : `-${variant}`}`)
-    ?? (kind === 'npc' ? overrideImage(`npc-${id}`) : kind === 'plant' && variant !== 'normal' ? overrideImage(`plant-${id}`) : undefined);
+    ?? (kind === 'npc' ? overrideImage(`npc-${id}`) : (kind === 'plant' && variant !== 'normal') || zFace ? overrideImage(`${kind}-${id}`) : undefined);
   if (art) { c.drawImage(art, 0, 0, SPRITE_SIZE, SPRITE_SIZE); return; }
   if (kind === 'npc') {
     const d = NPC_BY_ID.get(id as NpcId);
@@ -80,7 +86,7 @@ function paint(c: CanvasRenderingContext2D, kind: SpriteKind, id: string, varian
     const d = ZOMBIE_BY_ID.get(id as ZombieId);
     if (!d) throw new Error(`Zombie tidak dikenal: ${id}`);
     const arm: ArmorStage = variant === 'crack1' ? 1 : variant === 'crack2' ? 2 : variant === 'bare' ? 3 : 0;
-    drawZombie(c, d, variant === 'dead', arm);
+    drawZombie(c, d, variant === 'dead' ? 'dead' : variant === 'eat' ? 'eat' : variant === 'hurt' ? 'hurt' : 'normal', arm);
   }
 }
 
@@ -108,7 +114,7 @@ export function spriteFrame(kind: SpriteKind, id: string): Frame {
   const hit = frames.get(key);
   if (hit) return hit;
   if (!document.createElement('canvas').getContext('2d')?.getImageData?.(0, 0, 1, 1)?.data) {
-    return { x: 0, y: 0, side: SPRITE_SIZE, anchorX: SPRITE_ANCHOR.x, anchorY: SPRITE_ANCHOR.y, figureH: SPRITE_ANCHOR.y * SPRITE_SIZE };
+    return { x: 0, y: 0, side: SPRITE_SIZE, anchorX: SPRITE_ANCHOR.x, anchorY: SPRITE_ANCHOR.y, figureH: SPRITE_ANCHOR.y * SPRITE_SIZE, bx0: 0, bx1: SPRITE_SIZE, by0: 0, by1: SPRITE_SIZE };
   }
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   const variants = ALL_SPRITES.find((s) => s.kind === kind && s.id === id)?.variants ?? ['normal'];
@@ -128,7 +134,8 @@ export function spriteFrame(kind: SpriteKind, id: string): Frame {
     x = 64 - side / 2;
   }
   const footY = SPRITE_ANCHOR.y * SPRITE_SIZE;
-  const f: Frame = { x, y, side, anchorX: (64 - x) / side, anchorY: (footY - y) / side, figureH: Number.isFinite(y0) ? footY - y0 : footY };
+  const f: Frame = { x, y, side, anchorX: (64 - x) / side, anchorY: (footY - y) / side, figureH: Number.isFinite(y0) ? footY - y0 : footY,
+    bx0: Number.isFinite(x0) ? x0 : 0, bx1: Number.isFinite(x1) ? x1 : SPRITE_SIZE, by0: Number.isFinite(y0) ? y0 : 0, by1: Number.isFinite(y1) ? y1 : SPRITE_SIZE };
   if (Number.isFinite(y0)) frames.set(key, f);
   return f;
 }
@@ -166,8 +173,14 @@ export const ARMORED: ReadonlySet<string> = new Set(['budi', 'tono']);
 export const ALL_SPRITES: readonly { kind: SpriteKind; id: string; variants: readonly SpriteVariant[] }[] = [
   ...PLANTS.map((p) => ({ kind: 'plant' as const, id: p.id, variants: ['normal', 'blink', 'happy', 'scared', 'dead'] as const })),
   ...NPCS.map((n) => ({ kind: 'npc' as const, id: n.id, variants: ['normal', 'blink', 'happy', 'scared', 'sad'] as const })),
-  ...ZOMBIES.map((z) => ({ kind: 'zombie' as const, id: z.id, variants: (ARMORED.has(z.id) ? ['normal', 'dead', 'crack1', 'crack2', 'bare'] : ['normal', 'dead']) as readonly SpriteVariant[] }))
+  // Stage 09-V3: zombie tanpa armor punya ekspresi 'eat' (menggigit/makan) dan 'hurt' (terkena serangan); zombie berarmor tetap memakai tahap armor.
+  ...ZOMBIES.map((z) => ({ kind: 'zombie' as const, id: z.id, variants: (ARMORED.has(z.id) ? ['normal', 'dead', 'crack1', 'crack2', 'bare'] : ['normal', 'dead', 'eat', 'hurt']) as readonly SpriteVariant[] }))
 ];
+
+/** Apakah karakter punya gambar untuk ekspresi/tahap `v`? */
+export function hasVariant(kind: SpriteKind, id: string, v: SpriteVariant): boolean {
+  return ALL_SPRITES.some((s) => s.kind === kind && s.id === id && s.variants.includes(v));
+}
 
 export const partKey = (id: string): string => `part:${id}`;
 /** Pecahan armor terpisah (perisai/pelat) untuk efek lepas. */
