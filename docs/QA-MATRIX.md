@@ -52,3 +52,15 @@ Viewports: 360×800 (touch), 800×600, 1440×900. Flow per viewport: title → s
 | FPS di HP | **belum diukur** (15 fps di renderer perangkat lunak tidak mewakili) |
 | Audio/musik di perangkat | **belum diuji** |
 
+
+## Stage 08 Bagian B — Survival (2026-12-12)
+| Area | Bukti |
+|---|---|
+| Simulasi tanpa akhir, generator, progres rekor | `tests/survival.test.ts` (25 tes) dan `tests/progress.test.ts` (15 tes) **dijalankan** lewat tsx + shim vitest; hasil lulus semua |
+| Bot balance 7 lingkungan × 6 seed | seimbang ≥ 8 gelombang: 6,6,6,6,6,5,6 dari 6; idle kalah 6/6 di semua (BALANCE.md) |
+| Sim lama (`sim`, `levels`) setelah perubahan Simulation/waves | 33 dan 11 tes lulus |
+| typecheck strict | hanya galat artefak stub (tanpa Phaser/Vite/@types/node asli); nol galat di berkas yang diubah |
+| jsdom `tests/ui.test.ts` (judul, layar Survival, pilih kartu Survival, router) | ditulis, **belum dijalankan** (jsdom/vitest asli tidak ada di sandbox ini) |
+| e2e Survival 844×350 (`e2e/stage08.spec.ts`, `e2e/screenshots.spec.ts`) | ditulis, **belum dijalankan** (tanpa Playwright/Chromium/Phaser) |
+| Screenshot asli Survival | **belum ada** (`stage08-survival-*.png` dibuat oleh `screenshots.spec.ts`) |
+| FPS / musik / sentuhan di HP | belum diuji |

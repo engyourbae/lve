@@ -111,3 +111,29 @@ Semua 10 tanaman terbuka di setiap level bab 2 (tanpa tanaman/zombie "baru"), ma
 
 Keputusan balance (dicatat sesuai aturan): (1) Sun awal bab 2 = 250 (bab 1: 150–200) karena kartu murah dibawa lebih banyak; 2-7 = 175 (+200 dari arena = 375). (2) Gelombang awal (1–4) sengaja dibuat ringan: versi pertama yang rapat sejak gelombang 1 hanya dimenangkan bot 1–3 dari 6 seed karena kalah sebelum ekonomi Sun terbentuk; kesulitan dipindah ke gelombang akhir. (3) Bot hanya memakai SuryaSprout, BaraBiji, PetirPandan, PakuPerisai (tanpa 6 tanaman lain, tanpa menyiram/menyusun ulang), jadi 6/6 di beberapa level BUKAN bukti mudah bagi manusia; angka manusia perlu uji main nyata. (4) Bintang bab 2 memakai aturan yang sama dengan bab 1.
 
+
+## Survival (Stage 08 Bagian B; data: `src/game/data/survival.ts`)
+Gelombang tanpa akhir, satu lingkungan terbuka pilihan pemain, kartu dipilih seperti biasa (maks 8, hanya tanaman yang sudah terbuka di kampanye), Sun awal 250. Skor = **gelombang dilewati** (`wavesCompleted`), seri dipecah jumlah zombie dikalahkan; rekor per lingkungan di progres (`survival.<idLingkungan>`).
+
+**Rumus (semua di `SURVIVAL`, tanpa cabang per id):**
+- Waktu gelombang n: `24 + Σ jeda`; jeda = `max(22, 34 − 0,6·(n−1))` detik.
+- Anggaran gelombang n: `round((1,2 + 1,1·n + 0,11·n²) × (n kelipatan 5 ? 1,5 : 1))`. Contoh: g1 = 2, g5 (besar) = 14, g10 (besar) = 35, g15 (besar) = 64, g20 (besar) = 101, g30 (besar) = 200.
+- Zombie dipilih acak berbobot (RNG berbiji dari n → deterministik) selama anggaran cukup. Harga (anggaran): Abdul 1, Udin 1, Budi 2, Roni 2, Siti 2, Dedi 2, Agus 2, Joko 4 (maks 2/gelombang), Tono 5 (maks 1), Pak RT 5 (maks 1), Bang Jago 8 (maks 2), Bos Kampung 22 (maks 1). Muncul sejak gelombang: 1, 2, 3, 4, 5, 6, 6, 7, 9, 11, 14, 20.
+- Jeda spawn dalam gelombang = `0,7 × jeda gelombang ÷ jumlah zombie`, dijepit 0,9–4 detik. Gelombang besar tiap 5 (peringatan 3 detik sebelumnya, seperti kampanye).
+
+**Hasil bot (6 seed, kartu: SuryaSprout, BaraBiji, PakuPerisai, PetirPandan, EmbunMadu, KabutMelati, AkarJerat, MeriamNangka; `tests/survival.test.ts`):**
+| Lingkungan | Bot seimbang ≥ 8 gelombang dilewati | Gelombang dilewati per seed (terurut) | Rata-rata bertahan (dtk) | Bot idle |
+|---|---|---|---|---|
+| s1 Halaman Rumah Wak We | 6/6 | 14, 22, 23, 23, 23, 23 | 701 | kalah 6/6, selesai ≤ 2 gel. |
+| s2 Kebun Belakang | 6/6 | 19, 22, 22, 23, 23, 23 | 709 | kalah 6/6, selesai ≤ 2 gel. |
+| s3 Area Tanah Basah | 6/6 | 22, 22, 22, 22, 22, 23 | 735 | kalah 6/6, selesai ≤ 2 gel. |
+| s4 Halaman Malam | 6/6 | 8, 14, 14, 21, 22, 23 | 593 | kalah 6/6, selesai ≤ 2 gel. |
+| s5 Kebun Berkabut | 6/6 | 14, 14, 21, 22, 22, 22 | 665 | kalah 6/6, selesai ≤ 2 gel. |
+| s6 Area Hujan | 5/6 | 4, 15, 18, 21, 21, 23 | 586 | kalah 6/6, selesai ≤ 2 gel. |
+| s7 Arena Bos Kampung | 6/6 | 8, 10, 22, 23, 23, 23 | 616 | kalah 6/6, selesai ≤ 2 gel. |
+Bot seimbang selalu akhirnya kalah (tidak ada kemenangan di mode tanpa akhir; dites).
+
+**Keputusan balance (dicatat sesuai aturan):**
+1. Versi pertama (anggaran dasar 3 + 1,8·n, jeda 30 detik) membunuh bot di gelombang 3–6 karena gelombang awal terlalu padat dibanding level kampanye; diturunkan sampai gelombang 1 = 2 Abdul dan jeda awal 34 detik. Versi terlalu ringan (dasar 0,5) membuat bot bertahan ±28 gelombang; kini ±22–23 dengan suku kuadrat 0,11.
+2. "Bot idle kalah sebelum gelombang 3": dipenuhi sebagai **kalah dengan paling banyak 2 gelombang selesai** (selalu pada 6 seed yang dites; saat gelombang 3 atau 4 sudah dimulai). Pada 12 seed, 2 dari 84 run idle menyelesaikan 3 gelombang (gerobak pengaman menyapu gelombang kecil). Dasar anggaran dinaikkan ke 1,4 sempat menutup celah itu tetapi membuat bot kalah dini di Arena Bos/Malam/Hujan, jadi 1,2 dipilih.
+3. s6 (Hujan) 5/6 dan beberapa seed rendah di s4/s7 berasal dari bot sederhana (hanya 4 SuryaSprout, pola tanam tetap); **utamakan temuan main Anda di HP** untuk menyetel `SURVIVAL` (satu tempat).

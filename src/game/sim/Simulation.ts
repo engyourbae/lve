@@ -8,9 +8,12 @@ import type {
   EntityId, GameEvent, GuardEntity, PlaceResult, PlantEntity, ProjectileEntity, RemoveResult,
   SimStatus, SunEntity, SunSource, ZombieEntity
 } from './types';
-import { WARNING_LEAD, compileSchedule, validateMap, type Schedule, type SimMapDef } from './waves';
+import { WARNING_LEAD, appendWave, compileSchedule, validateMap, type Schedule, type SimMapDef } from './waves';
 
 export interface SimConfig { map: SimMapDef; seed: number; /** Efek lingkungan (data). Tanpa ini = tanpa efek. */ fx?: EnvEffects; envId?: string }
+/** Mode tanpa akhir: berapa gelombang di depan yang selalu sudah terjadwal. */
+const ENDLESS_LOOKAHEAD = 3;
+
 export interface SimStats { zombiesDefeated: number; sunCollected: number; plantsPlaced: number; plantsLost: number }
 
 type Listener = (e: GameEvent) => void;
@@ -49,6 +52,8 @@ export class Simulation {
   private waveSpawned: number[];
   private waveAlive: number[];
   private waveDone: boolean[];
+  private doneCount = 0;
+  private pendingFrom = 0;
   private warned: boolean[];
   private skyTimer = SIM.skyFirstAt;
   private listeners = new Set<Listener>();
@@ -64,7 +69,7 @@ export class Simulation {
     this.rng = new Rng(this.seed);
     this.sun = cfg.map.startSun + (cfg.fx?.startSunBonus ?? 0);
     this.schedule = compileSchedule(cfg.map);
-    const n = cfg.map.waves.length;
+    const n = this.schedule.starts.length;
     this.waveSpawned = new Array<number>(n).fill(0);
     this.waveAlive = new Array<number>(n).fill(0);
     this.waveDone = new Array<boolean>(n).fill(false);
@@ -85,9 +90,12 @@ export class Simulation {
   }
 
   // ===== Kueri =====
-  get totalWaves(): number { return this.map.waves.length; }
+  /** Mode tanpa akhir (Survival): tidak ada kemenangan dan jumlah gelombang tak terbatas. */
+  get endless(): boolean { return !!this.map.endless; }
+  /** Jumlah gelombang pada level; 0 pada mode tanpa akhir (tidak ada total). */
+  get totalWaves(): number { return this.map.endless ? 0 : this.map.waves.length; }
   get wavesStarted(): number { return this.waveStarted; }
-  get wavesCompleted(): number { return this.waveDone.filter(Boolean).length; }
+  get wavesCompleted(): number { return this.doneCount; }
   get guardsReady(): number { return this.guards.filter((g) => g.state === 'ready').length; }
   cooldownLeft(p: PlantId): number { return this.cooldowns.get(p) ?? 0; }
   inLoadout(p: PlantId): boolean { return this.map.loadout.includes(p); }
@@ -242,7 +250,22 @@ export class Simulation {
     this.emit({ type: 'sun-spawned', id, source, row: Math.max(0, Math.min(SIM.rows - 1, Math.floor(toY))) });
   }
 
+  /** Mode tanpa akhir: pastikan beberapa gelombang di depan sudah terjadwal (peringatan gelombang besar tetap tepat waktu). */
+  private extendEndless(): void {
+    const gen = this.map.endless;
+    if (!gen) return;
+    // buang spawn yang sudah dipakai agar jadwal tidak tumbuh tanpa batas pada sesi panjang
+    if (this.spawnIdx > 256) { this.schedule.spawns.splice(0, this.spawnIdx); this.spawnIdx = 0; }
+    while (this.schedule.starts.length < this.waveStarted + ENDLESS_LOOKAHEAD) {
+      const n = this.schedule.starts.length + 1;
+      const w = gen(n);
+      appendWave(this.schedule, w, this.spawnIdx);
+      this.waveSpawned.push(0); this.waveAlive.push(0); this.waveDone.push(false); this.warned.push(false);
+    }
+  }
+
   private updateWaves(): void {
+    this.extendEndless();
     const { starts, spawns } = this.schedule;
     for (const w of starts) {
       const i = w.wave - 1;
@@ -514,14 +537,16 @@ export class Simulation {
   }
 
   private checkWaveCompletion(): void {
-    for (let i = 0; i < this.totalWaves; i++) {
+    const n = this.schedule.starts.length;
+    while (this.pendingFrom < n && this.waveDone[this.pendingFrom]) this.pendingFrom++;
+    for (let i = this.pendingFrom; i < n; i++) {
       if (this.waveDone[i] || this.waveStarted < i + 1) continue;
       if (this.waveSpawned[i] === this.schedule.perWave[i] && this.waveAlive[i] === 0) {
-        this.waveDone[i] = true;
+        this.waveDone[i] = true; this.doneCount++;
         this.emit({ type: 'wave-completed', wave: i + 1, total: this.totalWaves });
       }
     }
-    if (this.waveDone.every(Boolean)) {
+    if (!this.map.endless && this.waveDone.every(Boolean)) {
       this.status = 'won';
       this.emit({ type: 'stage-won' });
     }

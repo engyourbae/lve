@@ -81,3 +81,54 @@ test('level bab 2 (2-7) berjalan: kanvas tampil dan HUD gelombang 8', async ({ p
   await startLevel(page, '2-7');
   await expect(page.locator('canvas')).toBeVisible();
 });
+
+/** Stage 08 Bagian B — Survival: menu → pilih lingkungan → pilih kartu → bermain → layar kalah (844×350). */
+test('Survival: hanya lingkungan terbuka yang bisa dipilih, kartu dipilih seperti biasa, HUD tanpa total gelombang', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 350 });
+  await page.goto('/lve/');                                   // progres baru: hanya lingkungan 1-1
+  await page.getByRole('button', { name: /^Survival/ }).click();
+  await expect(page.locator('.survival-map .stage-card')).toHaveCount(7);
+  await expect(page.locator('.survival-map .stage-card[data-status="open"]')).toHaveCount(1);
+  await expect(page.locator('.survival-map .stage-card[data-stage="s2"]')).toBeDisabled();
+  const noVScroll = await page.evaluate(() => { const p = document.querySelector('.page')!; return p.scrollHeight <= p.clientHeight + 1; });
+  expect(noVScroll, 'layar Survival tidak menggulung vertikal').toBe(true);
+  for (const el of await page.locator('.page__head .btn, .page__head button').all()) expect((await el.boundingBox())!.height).toBeGreaterThanOrEqual(47.5);
+  await page.locator('.survival-map .stage-card[data-stage="s1"]').click();
+  await expect(page.locator('.cards-grid .pick')).toHaveCount(2);        // belum ada tanaman lain terbuka
+  await page.getByRole('button', { name: 'Mulai', exact: true }).click();
+  const skip = page.getByRole('button', { name: 'Lewati' });
+  if (await skip.isVisible().catch(() => false)) await skip.click();
+  await page.locator('canvas').waitFor();
+  await expect(page.locator('.progress__group--wave')).not.toContainText('/');
+});
+
+test('Survival: layar kalah menampilkan skor dan rekor; tombol Ulangi dan Menu ≥ 48px; Ulangi memulai ronde baru', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 350 });
+  await unlockAll(page, 1);
+  await page.goto('/lve/?qa=lose');
+  await page.getByRole('button', { name: /^Survival/ }).click();
+  await expect(page.locator('.survival-map .stage-card[data-status="open"]')).toHaveCount(7);
+  await page.locator('.survival-map .stage-card[data-stage="s3"]').click();
+  await page.getByRole('button', { name: 'Mulai', exact: true }).click();
+  const skip = page.getByRole('button', { name: 'Lewati' });
+  if (await skip.isVisible().catch(() => false)) await skip.click();
+  const dlg = page.locator('.overlay [role=dialog]');
+  await expect(dlg).toContainText('Rumah Tertembus', { timeout: 30000 });
+  await expect(dlg.locator('.result__score')).toContainText('Gelombang');
+  await page.waitForTimeout(500);
+  for (const name of ['Ulangi', 'Menu']) {
+    const r = (await dlg.getByRole('button', { name, exact: true }).boundingBox())!;
+    expect(r.height, name).toBeGreaterThanOrEqual(47.5); expect(r.y + r.height, `${name} masuk layar`).toBeLessThanOrEqual(350);
+  }
+  await dlg.getByRole('button', { name: 'Ulangi', exact: true }).click();
+  await expect(dlg).toHaveCount(0);
+  await expect(page.locator('canvas')).toBeVisible();
+});
+
+test('Survival: rekor tersimpan di progres dan tampil di pilihan lingkungan', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 350 });
+  await page.addInitScript(() => localStorage.setItem('lve.progress.v1', JSON.stringify({ v: 1, levels: { '1-1': { stars: 3 } }, survival: { s1: { waves: 12, kills: 87 } } })));
+  await page.goto('/lve/');
+  await page.getByRole('button', { name: /^Survival/ }).click();
+  await expect(page.locator('.survival-map .stage-card[data-stage="s1"]')).toContainText('Rekor: gelombang 12 · 87 zombie');
+});

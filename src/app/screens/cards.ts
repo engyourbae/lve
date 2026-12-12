@@ -1,4 +1,5 @@
 import { defaultLoadout, mapFor, stageOf, type LevelDef } from '../../game/data/levels';
+import { survivalMap } from '../../game/data/survival';
 import { PLANT_BY_ID, type PlantId } from '../../game/data/plants';
 import { tagFactor } from '../../game/data/envEffects';
 import { plantCost } from '../../game/data/combat';
@@ -10,10 +11,11 @@ import { button, h, img } from '../ui/dom';
 export function cardsScreen(ctx: AppCtx, level: LevelDef): ScreenInstance {
   const stage = stageOf(level);
   const picked = new Set<PlantId>(defaultLoadout(level));
-  const back = button('← Peta', () => ctx.go('stages'));
+  const survival = level.mode === 'survival';
+  const back = button(survival ? '← Survival' : '← Peta', () => ctx.go(survival ? 'survival' : 'stages'));
   const counter = h('span', { class: 'badge', role: 'status', 'aria-live': 'polite' });
   const hint = h('p', { class: 'settings__note cards__hint', role: 'status' });
-  const start = button('Mulai', () => ctx.play({ level, stage, map: mapFor(level, [...picked]) }), 'btn--primary cards__start');
+  const start = button('Mulai', () => ctx.play({ level, stage, map: survival ? survivalMap(level, [...picked]) : mapFor(level, [...picked]) }), 'btn--primary cards__start');
   const grid = h('div', { class: 'cards-grid', role: 'group', 'aria-label': 'Kartu tanaman' });
   const buttons = new Map<PlantId, HTMLButtonElement>();
 
@@ -46,7 +48,7 @@ export function cardsScreen(ctx: AppCtx, level: LevelDef): ScreenInstance {
   sync();
 
   const el = h('section', { class: 'page cards', 'aria-labelledby': 'cards-h' },
-    h('div', { class: 'page__head' }, back, h('h2', { id: 'cards-h' }, `Pilih Kartu · ${level.id} ${level.name}`), counter),
+    h('div', { class: 'page__head' }, back, h('h2', { id: 'cards-h' }, survival ? `Pilih Kartu · ${level.name}` : `Pilih Kartu · ${level.id} ${level.name}`), counter),
     grid,
     h('div', { class: 'cards__foot' }, hint, start));
   return { el, focus: () => start.focus() };

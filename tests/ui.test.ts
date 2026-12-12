@@ -9,6 +9,8 @@ import { titleScreen } from '../src/app/screens/title';
 import { creditsScreen } from '../src/app/screens/credits';
 import { stagesScreen } from '../src/app/screens/stages';
 import { cardsScreen } from '../src/app/screens/cards';
+import { survivalScreen } from '../src/app/screens/survival';
+import { survivalLevel } from '../src/game/data/survival';
 import { LEVELS } from '../src/game/data/levels';
 import { App, type AppCtx } from '../src/app/router';
 import { buildShell } from '../src/app/shell';
@@ -87,12 +89,15 @@ describe('layar', () => {
     const labels = Array.from(el.querySelectorAll('.menu button')).map((b) => b.firstChild?.textContent);
     expect(labels).toEqual(['Main · Adventure', 'Survival', 'Challenge', 'Ensiklopedia', 'Pemain Lokal', 'Pengaturan', 'Kredit']);
     const disabled = Array.from(el.querySelectorAll<HTMLButtonElement>('.menu button[disabled]'));
-    expect(disabled).toHaveLength(2); // Survival & Challenge; Ensiklopedia kini aktif
+    expect(disabled).toHaveLength(1); // hanya Challenge; Survival (Stage 08) dan Ensiklopedia sudah aktif
+    expect(disabled[0]!.textContent).toContain('Challenge');
     expect(disabled.every((b) => b.getAttribute('aria-disabled') === 'true' && b.querySelector('.badge'))).toBe(true);
     expect(el.textContent).toContain('© 2026 engyourbae');
     expect(el.querySelector('img[alt="engyourbae"]')).not.toBeNull();
     (el.querySelector('.menu button') as HTMLElement).click();
     expect(calls).toEqual(['stages']);
+    (Array.from(el.querySelectorAll<HTMLButtonElement>('.menu button')).find((b) => b.textContent?.startsWith('Survival'))!).click();
+    expect(calls).toEqual(['stages', 'survival']);
   });
   it('menu Pengaturan membuka dropdown pengaturan', () => {
     const { ctx, shell } = mkApp();
@@ -159,11 +164,39 @@ describe('layar', () => {
     for (const b of Array.from(picks)) if (b.getAttribute('aria-pressed') === 'true') b.click();
     expect(start.disabled).toBe(true);
   });
+  it('Survival: hanya lingkungan yang sudah dibuka bisa dipilih; rekor tampil; klik membawa ke pilih kartu level semu', () => {
+    const { ctx, calls, shell } = mkApp();
+    let el = survivalScreen(ctx).el; document.body.append(el);
+    let cards = el.querySelectorAll<HTMLButtonElement>('.stage-card');
+    expect(cards).toHaveLength(7);
+    expect(Array.from(cards).map((c) => c.dataset.status)).toEqual(['open', ...Array<string>(6).fill('locked')]);
+    expect(cards[1]!.disabled).toBe(true); expect(cards[1]!.textContent).toContain('1-1');
+    expect(cards[0]!.textContent).toContain('Belum ada rekor');
+    cards[0]!.click(); expect(calls).toEqual(['pick:S-s1']);
+    document.body.innerHTML = '<div id="app"></div>';
+    shell.progress.win('1-1', 0, 0, 100); shell.progress.survival('s1', { waves: 12, kills: 87 });
+    el = survivalScreen(ctx).el; document.body.append(el);
+    cards = el.querySelectorAll<HTMLButtonElement>('.stage-card');
+    expect(Array.from(cards).map((c) => c.dataset.status)).toEqual(['open', 'open', ...Array<string>(5).fill('locked')]);
+    expect(cards[0]!.textContent).toContain('Rekor: gelombang 12 · 87 zombie');
+    expect(cards[0]!.getAttribute('aria-label')).toContain('gelombang 12');
+    expect(el.querySelector('.page__head .btn, .page__head button')!.textContent).toContain('Menu');
+  });
+  it('pilih kartu Survival: judul tanpa id level, tombol kembali ke Survival, peta endless dengan kartu terpilih', () => {
+    const { ctx, calls } = mkApp();
+    const lv = survivalLevel('s1', (id) => id !== '1-1');
+    const el = cardsScreen(ctx, lv).el; document.body.append(el);
+    expect(el.querySelector('h2')!.textContent).toContain('Survival');
+    const back = el.querySelector<HTMLButtonElement>('.page__head button')!;
+    expect(back.textContent).toContain('Survival'); back.click(); expect(calls).toEqual(['survival']);
+    el.querySelector<HTMLButtonElement>('.cards__start')!.click();
+    expect(calls[1]).toBe('play:S-s1:suryasprout,barabiji');
+  });
   it('router: berpindah layar, memanggil destroy, mengatur kelas app--play', () => {
     const { shell } = mkApp();
     const destroy = vi.fn();
     const mk = (cls: string) => () => ({ el: Object.assign(document.createElement('div'), { className: cls }), destroy });
-    const app = new App(shell, { title: mk('a'), stages: mk('b'), cards: mk('e'), credits: mk('c'), play: mk('d') });
+    const app = new App(shell, { title: mk('a'), stages: mk('b'), survival: mk('f'), cards: mk('e'), credits: mk('c'), play: mk('d') });
     app.show('title'); expect(shell.screenHost.querySelector('.a')).not.toBeNull();
     app.show('play'); expect(destroy).toHaveBeenCalledTimes(1);
     expect(shell.root.classList.contains('app--play')).toBe(true);

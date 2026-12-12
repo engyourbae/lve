@@ -33,7 +33,7 @@ export function titleScreen(ctx: AppCtx): ScreenInstance {
   const first = menuItem('Main · Adventure', () => ctx.go('stages'), { primary: true });
   const menu = h('nav', { class: 'menu', 'aria-label': 'Menu utama' },
     first,
-    menuItem('Survival', () => undefined, { soon: 'Segera' }),
+    menuItem('Survival', () => ctx.go('survival')),
     menuItem('Challenge', () => undefined, { soon: 'Segera' }),
     menuItem('Ensiklopedia', () => { openEncyclopedia(() => undefined); }),
     menuItem('Pemain Lokal', () => playerPanel(ctx.shell.progress.get())),

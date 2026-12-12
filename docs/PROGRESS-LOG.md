@@ -175,3 +175,32 @@ Balance bot (6 seed / idle): lihat tabel di `docs/BALANCE.md` (bab 2: 5,6,6,5,6,
 - FPS di HP, musik/suara di perangkat nyata: belum diuji.
 - Bagian B (Survival) dan C (polish) belum dikerjakan; tombol "Segera" tetap.
 
+
+## Stage 08 — Bagian B: Mode Survival (2026-12-12)
+Bagian 0 dan A dinyatakan selesai oleh pemilik; hanya Bagian B yang dikerjakan (C belum disentuh). Tombol "Segera" Survival diganti mode sungguhan.
+
+**Dikerjakan:**
+- `src/game/sim/waves.ts`, `src/game/sim/Simulation.ts`: `SimMapDef.endless` (fungsi gelombang ke-n). Simulasi menjadwalkan 3 gelombang di depan (`appendWave`, spawn digabung berurutan stabil), tidak pernah menang, `totalWaves` = 0, spawn terpakai dibuang tiap >256 (jadwal tidak tumbuh tanpa batas), `wavesCompleted` O(1). Mode kampanye tidak berubah perilaku.
+- `src/game/data/survival.ts` (BARU): seluruh kesulitan di tabel `SURVIVAL` (rumus anggaran, jeda, daftar zombie dengan harga/bobot/`from`/`cap`); generator murni deterministik; `survivalLevel`/`survivalMap` (level semu `S-<lingkungan>`, `LevelDef.mode: 'survival'`); `unlockedStageIds` (lingkungan terbuka = dipakai level kampanye yang tidak terkunci).
+- `src/app/progress.ts`: skema **tetap v1**; kunci opsional `survival` ({id lingkungan: {waves, kills}}), divalidasi ketat (nilai rusak dibuang), `recordSurvival`, `ProgressStore.survival()`; `recordWin` mempertahankan rekor. Simpanan Stage 07/Bagian A terbaca utuh.
+- `src/app/screens/survival.ts` (BARU) + `title.ts`/`router.ts`/`main.ts`: menu Survival → pilih lingkungan (terkunci dinonaktifkan dengan petunjuk, rekor tampil) → layar pilih kartu yang sama (judul dan tombol kembali menyesuaikan) → bermain.
+- `src/app/screens/play.ts`: HUD Survival (gelombang + zombie dikalahkan, bar menuju gelombang besar tiap 5, tanpa "x / total"), spanduk tanpa total, layar kalah Survival (skor, rekor baru/terbaik, statistik; tombol **Ulangi** dan **Menu** 48px+). Skor dicatat sekali per percobaan: saat kalah, saat "Keluar ke menu", saat "Ulangi", atau saat layar ditutup.
+- `src/app/qa.ts`: skenario `?qa=lose` (gerobak habis + satu zombie dekat rumah) agar e2e layar kalah tidak menunggu ±2 menit.
+- `src/styles/stage07.css`: gaya layar Survival dan layar kalah.
+- Tes: `tests/survival.test.ts` (baru), `tests/progress.test.ts` (+5), `tests/ui.test.ts` (judul, layar Survival, pilih kartu Survival, router), `e2e/stage08.spec.ts` (+3), `e2e/screenshots.spec.ts` (+2).
+
+**Hasil yang dijalankan di sandbox ini** (tanpa jaringan: tidak ada Phaser/Vite/Vitest/jsdom/Playwright asli; tes murni dijalankan dengan tsx + shim vitest sederhana):
+| Langkah | Hasil |
+|---|---|
+| `tests/survival.test.ts` | 25 lulus (generator, level semu, sim tanpa akhir, balance bot 7 lingkungan × 6 seed) |
+| `tests/progress.test.ts` | 15 lulus |
+| `tests/sim.test.ts`, `tests/levels.test.ts` | 33 dan 11 lulus (tidak ada regresi di sim/level 14 kampanye) |
+| typecheck strict | nol galat di berkas yang diubah; sisa hanya artefak stub |
+
+**BELUM diuji / catatan jujur:**
+- `npm run typecheck`, `npm test` penuh (termasuk jsdom `tests/ui.test.ts` yang diubah), `npm run build`, dan **seluruh e2e** belum dijalankan di sini; jalankan `npm ci && npm run typecheck && npm test && npm run build && npx playwright test` di komputer/CI Anda dan tempel galatnya bila ada.
+- Screenshot asli `stage08-survival-pilih.png`, `-kartu.png`, `-main.png`, `-kalah.png` **belum ada**; dibuat oleh `npx playwright test --project=phone-844x350 screenshots`.
+- Interpretasi "bot idle kalah sebelum gelombang 3": kalah dengan ≤ 2 gelombang selesai (lihat BALANCE.md; 2 dari 84 run pada 12 seed menyelesaikan 3).
+- Balance hanya diuji bot sederhana; stel `SURVIVAL` setelah Anda memainkannya di HP. Layar kalah Survival di 844×350 belum dilihat (dialog menggulir di dalam badan, tombol di footer).
+- FPS pada gelombang akhir (zombie sangat banyak), musik/suara di perangkat: belum diukur. Entitas zombie di sim tidak dibatasi; kesulitan tinggi (>gelombang 25) tidak dites untuk performa di HP.
+- Bagian C (polish) belum dikerjakan.

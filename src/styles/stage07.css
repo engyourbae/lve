@@ -59,3 +59,15 @@
   .chapter__blurb{display:none}
   .chapter .level-map{overflow:visible;padding:0;scroll-snap-type:none}
 }
+
+/* ===== Stage 08 Bagian B: Survival ===== */
+.survival__intro{margin:0}
+.survival__rec{margin:2px 0 0;font-size:.85rem;font-weight:700;color:#ffc93c}
+.stage-card--locked .survival__rec{color:var(--c-text-dim);font-weight:400}
+.result__score{margin:0;text-align:center;font-size:1.25rem}
+.result__score b{font-size:1.6rem;color:#ffc93c}
+.result__record{margin:0;text-align:center;font-weight:800;color:#ffc93c;min-height:1.2em}
+.result__record:empty{display:none}
+@media (orientation:landscape) and (max-height:520px){
+  .survival__intro{display:none}
+}

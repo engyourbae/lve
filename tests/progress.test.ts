@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseProgress, statusOf, recordWin, ProgressStore, freshProgress, totalStars, chapterStats, PROGRESS_KEY } from '../src/app/progress';
+import { parseProgress, statusOf, recordWin, recordSurvival, survivalBest, ProgressStore, freshProgress, totalStars, chapterStats, PROGRESS_KEY } from '../src/app/progress';
 import { loadSettings, persistSettings, SettingsStore, DEFAULT_SETTINGS } from '../src/app/settings';
 import { SETTINGS_KEY, readJson, writeJson, type KV } from '../src/app/storage';
 
@@ -75,6 +75,43 @@ describe('Progres bab 2 (Stage 08) dan kompatibilitas skema versi 1', () => {
     p = recordWin(recordWin(a.progress, '2-2', 2, 0, 300).progress, '2-3', 3, 0, 300).progress;
     expect(chapterStats(p, 2)).toEqual({ stars: 6, max: 21, done: 3, total: 7 });
     expect(totalStars(p)).toBe(27);
+  });
+});
+
+describe('Rekor Survival (Stage 08 Bagian B) dalam skema versi 1', () => {
+  it('rekor hanya naik; seri dipecah jumlah zombie; skor 0 dan lingkungan asing diabaikan; progres lama tidak berubah', () => {
+    const p0 = freshProgress();
+    const a = recordSurvival(p0, 's1', { waves: 5, kills: 20 }); expect(a.record).toBe(true); expect(survivalBest(a.progress, 's1')).toEqual({ waves: 5, kills: 20 }); expect(p0.survival).toBeUndefined();
+    expect(recordSurvival(a.progress, 's1', { waves: 4, kills: 99 }).record).toBe(false);
+    expect(recordSurvival(a.progress, 's1', { waves: 5, kills: 21 }).progress.survival!.s1).toEqual({ waves: 5, kills: 21 });
+    expect(recordSurvival(a.progress, 's1', { waves: 5, kills: 20 }).record).toBe(false);
+    expect(recordSurvival(a.progress, 's2', { waves: 1, kills: 3 }).progress.survival).toEqual({ s1: { waves: 5, kills: 20 }, s2: { waves: 1, kills: 3 } });
+    expect(recordSurvival(p0, 's1', { waves: 0, kills: 0 }).record).toBe(false);
+    expect(recordSurvival(p0, 'xx', { waves: 9, kills: 9 }).record).toBe(false);
+  });
+  it('rekor tidak menghapus bintang kampanye dan sebaliknya (recordWin mempertahankan rekor)', () => {
+    let p = recordSurvival(freshProgress(), 's3', { waves: 7, kills: 40 }).progress;
+    p = recordWin(p, '1-1', 0, 0, 100).progress;
+    expect(p.survival).toEqual({ s3: { waves: 7, kills: 40 } }); expect(p.levels['1-1']!.stars).toBe(3);
+    expect(totalStars(p)).toBe(3);
+  });
+  it('simpan & muat; simpanan Stage 07 (tanpa kunci survival) tetap terbaca; data rekor rusak dibuang tanpa galat', () => {
+    const kv = new MemKV(); const s = new ProgressStore(kv);
+    expect(s.survival('s2', { waves: 3, kills: 9 })).toBe(true); expect(s.survival('s2', { waves: 2, kills: 50 })).toBe(false);
+    expect(new ProgressStore(kv).get().survival).toEqual({ s2: { waves: 3, kills: 9 } });
+    const old = JSON.stringify({ v: 1, levels: { '1-1': { stars: 2, best: 120 } } });
+    kv.setItem(PROGRESS_KEY, old); const loaded = new ProgressStore(kv).get();
+    expect(loaded.levels['1-1']).toEqual({ stars: 2, best: 120 }); expect(loaded.survival).toBeUndefined();
+    const bad = parseProgress({ v: 1, levels: {}, survival: { s1: { waves: 5, kills: 3 }, s2: { waves: -1, kills: 3 }, s3: { waves: 1.5, kills: 2 }, s4: 'x', s9: { waves: 1, kills: 1 }, s5: { waves: 0, kills: 0 }, s6: { waves: 'a', kills: 1 } } });
+    expect(bad.survival).toEqual({ s1: { waves: 5, kills: 3 } });
+    for (const junk of [5, 'x', [], null]) expect(parseProgress({ v: 1, levels: {}, survival: junk })).toEqual(freshProgress());
+  });
+  it('penyimpanan rusak/tidak ada: rekor tetap tercatat di memori tanpa melempar galat', () => {
+    for (const kv of [null, boom]) { const s = new ProgressStore(kv); expect(() => s.survival('s1', { waves: 2, kills: 4 })).not.toThrow(); expect(s.get().survival!.s1).toEqual({ waves: 2, kills: 4 }); }
+  });
+  it('reset menghapus rekor', () => {
+    const kv = new MemKV(); const s = new ProgressStore(kv); s.survival('s1', { waves: 2, kills: 4 }); s.reset();
+    expect(s.get().survival).toBeUndefined(); expect(new ProgressStore(kv).get().survival).toBeUndefined();
   });
 });
 

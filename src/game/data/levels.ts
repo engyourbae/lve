@@ -13,6 +13,8 @@ export interface LevelDef {
   /** Bab kampanye: 1 atau 2. */
   chapter: 1 | 2;
   number: number;        // 1..7 (urutan di dalam bab)
+  /** Hanya level semu Survival yang mengisi ini (lihat data/survival.ts); level kampanye tidak. */
+  mode?: 'survival';
   name: string;
   /** Id StageDef (lingkungan). */
   stageId: string;

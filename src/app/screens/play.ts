@@ -5,6 +5,7 @@ import type Phaser from 'phaser';
 import { PLANTS, type PlantId } from '../../game/data/plants';
 import { plantCooldown } from '../../game/data/combat';
 import { LEVELS } from '../../game/data/levels';
+import { SURVIVAL, isSurvival } from '../../game/data/survival';
 import { GameSession } from '../../game/session';
 import type { GameEvent } from '../../game/sim/types';
 import { spriteDataUrl } from '../../game/art/sprites';
@@ -65,6 +66,15 @@ export function playScreen(ctx: AppCtx, run: PlayRun): ScreenInstance {
   let dialog: DialogHandle | null = null;
   let endTimer = 0, bannerTimer = 0, shortTimer = 0;
   const sim = () => session.sim;
+  const survival = isSurvival(level);
+  /** Skor Survival dicatat sekali per percobaan (kalah, keluar ke menu, atau ulang). */
+  let committedAttempt = -1;
+  function commitScore(): boolean {
+    if (!survival || committedAttempt === session.attempts) return false;
+    committedAttempt = session.attempts;
+    const s = sim();
+    return ctx.shell.progress.survival(level.stageId, { waves: s.wavesCompleted, kills: s.stats.zombiesDefeated });
+  }
   // Audio dasar: AudioContext baru dibuat saat gestur pertama (aturan autoplay browser mobile)
   const sfx = new SfxEngine();
   const music = new MusicEngine();
@@ -81,10 +91,11 @@ export function playScreen(ctx: AppCtx, run: PlayRun): ScreenInstance {
   const sunVal = h('span', { class: 'hud__sun-value' }, String(sim().sun));
   const sunBox = h('div', { class: 'hud__sun', role: 'status', 'aria-label': `Sun ${sim().sun}` }, h('span', { class: 'hud__sun-icon', 'aria-hidden': 'true' }), sunVal);
   const waveBar = h('i', { style: '--v:0%' });
-  const waveText = h('span', {}, `0 / ${sim().totalWaves}`);
+  const waveLabel = (): string => (survival ? `${sim().wavesStarted} · ${sim().stats.zombiesDefeated} zombie` : `${sim().wavesStarted} / ${sim().totalWaves}`);
+  const waveText = h('span', {}, waveLabel());
   const total = Math.max(1, sim().totalWaves);
-  const flags = MAP.waves.map((w, i) => (w.big ? h('b', { class: 'flag', title: 'Gelombang besar', style: `--p:${((i + 1) / total) * 100}%` }) : null)).filter((x): x is HTMLElement => x !== null);
-  const waveMeter = h('div', { class: 'meter meter--wave', role: 'progressbar', 'aria-label': 'Gelombang dimulai', 'aria-valuemin': '0', 'aria-valuemax': String(sim().totalWaves), 'aria-valuenow': '0' }, waveBar, ...flags);
+  const flags = survival ? [h('b', { class: 'flag', title: 'Gelombang besar berikutnya', style: '--p:100%' })] : MAP.waves.map((w, i) => (w.big ? h('b', { class: 'flag', title: 'Gelombang besar', style: `--p:${((i + 1) / total) * 100}%` }) : null)).filter((x): x is HTMLElement => x !== null);
+  const waveMeter = h('div', { class: 'meter meter--wave', role: 'progressbar', 'aria-label': survival ? 'Menuju gelombang besar berikutnya' : 'Gelombang dimulai', 'aria-valuemin': '0', 'aria-valuemax': String(survival ? SURVIVAL.bigEvery : sim().totalWaves), 'aria-valuenow': '0' }, waveBar, ...flags);
   const guardBar = h('i', { style: '--v:100%' });
   const guardText = h('span', {}, '5 / 5');
   const guardMeter = h('div', { class: 'meter meter--house', role: 'progressbar', 'aria-label': 'Gerobak pengaman tersisa', 'aria-valuemin': '0', 'aria-valuemax': '5', 'aria-valuenow': '5' }, guardBar);
@@ -102,9 +113,16 @@ export function playScreen(ctx: AppCtx, run: PlayRun): ScreenInstance {
     const s = sim();
     sunVal.textContent = String(s.sun);
     sunBox.setAttribute('aria-label', `Sun ${s.sun}`);
-    waveText.textContent = `${s.wavesStarted} / ${s.totalWaves}`;
-    waveBar.style.setProperty('--v', `${(s.wavesCompleted / s.totalWaves) * 100}%`);
-    waveMeter.setAttribute('aria-valuenow', String(s.wavesStarted));
+    waveText.textContent = waveLabel();
+    if (survival) {
+      // bar = kemajuan menuju gelombang besar berikutnya (kelipatan 5); tepat di kelipatan 5 bar penuh lalu mulai lagi
+      const inCycle = s.wavesStarted === 0 ? 0 : ((s.wavesStarted - 1) % SURVIVAL.bigEvery) + 1;
+      waveBar.style.setProperty('--v', `${(inCycle / SURVIVAL.bigEvery) * 100}%`);
+      waveMeter.setAttribute('aria-valuenow', String(inCycle));
+    } else {
+      waveBar.style.setProperty('--v', `${(s.wavesCompleted / s.totalWaves) * 100}%`);
+      waveMeter.setAttribute('aria-valuenow', String(s.wavesStarted));
+    }
     const g = s.guardsReady;
     guardText.textContent = `${g} / 5`;
     guardBar.style.setProperty('--v', `${(g / 5) * 100}%`);
@@ -133,7 +151,7 @@ export function playScreen(ctx: AppCtx, run: PlayRun): ScreenInstance {
     bannerTimer = window.setTimeout(() => { banner.hidden = true; }, ms);
   }
   const loading = h('div', { class: 'loading', role: 'status' }, h('div', { class: 'spinner' }), h('p', {}, 'Memuat kebun…'));
-  const field = h('div', { class: 'play__field' }, h('span', { class: 'play__chip' }, `${MAP.name} · ${stage.name}`), loading, banner, toast.el);
+  const field = h('div', { class: 'play__field' }, h('span', { class: 'play__chip' }, survival ? MAP.name : `${MAP.name} · ${stage.name}`), loading, banner, toast.el);
 
   // ===== Tray =====
   const detail = h('div', { class: 'tray__detail', 'aria-live': 'polite' });
@@ -225,8 +243,9 @@ export function playScreen(ctx: AppCtx, run: PlayRun): ScreenInstance {
     const id = sfxForEvent(e); if (id) sfx.play(id);
     switch (e.type) {
       case 'resource-changed': case 'wave-completed': syncHud(); break;
+      case 'zombie-defeated': if (survival) syncHud(); break;
       case 'wave-started':
-        showBanner(e.big ? `Gelombang besar! ${e.wave} dari ${e.total}` : `Gelombang ${e.wave} dari ${e.total}`, e.big ? 'big' : 'info', e.big ? 2800 : 2200);
+        showBanner(survival ? (e.big ? `Gelombang besar! Gelombang ${e.wave}` : `Gelombang ${e.wave}`) : e.big ? `Gelombang besar! ${e.wave} dari ${e.total}` : `Gelombang ${e.wave} dari ${e.total}`, e.big ? 'big' : 'info', e.big ? 2800 : 2200);
         if (e.big) session.emit('shake', undefined); // getar ringan; scene menghormati reduced motion & pengaturan getar
         syncHud(); break;
       case 'wave-warning': showBanner('Gelombang besar mendekat!', 'warn', 2800); break;
@@ -236,14 +255,40 @@ export function playScreen(ctx: AppCtx, run: PlayRun): ScreenInstance {
       case 'stage-lost': music.stop(); endTimer = window.setTimeout(() => result('defeat'), 1000); showBanner('Rumah tertembus!', 'danger', 3000); break;
       default: break;
     }
-    if (e.type === 'wave-completed' && e.wave < e.total) showBanner(`Gelombang ${e.wave} selesai`, 'ok');
+    if (e.type === 'wave-completed' && !survival && e.wave < e.total) showBanner(`Gelombang ${e.wave} selesai`, 'ok');
   }
 
   // ===== Dialog =====
   function track(d: DialogHandle): DialogHandle { dialog = d; return d; }
 
+  function survivalResult(): void {
+    const s = sim();
+    const waves = s.wavesCompleted, kills = s.stats.zombiesDefeated;
+    const prev = ctx.shell.progress.get().survival?.[level.stageId];
+    const isRecord = commitScore();
+    const best = ctx.shell.progress.get().survival?.[level.stageId];
+    const dl = h('dl', { class: 'stat-grid' });
+    for (const [k, v] of [['Gelombang dilewati', String(waves)], ['Zombie dikalahkan', String(kills)], ['Rekor lingkungan ini', best ? `Gelombang ${best.waves} · ${best.kills} zombie` : '—'], ['Gelombang dicapai', String(s.wavesStarted)], ['Sun terkumpul', String(s.stats.sunCollected)], ['Waktu', fmtTime(s.time)]] as const) dl.append(h('dt', {}, k), h('dd', {}, v));
+    const lines = NPC_LINES.lose;
+    track(openDialog({
+      title: 'Rumah Tertembus', variant: 'defeat', onClose: () => { dialog = null; syncHud(); },
+      body: h('div', { class: 'result result--survival', 'data-result': 'survival' },
+        resultCast(false),
+        h('p', { class: 'result__score', role: 'status' }, h('b', {}, `Gelombang ${waves}`), ` · ${kills} zombie`),
+        h('p', { class: 'result__record' }, isRecord ? (prev ? 'Rekor baru!' : 'Rekor pertama!') : best ? `Rekor terbaik: gelombang ${best.waves} · ${best.kills} zombie` : ''),
+        h('p', { class: 'result__quote' }, `“${lines.wakwe}” — Wak We`),
+        dl,
+        h('p', { class: 'settings__note result__note' }, `Survival di ${stage.name} · seed ${session.currentSeed}`)),
+      actions: [
+        { label: 'Menu', kind: 'ghost', onClick: () => ctx.go('title') },
+        { label: 'Ulangi', kind: 'primary', autofocus: true, onClick: () => restartGame() }
+      ]
+    }));
+  }
+
   function result(kind: 'victory' | 'defeat'): void {
     if (destroyed) return;
+    if (survival) { survivalResult(); return; }
     const s = sim();
     const dl = h('dl', { class: 'stat-grid' });
     for (const [k, v] of [['Zombie dikalahkan', String(s.stats.zombiesDefeated)], ['Sun terkumpul', String(s.stats.sunCollected)], ['Tanaman hilang', String(s.stats.plantsLost)], ['Gerobak pengaman terpakai', `${5 - s.guardsReady} dari 5`], ['Waktu', fmtTime(s.time)]] as const) dl.append(h('dt', {}, k), h('dd', {}, v));
@@ -272,13 +317,16 @@ export function playScreen(ctx: AppCtx, run: PlayRun): ScreenInstance {
     session.setPaused(true);
     const s = sim();
     const dl = h('dl', { class: 'stat-grid' });
-    for (const [k, v] of [['Gelombang', `${s.wavesStarted} / ${s.totalWaves}`], ['Sun', String(s.sun)], ['Waktu', fmtTime(s.time)]] as const) dl.append(h('dt', {}, k), h('dd', {}, v));
+    const rows: [string, string][] = [['Gelombang', survival ? String(s.wavesStarted) : `${s.wavesStarted} / ${s.totalWaves}`]];
+    if (survival) rows.push(['Zombie dikalahkan', String(s.stats.zombiesDefeated)]);
+    rows.push(['Sun', String(s.sun)], ['Waktu', fmtTime(s.time)]);
+    for (const [k, v] of rows) dl.append(h('dt', {}, k), h('dd', {}, v));
     const rePause = () => session.setPaused(true);
     track(openDialog({
       title: 'Jeda', body: h('div', { class: 'pmenu' }, dl, h('p', { class: 'settings__note' }, `Seed ${session.currentSeed} (untuk laporan bug)`)),
       onClose: () => { dialog = null; session.setPaused(false); syncHud(); },
       actions: [
-        { label: 'Keluar ke menu', kind: 'danger', onClick: () => { rePause(); confirmDialog({ title: 'Keluar ke menu?', message: 'Kemajuan ronde ini akan hilang.', confirmLabel: 'Keluar', danger: true, onConfirm: () => ctx.go('title'), onCancel: () => pause() }); } },
+        { label: 'Keluar ke menu', kind: 'danger', onClick: () => { rePause(); confirmDialog({ title: 'Keluar ke menu?', message: survival ? 'Skor ronde ini tetap dicatat bila melampaui rekor.' : 'Kemajuan ronde ini akan hilang.', confirmLabel: 'Keluar', danger: true, onConfirm: () => { commitScore(); ctx.go('title'); }, onCancel: () => pause() }); } },
         { label: 'Ulangi', onClick: () => { rePause(); confirmDialog({ title: 'Ulangi ronde?', message: 'Semua tanaman, zombie, dan Sun akan direset.', confirmLabel: 'Ulangi', onConfirm: () => restartGame(), onCancel: () => pause() }); } },
         { label: 'Bantuan', onClick: () => { rePause(); showTutorial(() => pause()); } },
         { label: 'Pengaturan', onClick: () => { rePause(); window.setTimeout(() => ctx.shell.settings.open(), 0); syncHud(); } },
@@ -287,6 +335,7 @@ export function playScreen(ctx: AppCtx, run: PlayRun): ScreenInstance {
     }));
   }
   function restartGame(): void {
+    commitScore();
     window.clearTimeout(endTimer); window.clearTimeout(bannerTimer);
     banner.hidden = true; toast.el.hidden = true;
     session.restart();
@@ -349,6 +398,7 @@ export function playScreen(ctx: AppCtx, run: PlayRun): ScreenInstance {
       if (!tutorialSeen) { tutorialSeen = true; session.setPaused(true); showTutorial(() => session.setPaused(false)); }
     },
     destroy: () => {
+      commitScore();
       destroyed = true;
       offOrient(); roHud?.disconnect();
       window.clearTimeout(endTimer); window.clearTimeout(bannerTimer); window.clearTimeout(shortTimer);
