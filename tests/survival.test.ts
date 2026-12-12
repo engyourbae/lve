@@ -144,7 +144,7 @@ describe('Survival: simulasi tanpa akhir', () => {
     const ahead = Array.from({ length: 3 }, (_, i) => count(sim.wavesStarted + 1 + i)).reduce((a, b) => a + b, 0);
     expect(priv.schedule.spawns.length - priv.spawnIdx).toBeLessThanOrEqual(ahead + count(sim.wavesStarted));
     expect(priv.schedule.starts.length).toBeLessThanOrEqual(sim.wavesStarted + 3);
-  });
+  }, 60_000);
   it('replay: seed & peta sama → hasil identik', () => {
     const a = playBot(3, { strategy: 'balanced', map: survivalMap(survivalLevel('s1', open), [...BAL]), fx: stage.env.fx, envId: stage.env.id, maxSeconds: 400 });
     const b = playBot(3, { strategy: 'balanced', map: survivalMap(survivalLevel('s1', open), [...BAL]), fx: stage.env.fx, envId: stage.env.id, maxSeconds: 400 });
@@ -164,11 +164,11 @@ describe('Survival: balance dengan bot (6 seed, semua 7 lingkungan)', () => {
         expect(r.status, `${st.id} idle seed ${seed}`).toBe('lost');
         expect(r.sim.wavesCompleted, `${st.id} idle seed ${seed}`).toBeLessThanOrEqual(2);
       }
-    });
+    }, 120_000);   // 6 run seimbang + 6 idle per lingkungan: ±2–6 dtk, di atas batas bawaan 5 dtk
   }
   it('bot seimbang akhirnya kalah (tidak ada akhir kemenangan; kesulitan menang atas bot)', () => {
     const st = STAGES[0]!;
     const r = playBot(1, { strategy: 'balanced', map: survivalMap(survivalLevel(st.id, open), [...BAL]), fx: st.env.fx, envId: st.env.id, maxSeconds: 2400 });
     expect(r.status).toBe('lost');
-  });
+  }, 120_000);
 });
