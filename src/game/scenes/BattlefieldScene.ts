@@ -4,7 +4,7 @@ import { PLANT_BY_ID } from '../data/plants';
 import { plantCost } from '../data/combat';
 import { GRID, SPRITE_SIZE } from '../data/visual';
 import { renderBackground } from '../art/background';
-import { spriteKey } from '../art/sprites';
+import { spriteKey, spriteFrame } from '../art/sprites';
 import { cellCenter, cellRect, computeLayout, pointToCell, type BoardLayout } from '../systems/layout';
 import { WeatherSystem } from '../systems/weather';
 import { RippleSystem } from '../systems/ripples';
@@ -169,7 +169,8 @@ export class BattlefieldScene extends Phaser.Scene {
     const sel = this.session.state.selectedPlant;
     this.ghost?.destroy(); this.ghost = undefined;
     if (!sel || !PLANT_BY_ID.has(sel)) return;
-    this.ghost = this.add.image(-999, -999, spriteKey('plant', sel)).setAlpha(0.7).setDepth(6).setOrigin(0.5, 118 / SPRITE_SIZE).setDisplaySize(this.layout.cell * 1.12, this.layout.cell * 1.12);
+    const f = spriteFrame('plant', sel);
+    this.ghost = this.add.image(-999, -999, spriteKey('plant', sel)).setAlpha(0.7).setDepth(6).setOrigin(f.anchorX, f.anchorY).setDisplaySize(this.layout.cell * 1.12 * f.side / SPRITE_SIZE, this.layout.cell * 1.12 * f.side / SPRITE_SIZE);
   }
 
   // ===== Input =====

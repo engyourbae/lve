@@ -9,7 +9,7 @@ import { SURVIVAL, isSurvival } from '../../game/data/survival';
 import { CHALLENGES, CHALLENGE_BY_ID, challengeLevel, ruleText, starsForChallenge } from '../../game/data/challenges';
 import { GameSession } from '../../game/session';
 import type { GameEvent } from '../../game/sim/types';
-import { spriteDataUrl } from '../../game/art/sprites';
+import { auditSprites, spriteDataUrl } from '../../game/art/sprites';
 import type { AppCtx, PlayRun, ScreenInstance } from '../router';
 import { button, h, img } from '../ui/dom';
 import { confirmDialog, openDialog, type DialogHandle } from '../ui/dialog';
@@ -381,6 +381,7 @@ export function playScreen(ctx: AppCtx, run: PlayRun): ScreenInstance {
       if (destroyed) return;
       session.on('ready', () => {
         const qa = qaName(location.search);
+        if (qa === 'sprites') Object.assign(window, { __lveSprites: auditSprites() });
         if (qa) applyQaScenario(session, qa); loading.classList.add('is-leaving'); window.setTimeout(() => loading.remove(), 520); syncHud(); });
       game = createGame(field, session);
       field.append(banner, toast.el);

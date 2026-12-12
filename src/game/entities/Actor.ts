@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import type { AnimSpec, AnimState, Hitbox } from '../data/visual';
-import { SPRITE_ANCHOR, SPRITE_SIZE } from '../data/visual';
-import { spriteKey, SHADOW_KEY, type SpriteKind, type SpriteVariant } from '../art/sprites';
+import { SPRITE_ANCHOR, SPRITE_RENDER_SCALE, SPRITE_SIZE } from '../data/visual';
+import { spriteKey, spriteFrame, SHADOW_KEY, type SpriteKind, type SpriteVariant } from '../art/sprites';
 import { attackPose, diePose, hurtPose, idlePose, NEUTRAL, stateDuration, walkPose, type Pose } from '../art/animation';
 
 export interface ActorDef {
@@ -36,15 +36,21 @@ export class Actor {
     this.rest = def.kind === 'zombie' ? 'walk' : 'idle';
     this.state = this.rest;
     this.shadow = scene.add.image(0, 0, SHADOW_KEY).setAlpha(0.9);
-    this.sprite = scene.add.image(0, 0, spriteKey(def.kind, def.id)).setOrigin(SPRITE_ANCHOR.x, SPRITE_ANCHOR.y);
+    this.sprite = scene.add.image(0, 0, spriteKey(def.kind, def.id));
+    const f = spriteFrame(def.kind, def.id);
+    this.sprite.setOrigin(f.anchorX, f.anchorY);
     this.nextBlink = now + def.anim.blinkEvery[0] + Math.random() * (def.anim.blinkEvery[1] - def.anim.blinkEvery[0]);
   }
 
   setDepth(d: number): void { this.sprite.setDepth(d); this.shadow.setDepth(d - 0.5); }
 
-  place(x: number, footY: number, size: number): void {
+  /** `maxHeight` = tinggi figur maksimum (px) agar tidak menembus HUD. */
+  place(x: number, footY: number, wanted: number, maxHeight = Infinity): void {
+    const f = spriteFrame(this.def.kind, this.def.id);
+    // 1.08 = cadangan untuk squash/stretch animasi
+    const size = Math.min(wanted, (maxHeight * SPRITE_SIZE) / (f.figureH * 1.08));
     this.x = x; this.footY = footY; this.size = size;
-    this.sprite.setDisplaySize(size, size);
+    this.sprite.setDisplaySize((size * f.side) / SPRITE_SIZE, (size * f.side) / SPRITE_SIZE);
     this.shadow.setDisplaySize(size * 0.8, size * 0.24).setPosition(x, footY + size * 0.01);
   }
 
@@ -114,7 +120,7 @@ export class Actor {
     // Rotasi sprite sengaja TIDAK dipakai: WebGL memotong gambar yang dirotasi (terverifikasi lagi di Stage 05C).
     // Goyang = pergeseran lateral + squash/stretch.
     this.sprite.setPosition(this.x + (p.dx + p.rot * 0.55 + bn.dx) * k, this.footY + (p.dy + bn.dy) * k);
-    const tex = this.sprite.width || SPRITE_SIZE * 2;
+    const tex = SPRITE_SIZE * SPRITE_RENDER_SCALE;
     this.sprite.setScale((this.size * p.sx * bn.sx) / tex, (this.size * p.sy * bn.sy) / tex);
     this.sprite.setAlpha(p.alpha * this.fog);
     this.shadow.setAlpha(0.9 * p.alpha * this.fog);

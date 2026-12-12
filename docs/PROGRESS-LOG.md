@@ -309,3 +309,27 @@ Bagian 0 dan A sudah selesai (menurut pemilik); hanya Bagian B yang dikerjakan d
 - Pembaca layar (TalkBack/VoiceOver) belum diuji; kontras hanya diaudit untuk token desain, bukan semua warna di CSS tahap lama atau gambar canvas.
 - Kepemilikan hak atas logo engyourbae hanya "diberikan pemilik" (tidak bisa diverifikasi otomatis).
 - Prompt `10-POLISH-RELEASE.md` juga meminta halaman privasi/tentang, changelog, daftar periksa rilis, dan `LvE-Stage-10.zip`; itu di luar lima butir Bagian B dan belum dikerjakan.
+
+## Stage 09-V1 — Karakter terpotong
+
+Akar masalah: figur digambar di kotak logis 128×128 (kanvas 256 = render 2×) dan melewati tepinya. `GRID.topPad` sebelumnya tidak dipakai layout.
+
+Perbaikan: bingkai persegi per karakter dari gabungan kotak batas alpha semua pose (titik pijak tetap 64,118); skala per px logis tidak berubah; tinggi tampil dibatasi ruang di bawah HUD; `topPad` = 0.15 kini dipakai. Data sim/balance tidak diubah. `Actor.contains` ikut ukuran tampil.
+
+Diagnosis (px logis melewati kotak 128; sebelum → sesudah margin tepi 8px kanvas):
+
+| Karakter (semua posenya) | Lewat | Bingkai |
+|---|---|---|
+| boskampung | 19 | 174 |
+| akarjerat | 9.5 | 155 |
+| dedi | 6.5 | 149 |
+| meriamnangka | 2.5 | 141 |
+| rotanranger | 2.5 | 137 |
+| lutio | 1.5 | 136 |
+| roni | 1 | 133 |
+
+Karakter lain: 0 px melewati kotak. Sesudah perbaikan: nol pose dengan margin < 2px.
+
+Hasil: typecheck bersih, 340/340 unit, build berhasil, 50/50 e2e (Chromium headless 1243, bukan versi bawaan Playwright 1.65.2).
+
+BELUM diuji / dikerjakan: pemeriksaan visual & screenshot sebelum/sesudah; tes papan penuh baris 1 dan 5; ukuran 915×412, 800×360, 360×800, 1280×720 di browser; HP asli; batas tepi kanan saat zombie baru muncul; pecahan armor (`part:`).

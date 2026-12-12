@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { NPC_BY_ID, type NpcId, type NpcMood } from '../data/npcs';
 import { SPRITE_SIZE } from '../data/visual';
-import { spriteKey, type SpriteVariant } from '../art/sprites';
+import { spriteKey, spriteFrame, type SpriteVariant } from '../art/sprites';
 import type { GameEvent } from '../sim/types';
 import type { BoardLayout } from '../systems/layout';
 import type { MotionPolicy } from '../systems/motion';
@@ -42,7 +42,8 @@ export class PorchView {
       const cx = s.door ? wallW * 0.5 + l.ch * 0.06 : wallW * 0.5;
       const baseY = s.door ? ry + l.ch * 0.97 : ry + l.ch * 0.76;
       const size = l.ch * (s.door ? 0.98 : 0.8);
-      const img = scene.add.image(cx, baseY, spriteKey('npc', s.id)).setOrigin(0.5, 118 / SPRITE_SIZE).setDisplaySize(size, size).setDepth(3);
+      const f = spriteFrame('npc', s.id);
+      const img = scene.add.image(cx, baseY, spriteKey('npc', s.id)).setOrigin(f.anchorX, f.anchorY).setDisplaySize(size * f.side / SPRITE_SIZE, size * f.side / SPRITE_SIZE).setDepth(3);
       this.slots.push({ id: s.id, img, baseY, phase: Math.random() * 6, mood: 'calm', moodLeft: 0, hopLeft: 0, blinkAt: now + 1500 + Math.random() * 2500, blinkUntil: 0, hold: false });
     }
   }

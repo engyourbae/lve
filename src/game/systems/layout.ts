@@ -41,7 +41,7 @@ export function computeLayout(width: number, height: number): BoardLayout {
   const w = Math.max(1, width), h = Math.max(1, height);
   const hudTop = hudTopFor(h), bottomPad = bottomPadFor(h);
   const top = hudTop + 8;
-  const ch = Math.max(MIN_CH, Math.floor((h - top - bottomPad) / GRID.rows));
+  const ch = Math.max(MIN_CH, Math.floor((h - top - bottomPad) / (GRID.rows + GRID.topPad)));
   // sisakan minimal 1.2 lajur untuk teras dan 0.7 untuk halaman kanan (zombie muncul dari sini)
   const sideMin = ch * 1.9;
   const cwFit = Math.floor((w - sideMin) / GRID.cols);
@@ -51,7 +51,7 @@ export function computeLayout(width: number, height: number): BoardLayout {
   const houseW = Math.round(free * 0.62);
   const spawnW = Math.max(0, Math.round(free - houseW));
   const x0 = houseW;
-  const y0 = Math.round(top + Math.max(0, (h - top - bottomPad - boardH) / 2));
+  const y0 = Math.round(top + ch * GRID.topPad + Math.max(0, (h - top - bottomPad - boardH - ch * GRID.topPad) / 2));
   return { width: w, height: h, cell: ch, cw, ch, x0, y0, houseW, spawnW, cols: GRID.cols, rows: GRID.rows, boardW, boardH, hudTop, bottomPad };
 }
 

@@ -55,6 +55,8 @@ export class WorldView {
   /** Posisi gerobak pengaman saat siaga: di teras, tepat di kiri petak pertama. */
   private cartHome(): number { const l = this.layout; return l.x0 - Math.min(l.cw * 0.62, l.houseW * 0.3); }
 
+  /** Ruang dari titik pijak baris teratas sampai bawah HUD. */
+  private headroom(): number { return this.foot(0) - this.layout.hudTop - 2; }
   private foot(row: number): number { const rc = cellRect(this.layout, row, 0); return rc.y + rc.h * 0.94; }
 
   /** Bangun ulang semua tampilan dari keadaan simulasi (awal, resize, restart). */
@@ -80,7 +82,7 @@ export class WorldView {
     const l = this.layout;
     const a = new Actor(this.scene, { kind: 'plant', id: plant, anim: d.anim, hitbox: d.hitbox }, now);
     const c = cellCenter(l, row, col);
-    a.place(c.x, this.foot(row), l.cell * 1.3 * (plant === 'lutio' ? 1.1 : 1));
+    a.place(c.x, this.foot(row), l.cell * 1.3 * (plant === 'lutio' ? 1.1 : 1), this.headroom());
     a.setDepth(10 + row);
     if (dying) a.play('die', now);
     this.plants.set(id, a);
@@ -91,7 +93,7 @@ export class WorldView {
     const l = this.layout;
     const z = this.sim.zombies.get(id);
     const a = new Actor(this.scene, { kind: 'zombie', id: zid, anim: d.anim, hitbox: d.hitbox, walkPeriod: d.walkPeriod }, now);
-    a.place(l.x0 + (z?.x ?? SIM.spawnX) * l.cw, this.foot(row), l.cell * 1.25 * d.displayScale);
+    a.place(l.x0 + (z?.x ?? SIM.spawnX) * l.cw, this.foot(row), l.cell * 1.25 * d.displayScale, this.headroom());
     a.setDepth(10 + row + 0.2);
     if (dying) a.play('die', now);
     this.zombies.set(id, a);
