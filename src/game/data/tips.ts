@@ -48,7 +48,7 @@ export interface IntroItem { kind: 'plant' | 'zombie'; id: string; key: string; 
  * Level 1-1 dilewati (ditangani tutorial "Cara Bermain"); Survival tidak memperkenalkan apa pun.
  */
 export function introItems(level: LevelDef, hasSeen: (key: string) => boolean): IntroItem[] {
-  if (level.mode === 'survival' || (level.chapter === 1 && level.number === 1)) return [];
+  if (level.mode !== undefined || (level.chapter === 1 && level.number === 1)) return [];
   const out: IntroItem[] = [];
   for (const id of level.newPlants) { const key = seenKey.plant(id); if (!hasSeen(key)) out.push({ kind: 'plant', id, key, tip: PLANT_TIPS[id] }); }
   for (const id of level.newZombies) { const key = seenKey.zombie(id); if (!hasSeen(key)) out.push({ kind: 'zombie', id, key, tip: ZOMBIE_TIPS[id] }); }

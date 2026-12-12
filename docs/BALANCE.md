@@ -143,3 +143,20 @@ Bot seimbang selalu akhirnya kalah (tidak ada kemenangan di mode tanpa akhir; di
 - Alasan: zombie di sim sebelumnya tidak dibatasi; gelombang tinggi bisa menumpuk ratusan entitas dan menurunkan FPS di HP. Angka 48 masih PROVISIONAL (±10 per lajur), belum diukur di HP.
 - Bot Survival (6 seed, 7 lingkungan): semua syarat lama tetap lulus setelah perubahan. Tes baru memastikan puncak zombie hidup ≤ batas.
 - Tidak ada perubahan lain pada balance, musik, volume, atau PARTICLE_BUDGET (belum ada angka FPS/temuan main dari HP).
+
+## Stage 09 Bagian A — Mode Challenge (2026-12-12)
+Semua angka ada di `src/game/data/challenges.ts` (data, bukan cabang per id). Bot seimbang (`tests/bot.ts`, 6 seed) memakai kartu bawaan tiap tantangan; idle diuji 3 seed.
+| Tantangan | Lingkungan | Aturan khusus | Bot menang (seed 1-6) | Idle |
+|---|---|---|---:|---|
+| T1 Kartu Terkunci | s1 | 3 kartu ditentukan | 5/6 | kalah |
+| T2 Langit Mendung | s2 | tanpa Sun langit, Sun awal 300, maks 4 kartu | 5/6 | kalah |
+| T3 Hanya Abdul | s1 | hanya Abdul, Sun awal 150, maks 4 kartu | 6/6 | kalah |
+| T4 Pasukan Berbaja | s3 | hanya Tono (berlapis baja), Sun awal 200 | 6/6 | kalah |
+| T5 Modal Cekak | s2 | Sun awal 50, maks 3 kartu | 6/6 | kalah |
+| T6 Serbuan Kilat | s5 | gelombang rapat (jeda ±18 dtk) | 6/6 | kalah |
+| T7 Malam Tanpa Cahaya | s4 | 5 kartu ditentukan (jamur) | 4/6 | kalah |
+| T8 Hujan Petir | s6 | 5 kartu ditentukan | 5/6 | kalah |
+| T9 Raksasa Kampung | s7 | hanya Joko, tanpa Sun langit, Sun awal 300 | 6/6 | kalah |
+| T10 Duel Luti'o | s1 | 4 kartu ditentukan termasuk Luti'o | 4/6 (tidak disyaratkan: `botWinnable: false`) | kalah |
+Catatan penyetelan: T3 awalnya Sun awal 100 dan hanya menang 2-4/6; dinaikkan ke 150 dan gelombang diperingan. T6 awalnya 0/6 (gelombang terlalu rapat/banyak); diperingan menjadi 6/6. T8 diperingan dari 3/6. T7 pas di batas (4/6): jangan dipersulit tanpa bermain di HP.
+Bintang: 1 = menang; 2 = memenuhi `two`; 3 = memenuhi `two` dan `three` (gerobak terpakai, tanaman hilang, batas waktu, tergantung tantangan). Semua angka PROVISIONAL, belum dimainkan di HP.

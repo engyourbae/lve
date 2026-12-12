@@ -82,16 +82,15 @@ function mkApp() {
 }
 
 describe('layar', () => {
-  it('judul: menu lengkap; fitur belum ada dinonaktifkan jujur; copyright & logo tampil', () => {
+  it('judul: menu lengkap, tidak ada tombol nonaktif; copyright & logo tampil', () => {
     const { ctx, calls } = mkApp();
     const el = titleScreen(ctx).el;
     document.body.append(el);
     const labels = Array.from(el.querySelectorAll('.menu button')).map((b) => b.firstChild?.textContent);
     expect(labels).toEqual(['Main · Adventure', 'Survival', 'Challenge', 'Ensiklopedia', 'Pemain Lokal', 'Pengaturan', 'Kredit']);
     const disabled = Array.from(el.querySelectorAll<HTMLButtonElement>('.menu button[disabled]'));
-    expect(disabled).toHaveLength(1); // hanya Challenge; Survival (Stage 08) dan Ensiklopedia sudah aktif
-    expect(disabled[0]!.textContent).toContain('Challenge');
-    expect(disabled.every((b) => b.getAttribute('aria-disabled') === 'true' && b.querySelector('.badge'))).toBe(true);
+    expect(disabled).toHaveLength(0); // semua menu aktif sejak Challenge (Stage 09 A) menggantikan tombol "Segera"
+    expect(el.textContent).not.toContain('Segera');
     expect(el.textContent).toContain('© 2026 engyourbae');
     expect(el.querySelector('img[alt="engyourbae"]')).not.toBeNull();
     (el.querySelector('.menu button') as HTMLElement).click();
@@ -198,7 +197,7 @@ describe('layar', () => {
     const { shell } = mkApp();
     const destroy = vi.fn();
     const mk = (cls: string) => () => ({ el: Object.assign(document.createElement('div'), { className: cls }), destroy });
-    const app = new App(shell, { title: mk('a'), stages: mk('b'), survival: mk('f'), cards: mk('e'), credits: mk('c'), play: mk('d') });
+    const app = new App(shell, { title: mk('a'), stages: mk('b'), survival: mk('f'), challenge: mk('g'), cards: mk('e'), credits: mk('c'), play: mk('d') });
     app.show('title'); expect(shell.screenHost.querySelector('.a')).not.toBeNull();
     app.show('play'); expect(destroy).toHaveBeenCalledTimes(1);
     expect(shell.root.classList.contains('app--play')).toBe(true);

@@ -43,3 +43,7 @@
   .ency__row img{width:44px;height:44px}
   .ency__row p{margin:0;font-size:.8rem}
 }
+
+/* Stage 09 Bagian A: Challenge */
+.challenge__goal{font-size:var(--fs-sm);color:var(--c-text-dim);margin:0}
+.challenge-map .stage-card{min-height:48px}

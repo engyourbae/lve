@@ -14,7 +14,9 @@ export function cardsScreen(ctx: AppCtx, level: LevelDef): ScreenInstance {
   const stage = stageOf(level);
   const picked = new Set<PlantId>(defaultLoadout(level));
   const survival = level.mode === 'survival';
-  const back = button(survival ? '← Survival' : '← Peta', () => ctx.go(survival ? 'survival' : 'stages'));
+  const challenge = level.mode === 'challenge';
+  const fixed = !!level.fixedCards;
+  const back = button(survival ? '← Survival' : challenge ? '← Challenge' : '← Peta', () => ctx.go(survival ? 'survival' : challenge ? 'challenge' : 'stages'));
   const counter = h('span', { class: 'badge', role: 'status', 'aria-live': 'polite' });
   const hint = h('p', { class: 'settings__note cards__hint', role: 'status' });
   const begin = (): void => ctx.play({ level, stage, map: survival ? survivalMap(level, [...picked]) : mapFor(level, [...picked]) });
@@ -32,11 +34,11 @@ export function cardsScreen(ctx: AppCtx, level: LevelDef): ScreenInstance {
     for (const [id, b] of buttons) {
       const on = picked.has(id);
       b.setAttribute('aria-pressed', String(on)); b.classList.toggle('is-picked', on);
-      const full = !on && picked.size >= level.maxCards;
+      const full = fixed || (!on && picked.size >= level.maxCards);
       b.classList.toggle('is-full', full); b.setAttribute('aria-disabled', String(full));
     }
     const needSun = !picked.has('suryasprout');
-    hint.textContent = picked.size === 0 ? 'Pilih minimal satu kartu.' : picked.size >= level.maxCards ? `Kartu penuh (${level.maxCards}). Ketuk kartu terpilih untuk melepasnya.` : needSun ? 'Tanpa SuryaSprout, Sun hanya dari langit dan awal level.' : 'Ketuk kartu untuk memilih atau melepas.';
+    hint.textContent = fixed ? 'Kartu untuk tantangan ini sudah ditentukan.' : picked.size === 0 ? 'Pilih minimal satu kartu.' : picked.size >= level.maxCards ? `Kartu penuh (${level.maxCards}). Ketuk kartu terpilih untuk melepasnya.` : needSun ? 'Tanpa SuryaSprout, Sun hanya dari langit dan awal level.' : 'Ketuk kartu untuk memilih atau melepas.';
     (start as HTMLButtonElement).disabled = picked.size === 0;
   };
 
@@ -46,6 +48,7 @@ export function cardsScreen(ctx: AppCtx, level: LevelDef): ScreenInstance {
     const b = h('button', { type: 'button', class: 'pick', 'data-plant': id, 'aria-pressed': 'false',
       'aria-label': `${d.name}, ${cost} Sun. ${d.role}`,
       onClick: (() => {
+        if (fixed) return;
         if (picked.has(id)) picked.delete(id);
         else if (picked.size < level.maxCards) picked.add(id);
         sync();
@@ -56,7 +59,7 @@ export function cardsScreen(ctx: AppCtx, level: LevelDef): ScreenInstance {
   sync();
 
   const el = h('section', { class: 'page cards', 'aria-labelledby': 'cards-h' },
-    h('div', { class: 'page__head' }, back, h('h2', { id: 'cards-h' }, survival ? `Pilih Kartu · ${level.name}` : `Pilih Kartu · ${level.id} ${level.name}`), counter),
+    h('div', { class: 'page__head' }, back, h('h2', { id: 'cards-h' }, survival || challenge ? `Pilih Kartu · ${level.name}` : `Pilih Kartu · ${level.id} ${level.name}`), counter),
     grid,
     h('div', { class: 'cards__foot' }, hint, start));
   return { el, focus: () => start.focus() };

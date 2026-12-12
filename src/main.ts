@@ -9,6 +9,7 @@ import { App } from './app/router';
 import { titleScreen } from './app/screens/title';
 import { stagesScreen } from './app/screens/stages';
 import { survivalScreen } from './app/screens/survival';
+import { challengeScreen } from './app/screens/challenge';
 import { cardsScreen } from './app/screens/cards';
 import { safeStorage } from './app/storage';
 import { loadSettings } from './app/settings';
@@ -43,6 +44,7 @@ async function boot(host: HTMLElement): Promise<void> {
       title: (ctx) => titleScreen(ctx),
       stages: (ctx) => stagesScreen(ctx),
       survival: (ctx) => survivalScreen(ctx),
+      challenge: (ctx) => challengeScreen(ctx),
       cards: (ctx, level) => cardsScreen(ctx, level as LevelDef),
       credits: (ctx) => creditsScreen(ctx),
       play: (ctx, run) => playScreen(ctx, run as PlayRun)

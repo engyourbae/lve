@@ -253,3 +253,29 @@ Hanya Bagian 0 yang dikerjakan; Bagian A (Challenge) dan B (rilis) menyusul bert
 | e2e | **TIDAK dijalankan** (unduhan Chromium Playwright diblokir jaringan di sandbox ini); jalankan di komputer/CI Anda |
 
 **BELUM diuji:** e2e; FPS dan angka 48 di HP sungguhan; Ensiklopedia 844x350.
+
+
+## Stage 09 — Bagian A: Mode Challenge (2026-12-12)
+Tombol "Segera" diganti layar Challenge yang berfungsi.
+
+**Dikerjakan:**
+- Data `src/game/data/challenges.ts`: 10 tantangan (T1-T10), tiap tantangan satu level pendek (5 gelombang) dengan target, aturan khusus (kartu ditentukan, tanpa Sun langit, Sun awal kecil, satu jenis zombie, gelombang rapat), briefing Wak We, dan syarat bintang 2 dan 3 sendiri. Tidak ada `if` per id; tantangan dipakai ulang lewat `LevelDef` semu (`mode: 'challenge'`, `skySun`, `fixedCards`, `challengeId`), jadi simulasi, layar kartu, dan layar main tetap sama.
+- Terbuka bertahap: T1 setelah semua level Bab 1 selesai, tiap tantangan berikutnya setelah yang sebelumnya selesai.
+- Progres: skema **tetap v1**, kunci opsional `challenges` (validasi ketat; simpanan lama terbaca utuh; tes kompatibilitas di `tests/challenges.test.ts`).
+- Layar `src/app/screens/challenge.ts`: kartu tantangan (tombol sentuh besar, `aria-label`, status terkunci/terbuka/selesai, bintang), briefing (target, aturan, syarat bintang, kartu, zombie). Layar kartu: kartu tetap tidak bisa diganti. Layar hasil: bintang, syarat bintang 2 dan 3, tombol "Tantangan berikutnya".
+- Balance: lihat tabel di BALANCE.md (bot menang >= 4/6 seed di 9 tantangan yang dirancang bisa dimenangkan, idle selalu kalah di semua).
+- `tests/ui.test.ts` diubah: menu Challenge kini aktif.
+
+**Hasil yang dijalankan (sandbox ini):**
+| Langkah | Hasil |
+|---|---|
+| typecheck | lulus |
+| `npm test` | 25 berkas, 301 tes lulus (baru: `challenges.test.ts` 10, `challenge-screen.test.ts` 5) |
+| `npm run build` | lulus |
+| e2e | **TIDAK dijalankan** (Chromium Playwright tidak bisa diunduh di sandbox) |
+
+**BELUM diuji / catatan jujur:**
+- Screenshot asli 844x350 (`docs/qa-screenshots/stage09-*.png`) **belum ada**: butuh browser. Layar Challenge hanya diuji lewat jsdom, tata letaknya di 844x350 belum dilihat. Memakai kelas CSS peta level yang sudah ada (menggulir horizontal di landscape pendek).
+- Tidak ada e2e keyboard untuk layar Challenge (Bagian B).
+- Semua angka balance diuji bot saja, belum dimainkan manusia di HP; T7 tepat di batas 4/6.
+- Syarat bintang 3 belum dibuktikan bisa dicapai (bot tidak diukur untuk bintang).

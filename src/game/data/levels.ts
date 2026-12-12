@@ -14,7 +14,13 @@ export interface LevelDef {
   chapter: 1 | 2;
   number: number;        // 1..7 (urutan di dalam bab)
   /** Hanya level semu Survival yang mengisi ini (lihat data/survival.ts); level kampanye tidak. */
-  mode?: 'survival';
+  mode?: 'survival' | 'challenge';
+  /** Hanya level semu Challenge: id tantangan (data/challenges.ts). */
+  challengeId?: string;
+  /** Hanya Challenge: false = tanpa Sun dari langit (bawaan true). */
+  skySun?: boolean;
+  /** Hanya Challenge: kartu sudah ditentukan dan tidak bisa diganti pemain. */
+  fixedCards?: boolean;
   name: string;
   /** Id StageDef (lingkungan). */
   stageId: string;
@@ -109,7 +115,7 @@ export const stageOf = (l: LevelDef): StageDef => STAGES.find((s) => s.id === l.
 /** Peta simulasi untuk level + kartu pilihan pemain (dipangkas ke yang terbuka dan ≤ maxCards). */
 export function mapFor(level: LevelDef, picked: readonly PlantId[] = defaultLoadout(level)): SimMapDef {
   const ok = picked.filter((p, i) => level.available.includes(p) && picked.indexOf(p) === i).slice(0, level.maxCards);
-  return { id: level.id, name: `${level.id} ${level.name}`, loadout: ok, startSun: level.startSun, skySun: true, unlock: level.unlock, waves: level.waves };
+  return { id: level.id, name: level.mode === 'challenge' ? `Tantangan ${level.number} · ${level.name}` : `${level.id} ${level.name}`, loadout: ok, startSun: level.startSun, skySun: level.skySun ?? true, unlock: level.unlock, waves: level.waves };
 }
 
 /** Pilihan awal yang masuk akal: tanaman terbaru lebih dulu hingga penuh, SuryaSprout & BaraBiji selalu ikut. */

@@ -4,8 +4,9 @@ import { openEncyclopedia } from '../ui/encyclopedia';
 import type Phaser from 'phaser';
 import { PLANTS, type PlantId } from '../../game/data/plants';
 import { plantCooldown } from '../../game/data/combat';
-import { LEVELS } from '../../game/data/levels';
+import { LEVELS, type LevelDef } from '../../game/data/levels';
 import { SURVIVAL, isSurvival } from '../../game/data/survival';
+import { CHALLENGES, CHALLENGE_BY_ID, challengeLevel, ruleText, starsForChallenge } from '../../game/data/challenges';
 import { GameSession } from '../../game/session';
 import type { GameEvent } from '../../game/sim/types';
 import { spriteDataUrl } from '../../game/art/sprites';
@@ -293,8 +294,20 @@ export function playScreen(ctx: AppCtx, run: PlayRun): ScreenInstance {
     const dl = h('dl', { class: 'stat-grid' });
     for (const [k, v] of [['Zombie dikalahkan', String(s.stats.zombiesDefeated)], ['Sun terkumpul', String(s.stats.sunCollected)], ['Tanaman hilang', String(s.stats.plantsLost)], ['Gerobak pengaman terpakai', `${5 - s.guardsReady} dari 5`], ['Waktu', fmtTime(s.time)]] as const) dl.append(h('dt', {}, k), h('dd', {}, v));
     const win = kind === 'victory';
-    const rec = win ? ctx.shell.progress.win(level.id, 5 - s.guardsReady, s.stats.plantsLost, s.time) : null;
-    const next = LEVELS[LEVELS.findIndex((l) => l.id === level.id) + 1] ?? null;
+    const cdef = level.mode === 'challenge' ? CHALLENGE_BY_ID.get(level.challengeId ?? '') : undefined;
+    let rec: { stars: number; improved: boolean } | null = null;
+    let next: LevelDef | null = null;
+    if (cdef) {
+      if (win) {
+        const stars = starsForChallenge(cdef, true, 5 - s.guardsReady, s.stats.plantsLost, s.time) as 1 | 2 | 3;
+        rec = { stars, improved: ctx.shell.progress.challengeWin(cdef.id, stars, s.time) };
+      }
+      const nd = CHALLENGES[CHALLENGES.findIndex((c) => c.id === cdef.id) + 1];
+      next = win && nd ? challengeLevel(nd) : null;
+    } else {
+      rec = win ? ctx.shell.progress.win(level.id, 5 - s.guardsReady, s.stats.plantsLost, s.time) : null;
+      next = LEVELS[LEVELS.findIndex((l) => l.id === level.id) + 1] ?? null;
+    }
     const lines = win ? NPC_LINES.win : NPC_LINES.lose;
     track(openDialog({
       title: win ? 'Kebun Aman!' : 'Rumah Tertembus', variant: kind, onClose: () => { dialog = null; syncHud(); },
@@ -303,11 +316,12 @@ export function playScreen(ctx: AppCtx, run: PlayRun): ScreenInstance {
         h('p', { class: 'result__quote' }, `“${lines.wakwe}” — Wak We`),
         ...(rec ? [h('p', { class: 'result__stars', role: 'img', 'aria-label': `${rec.stars} dari 3 bintang` }, '★'.repeat(rec.stars) + '☆'.repeat(3 - rec.stars), rec.improved ? ' · rekor baru!' : '')] : []),
         dl,
-        h('p', { class: 'settings__note result__note' }, win ? `Semua ${s.totalWaves} gelombang berhasil ditahan di ${stage.name}.` : 'Zombie lolos ke rumah saat gerobak pengaman lajur itu sudah habis. Perkuat lajur yang jebol dan coba lagi.', ` Level ${level.id} · seed ${session.currentSeed}`)),
+        h('p', { class: 'settings__note result__note' }, win ? `Semua ${s.totalWaves} gelombang berhasil ditahan di ${stage.name}.` : 'Zombie lolos ke rumah saat gerobak pengaman lajur itu sudah habis. Perkuat lajur yang jebol dan coba lagi.', ` ${cdef ? `Tantangan ${level.number}` : `Level ${level.id}`} · seed ${session.currentSeed}`),
+        ...(cdef ? [h('p', { class: 'settings__note result__note' }, `Bintang 2: ${ruleText(cdef.two)}. Bintang 3: ${ruleText(cdef.three)}.`)] : [])),
       actions: [
-        { label: 'Menu', kind: 'ghost', onClick: () => ctx.go('title') },
+        { label: 'Menu', kind: 'ghost', onClick: () => ctx.go(cdef ? 'challenge' : 'title') },
         { label: 'Ulangi', kind: win && next ? 'ghost' : 'primary', autofocus: !(win && next), onClick: () => restartGame() },
-        ...(win && next ? [{ label: 'Level berikutnya', kind: 'primary' as const, autofocus: true, onClick: () => ctx.pick(next) }] : [])
+        ...(win && next ? [{ label: cdef ? 'Tantangan berikutnya' : 'Level berikutnya', kind: 'primary' as const, autofocus: true, onClick: () => ctx.pick(next) }] : [])
       ]
     }));
   }

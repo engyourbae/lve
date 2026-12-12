@@ -4,6 +4,7 @@ import { betterScore, type SurvivalScore } from '../game/data/survival';
 import { PLANTS, type PlantId } from '../game/data/plants';
 import { ZOMBIES, type ZombieId } from '../game/data/zombies';
 import { seenKey } from '../game/data/tips';
+import { CHALLENGES } from '../game/data/challenges';
 
 /* Skema progres TETAP versi 1: level disimpan per id ('1-1', '2-3', ...). Id bab 2 baru dikenali `parseProgress`
    karena diturunkan dari LEVELS, sehingga simpanan lama dari Stage 07 terbaca apa adanya (tanpa migrasi). */
@@ -18,6 +19,8 @@ export interface Progress {
   v: 1; levels: Record<string, { stars: Stars; best?: number }>; survival?: Record<string, SurvivalScore>;
   /** Opsional (Stage 08 Bagian C): hal yang sudah dikenalkan/ditampilkan ('plant:id', 'zombie:id', 'level:id'). Simpanan lama tanpa kunci ini tetap sah. */
   seen?: string[];
+  /** Opsional (Stage 09 Bagian A): hasil Challenge per id ('c1'…). Simpanan lama tanpa kunci ini tetap sah. */
+  challenges?: Record<string, { stars: Stars; best?: number }>;
 }
 export type LevelStatus = 'locked' | 'open' | 'done';
 
@@ -25,6 +28,7 @@ export const freshProgress = (): Progress => ({ v: 1, levels: {} });
 
 const ids = new Set(LEVELS.map((l) => l.id));
 const stageIds = new Set(STAGES.map((s) => s.id));
+const challengeIds = new Set(CHALLENGES.map((c) => c.id));
 const seenIds = new Set<string>([...PLANTS.map((p) => seenKey.plant(p.id)), ...ZOMBIES.map((z) => seenKey.zombie(z.id)), ...LEVELS.map((l) => seenKey.level(l.id))]);
 
 /** Validasi ketat: data rusak/aneh → progres baru (tanpa melempar). Bintang di luar 1..3 dan id tak dikenal dibuang. */
@@ -57,6 +61,18 @@ export function parseProgress(raw: unknown): Progress {
   if (Array.isArray(seen)) {
     const ok = [...new Set(seen.filter((k): k is string => typeof k === 'string' && seenIds.has(k)))];
     if (ok.length) out.seen = ok;
+  }
+  const ch = (raw as { challenges?: unknown }).challenges;
+  if (ch && typeof ch === 'object' && !Array.isArray(ch)) {
+    const rec: Record<string, { stars: Stars; best?: number }> = {};
+    for (const [id, val] of Object.entries(ch as Record<string, unknown>)) {
+      if (!challengeIds.has(id) || !val || typeof val !== 'object') continue;
+      const s = (val as { stars?: unknown }).stars;
+      if (s !== 1 && s !== 2 && s !== 3) continue;
+      const best = (val as { best?: unknown }).best;
+      rec[id] = typeof best === 'number' && Number.isFinite(best) && best > 0 ? { stars: s, best } : { stars: s };
+    }
+    if (Object.keys(rec).length) out.challenges = rec;
   }
   return out;
 }
@@ -95,6 +111,29 @@ export function recordSurvival(p: Progress, stageId: string, score: SurvivalScor
   if (!stageIds.has(stageId) || (waves === 0 && kills === 0) || !betterScore(next, p.survival?.[stageId])) return { progress: p, record: false };
   return { progress: { ...p, survival: { ...p.survival, [stageId]: next } }, record: true };
 }
+
+/* ===== Challenge (Stage 09 Bagian A) ===== */
+/** Bab 1 selesai = semua level bab 1 punya bintang. Challenge baru terbuka setelah itu. */
+export const chapter1Done = (p: Progress): boolean => LEVELS.filter((l) => l.chapter === 1).every((l) => p.levels[l.id]);
+
+/** Terbuka bertahap: tantangan 1 setelah bab 1 selesai, tiap tantangan berikutnya setelah sebelumnya selesai. */
+export function challengeStatus(p: Progress, id: string): LevelStatus {
+  if (p.challenges?.[id]) return 'done';
+  const i = CHALLENGES.findIndex((c) => c.id === id);
+  if (i < 0 || !chapter1Done(p)) return 'locked';
+  return i === 0 || p.challenges?.[CHALLENGES[i - 1]!.id] ? 'open' : 'locked';
+}
+
+/** Catat hasil menang Challenge; bintang naik / waktu membaik saja. Mengembalikan progres baru. */
+export function recordChallenge(p: Progress, id: string, stars: Stars, time: number): { progress: Progress; improved: boolean } {
+  if (!challengeIds.has(id) || stars < 1) return { progress: p, improved: false };
+  const old = p.challenges?.[id];
+  const best = old?.best !== undefined ? Math.min(old.best, time) : time;
+  const next = { stars: Math.max(old?.stars ?? 0, stars) as Stars, best };
+  return { progress: { ...p, challenges: { ...p.challenges, [id]: next } }, improved: !old || stars > old.stars };
+}
+
+export const challengeStars = (p: Progress): number => Object.values(p.challenges ?? {}).reduce((n, c) => n + c.stars, 0);
 
 export const hasSeen = (p: Progress, key: string): boolean => !!p.seen?.includes(key);
 
@@ -139,6 +178,12 @@ export class ProgressStore {
     const r = recordSurvival(this.p, stageId, score);
     if (r.record) { this.p = r.progress; writeJson(this.kv, PROGRESS_KEY, this.p); }
     return r.record;
+  }
+  /** Catat kemenangan Challenge; kembalikan true bila bintang baru/lebih tinggi. */
+  challengeWin(id: string, stars: Stars, time: number): boolean {
+    const r = recordChallenge(this.p, id, stars, time);
+    if (r.progress !== this.p) { this.p = r.progress; writeJson(this.kv, PROGRESS_KEY, this.p); }
+    return r.improved;
   }
   hasSeen(key: string): boolean { return hasSeen(this.p, key); }
   /** Tandai dilihat dan simpan (aman bila penyimpanan rusak). */
