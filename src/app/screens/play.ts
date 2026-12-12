@@ -249,7 +249,7 @@ export function playScreen(ctx: AppCtx, run: PlayRun): ScreenInstance {
     for (const [k, v] of [['Zombie dikalahkan', String(s.stats.zombiesDefeated)], ['Sun terkumpul', String(s.stats.sunCollected)], ['Tanaman hilang', String(s.stats.plantsLost)], ['Gerobak pengaman terpakai', `${5 - s.guardsReady} dari 5`], ['Waktu', fmtTime(s.time)]] as const) dl.append(h('dt', {}, k), h('dd', {}, v));
     const win = kind === 'victory';
     const rec = win ? ctx.shell.progress.win(level.id, 5 - s.guardsReady, s.stats.plantsLost, s.time) : null;
-    const next = LEVELS[level.number] ?? null;
+    const next = LEVELS[LEVELS.findIndex((l) => l.id === level.id) + 1] ?? null;
     const lines = win ? NPC_LINES.win : NPC_LINES.lose;
     track(openDialog({
       title: win ? 'Kebun Aman!' : 'Rumah Tertembus', variant: kind, onClose: () => { dialog = null; syncHud(); },

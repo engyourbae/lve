@@ -14,12 +14,28 @@ export async function startStage(page: Page, envName: string | RegExp = /Halaman
 }
 
 /** Isi progres tersimpan agar semua level terbuka (untuk uji per lingkungan). */
-export async function unlockAll(page: Page): Promise<void> {
-  await page.addInitScript(() => {
+export async function unlockAll(page: Page, chapters: 1 | 2 = 1): Promise<void> {
+  await page.addInitScript((ch) => {
     const levels: Record<string, { stars: number }> = {};
     for (let i = 1; i <= 7; i++) levels[`1-${i}`] = { stars: 3 };
+    // chapters = 2 → bab 2 juga terbuka (2-1…2-6 selesai, jadi 2-7 terbuka)
+    if (ch === 2) for (let i = 1; i <= 6; i++) levels[`2-${i}`] = { stars: 2 };
     if (!localStorage.getItem('lve.progress.v1')) localStorage.setItem('lve.progress.v1', JSON.stringify({ v: 1, levels }));
-  });
+  }, chapters);
+}
+
+/** Mulai level tertentu lewat id (mis. '2-3'): peta → briefing → pilih kartu → Mulai. */
+export async function startLevel(page: Page, levelId: string, query = ''): Promise<void> {
+  await unlockAll(page, 2);
+  await page.goto(`/lve/${query}`);
+  await page.getByRole('button', { name: /Main · Adventure/ }).click();
+  await page.locator(`.stage-card[data-level="${levelId}"]`).scrollIntoViewIfNeeded();
+  await page.locator(`.stage-card[data-level="${levelId}"]`).click();
+  await page.getByRole('button', { name: 'Pilih kartu' }).click();
+  await page.getByRole('button', { name: 'Mulai', exact: true }).click();
+  const skip = page.getByRole('button', { name: 'Lewati' });
+  if (await skip.isVisible().catch(() => false)) await skip.click();
+  await page.locator('canvas').waitFor();
 }
 
 export interface Box { x: number; y: number; width: number; height: number }

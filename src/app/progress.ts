@@ -1,4 +1,7 @@
 import { LEVELS, starsFor } from '../game/data/levels';
+
+/* Skema progres TETAP versi 1: level disimpan per id ('1-1', '2-3', ...). Id bab 2 baru dikenali `parseProgress`
+   karena diturunkan dari LEVELS, sehingga simpanan lama dari Stage 07 terbaca apa adanya (tanpa migrasi). */
 import { readJson, writeJson, type KV } from './storage';
 export { SETTINGS_KEY } from './storage';
 
@@ -45,6 +48,12 @@ export function recordWin(p: Progress, id: string, guardsUsed: number, plantsLos
 }
 
 export const totalStars = (p: Progress): number => Object.values(p.levels).reduce((n, l) => n + l.stars, 0);
+
+/** Bintang diraih / maksimum / level selesai untuk satu bab. */
+export function chapterStats(p: Progress, chapter: 1 | 2): { stars: number; max: number; done: number; total: number } {
+  const lv = LEVELS.filter((l) => l.chapter === chapter);
+  return { stars: lv.reduce((n, l) => n + (p.levels[l.id]?.stars ?? 0), 0), max: lv.length * 3, done: lv.filter((l) => p.levels[l.id]).length, total: lv.length };
+}
 
 export class ProgressStore {
   private p: Progress;

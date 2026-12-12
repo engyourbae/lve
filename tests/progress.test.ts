@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseProgress, statusOf, recordWin, ProgressStore, freshProgress, totalStars, PROGRESS_KEY } from '../src/app/progress';
+import { parseProgress, statusOf, recordWin, ProgressStore, freshProgress, totalStars, chapterStats, PROGRESS_KEY } from '../src/app/progress';
 import { loadSettings, persistSettings, SettingsStore, DEFAULT_SETTINGS } from '../src/app/settings';
 import { SETTINGS_KEY, readJson, writeJson, type KV } from '../src/app/storage';
 
@@ -40,6 +40,41 @@ describe('Progres kampanye', () => {
   it('penyimpanan tidak tersedia / melempar galat: tetap berfungsi di memori', () => {
     for (const kv of [null, boom]) { const s = new ProgressStore(kv); expect(() => s.win('1-1', 0, 0, 90)).not.toThrow(); expect(s.get().levels['1-1']!.stars).toBe(3); }
     expect(readJson(boom, 'k')).toBeUndefined(); expect(writeJson(boom, 'k', 1)).toBe(false); expect(writeJson(null, 'k', 1)).toBe(false);
+  });
+});
+
+describe('Progres bab 2 (Stage 08) dan kompatibilitas skema versi 1', () => {
+  const ch1Done = (): ReturnType<typeof freshProgress> => { let p = freshProgress(); for (let i = 1; i <= 7; i++) p = recordWin(p, `1-${i}`, 0, 0, 100 + i).progress; return p; };
+  it('bab 2 terkunci sampai 1-7 selesai; 2-1 terbuka setelahnya; lalu berurutan', () => {
+    let p = freshProgress();
+    for (let i = 1; i <= 6; i++) p = recordWin(p, `1-${i}`, 0, 0, 100).progress;
+    expect(statusOf(p, '1-7')).toBe('open'); expect(statusOf(p, '2-1')).toBe('locked');
+    p = recordWin(p, '1-7', 0, 0, 100).progress;
+    expect(statusOf(p, '2-1')).toBe('open'); expect(statusOf(p, '2-2')).toBe('locked');
+    p = recordWin(p, '2-1', 1, 2, 300).progress;
+    expect(statusOf(p, '2-1')).toBe('done'); expect(statusOf(p, '2-2')).toBe('open'); expect(statusOf(p, '2-7')).toBe('locked');
+  });
+  it('simpanan lama Stage 07 (v1, hanya 1-x) terbaca utuh tanpa migrasi; id bab 2 kini dikenali', () => {
+    const old = { v: 1, levels: { '1-1': { stars: 3, best: 90 }, '1-2': { stars: 2, best: 120 }, '1-3': { stars: 1 } } };
+    const p = parseProgress(JSON.parse(JSON.stringify(old)));
+    expect(p).toEqual(old);
+    const withCh2 = parseProgress({ v: 1, levels: { ...old.levels, '2-1': { stars: 3, best: 200 }, '2-9': { stars: 3 }, '3-1': { stars: 3 } } });
+    expect(withCh2.levels['2-1']).toEqual({ stars: 3, best: 200 });
+    expect(withCh2.levels['2-9']).toBeUndefined(); expect(withCh2.levels['3-1']).toBeUndefined();
+    const kv = new MemKV(); kv.setItem(PROGRESS_KEY, JSON.stringify(old));
+    expect(new ProgressStore(kv).get()).toEqual(old);
+    expect(PROGRESS_KEY).toBe('lve.progress.v1');
+  });
+  it('bintang per bab dan total; bintang bab 2 memakai aturan yang sama', () => {
+    let p = ch1Done();
+    expect(chapterStats(p, 1)).toEqual({ stars: 21, max: 21, done: 7, total: 7 });
+    expect(chapterStats(p, 2)).toEqual({ stars: 0, max: 21, done: 0, total: 7 });
+    const a = recordWin(p, '2-1', 0, 3, 300); expect(a.stars).toBe(3);
+    const b = recordWin(p, '2-2', 2, 0, 300); expect(b.stars).toBe(2);
+    const c = recordWin(p, '2-3', 3, 0, 300); expect(c.stars).toBe(1);
+    p = recordWin(recordWin(a.progress, '2-2', 2, 0, 300).progress, '2-3', 3, 0, 300).progress;
+    expect(chapterStats(p, 2)).toEqual({ stars: 6, max: 21, done: 3, total: 7 });
+    expect(totalStars(p)).toBe(27);
   });
 });
 

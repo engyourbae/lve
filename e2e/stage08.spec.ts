@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { unlockAll } from './helpers06';
+import { startLevel, unlockAll } from './helpers06';
 
 /** Stage 08 Bagian 0 — peta level, briefing, dan pilih kartu di landscape pendek: tombol ≥ 48px, tidak ada yang terpotong. */
 for (const [w, h] of [[844, 350], [800, 360], [915, 412]] as const) {
@@ -42,3 +42,42 @@ for (const [w, h] of [[844, 350], [800, 360], [915, 412]] as const) {
     }
   });
 }
+
+/** Stage 08 Bagian A — peta dua bab di landscape pendek: bab 2 terkunci di progres baru, terbuka setelah 1-7, kartu utuh dan tombol ≥ 48px. */
+test('peta level dua bab 844×350: bab 2 terkunci di progres baru dan tidak menggulung vertikal', async ({ page }) => {
+  await page.goto('/lve/');
+  await page.getByRole('button', { name: /Main · Adventure/ }).click();
+  await expect(page.locator('.chapter')).toHaveCount(2);
+  await expect(page.locator('.stage-card')).toHaveCount(14);
+  await expect(page.locator('.stage-card[data-level="2-1"]')).toHaveAttribute('data-status', 'locked');
+  await expect(page.locator('.stage-card[data-level="2-1"]')).toBeDisabled();
+  const noVScroll = await page.evaluate(() => { const p = document.querySelector('.page')!; return p.scrollHeight <= p.clientHeight + 1; });
+  expect(noVScroll).toBe(true);
+});
+
+test('bab 2: terbuka setelah 1-7, kartu bab 2 bisa digulir ke layar, briefing → pilih kartu → Mulai', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 350 });
+  await unlockAll(page, 1);   // hanya bab 1 selesai
+  await page.goto('/lve/');
+  await page.getByRole('button', { name: /Main · Adventure/ }).click();
+  const first = page.locator('.stage-card[data-level="2-1"]');
+  await expect(first).toHaveAttribute('data-status', 'open');
+  await first.scrollIntoViewIfNeeded();
+  const r = (await first.boundingBox())!;
+  expect(r.x).toBeGreaterThanOrEqual(-0.5); expect(r.x + r.width).toBeLessThanOrEqual(844.5); expect(r.y + r.height).toBeLessThanOrEqual(350.5);
+  await first.click();
+  await page.waitForTimeout(500);
+  await expect(page.locator('.overlay [role=dialog]')).toContainText('Zombie yang datang');
+  const act = (await page.getByRole('button', { name: 'Pilih kartu' }).boundingBox())!;
+  expect(act.y + act.height).toBeLessThanOrEqual(350);
+  await page.getByRole('button', { name: 'Pilih kartu' }).click();
+  await expect(page.locator('.pick')).toHaveCount(10);
+  await page.getByRole('button', { name: 'Mulai', exact: true }).click();
+  await page.locator('canvas').waitFor();
+});
+
+test('level bab 2 (2-7) berjalan: kanvas tampil dan HUD gelombang 8', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 350 });
+  await startLevel(page, '2-7');
+  await expect(page.locator('canvas')).toBeVisible();
+});

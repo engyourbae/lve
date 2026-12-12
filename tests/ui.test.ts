@@ -105,12 +105,12 @@ describe('layar', () => {
     const t = creditsScreen(ctx).el.textContent!;
     expect(t).toContain('engyourbae'); expect(t).toContain('Wak We'); expect(t).toContain('© 2026 engyourbae');
   });
-  it('peta level: 7 kartu; hanya 1-1 terbuka di progres baru; klik membuka briefing lalu layar pilih kartu', () => {
+  it('peta level: 14 kartu (2 bab × 7); hanya 1-1 terbuka di progres baru; klik membuka briefing lalu layar pilih kartu', () => {
     const { ctx, calls } = mkApp();
     const el = stagesScreen(ctx).el; document.body.append(el);
     const cards = el.querySelectorAll<HTMLButtonElement>('.stage-card');
-    expect(cards).toHaveLength(7);
-    expect(Array.from(cards).map((c) => c.dataset.status)).toEqual(['open', 'locked', 'locked', 'locked', 'locked', 'locked', 'locked']);
+    expect(cards).toHaveLength(14);
+    expect(Array.from(cards).map((c) => c.dataset.status)).toEqual(['open', ...Array<string>(13).fill('locked')]);
     expect(cards[1]!.disabled).toBe(true);
     cards[0]!.click();
     expect(document.querySelector('.overlay [role=dialog]')!.textContent).toContain('Efek lingkungan');
@@ -124,6 +124,26 @@ describe('layar', () => {
     const cards = el.querySelectorAll<HTMLButtonElement>('.stage-card');
     expect(cards[0]!.dataset.status).toBe('done'); expect(cards[1]!.dataset.status).toBe('open'); expect(cards[2]!.dataset.status).toBe('locked');
     expect(cards[0]!.querySelector('.stars')!.getAttribute('aria-label')).toBe('3 dari 3 bintang');
+  });
+  it('peta level: dua bab dengan pemisah, bintang per bab, bab 2 terkunci sampai 1-7 selesai', () => {
+    const { ctx, shell } = mkApp();
+    for (let i = 1; i <= 6; i++) shell.progress.win(`1-${i}`, 0, 0, 100);
+    let el = stagesScreen(ctx).el; document.body.append(el);
+    expect(el.querySelectorAll('.chapter')).toHaveLength(2);
+    expect(el.querySelectorAll('.stage-card')).toHaveLength(14);
+    expect(el.querySelector<HTMLElement>('[data-level="2-1"]')!.dataset.status).toBe('locked');
+    expect(el.querySelector('[data-level="2-1"]')!.textContent).toContain('1-7');
+    const heads = Array.from(el.querySelectorAll('.chapter__head h3')).map((n) => n.textContent);
+    expect(heads[0]).toContain('Bab 1'); expect(heads[1]).toContain('Bab 2');
+    expect(el.querySelector('.chapter--1 .chapter__stars')!.textContent).toBe('★ 18 / 21');
+    expect(el.querySelector('.chapter--2 .chapter__stars')!.textContent).toBe('★ 0 / 21');
+    document.body.innerHTML = '<div id="app"></div>';
+    shell.progress.win('1-7', 0, 0, 100); shell.progress.win('2-1', 0, 0, 200);
+    el = stagesScreen(ctx).el; document.body.append(el);
+    expect(el.querySelector<HTMLElement>('[data-level="2-1"]')!.dataset.status).toBe('done');
+    expect(el.querySelector<HTMLElement>('[data-level="2-2"]')!.dataset.status).toBe('open');
+    expect(el.querySelector('.chapter--2 .chapter__stars')!.textContent).toBe('★ 3 / 21');
+    expect(el.querySelector('.page__head .badge')!.textContent).toBe('★ 24 / 42');
   });
   it('pilih kartu: pilihan awal terisi, ketuk melepas/memilih, batas maxCards, Mulai membawa kartu terpilih', () => {
     const { ctx, calls } = mkApp();

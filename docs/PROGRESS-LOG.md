@@ -146,3 +146,32 @@ Terukur **15,0–15,1 fps** (5 lajur penuh + 12 zombie, hujan) pada renderer per
 - Item 5 (FPS) dan item 6 (volume musik/efek, tempo, balance dari main nyata): menunggu temuan HP pemilik; kolom temuan pada prompt belum diisi. Balance tidak diubah; bot tetap lulus.
 - Suara dan musik belum didengar di perangkat sungguhan.
 - Bagian A, B, C Stage 08 belum dikerjakan.
+
+## Stage 08 — Bagian A: Bab 2, level 2-1 sampai 2-7 (2026-12-12)
+Bagian 0 dinyatakan selesai oleh pemilik; hanya Bagian A yang dikerjakan di sini (B dan C belum disentuh).
+
+**Dikerjakan:**
+- `src/game/data/levels.ts`: `LevelDef` mendapat `chapter: 1 | 2`; `number` tetap 1..7 di dalam bab. Bab 1 dipertahankan apa adanya (`CHAPTER_1`), bab 2 = `CHAPTER_2` (2-1…2-7) dengan 10 tanaman terbuka, maks 8 kartu, Sun awal, 8 gelombang, gelombang besar di akhir, mini bos Tono/Pak RT (2-3, 2-4, 2-6) dan Bos Kampung di 2-7. Ditambah `CHAPTERS` (judul bab). Urutan lingkungan bab 2: malam, hujan, sore, kabut, tanah basah, siang, bos.
+- `src/app/progress.ts`: **skema progres TETAP v1** (kunci `lve.progress.v1`): level disimpan per id, id bab 2 otomatis dikenali karena diturunkan dari `LEVELS`; 2-1 terbuka setelah 1-7 selesai lewat aturan urutan yang sama. Jadi tidak perlu migrasi; simpanan lama Stage 07 terbaca utuh (dites). Ditambah `chapterStats()` (bintang/maks/selesai per bab).
+- `src/app/screens/stages.ts` + `src/styles/stage07.css`: peta level menampilkan dua bab dengan pemisah dan judul bab; badge bintang per bab (+ total di kepala halaman). Di landscape pendek tetap satu baris geser-horizontal (tanpa gulir vertikal), kepala bab menjadi penanda vertikal di antara bab. Kartu terkunci 2-1 menulis "Selesaikan level 1-7 untuk membuka Bab 2." Briefing bab 2 menampilkan "Zombie yang datang" (semua jenis di jadwal) dan menyebut gelombang besar di tengah bila ada.
+- `src/app/screens/play.ts`: "Level berikutnya" kini berdasarkan urutan global (1-7 → 2-1; setelah 2-7 tidak ada tombol).
+
+**Tes:** `tests/levels.test.ts` (bab 1 disaring `chapter===1`; blok baru bab 2: struktur, urutan lingkungan baru, 10 tanaman, tanpa zombie yang belum dikenal, urutan waktu, lebih padat ≥1,3× bab 1, ada mini bos; balance bot ≥4/6 dan idle kalah kini untuk 14 level), `tests/progress.test.ts` (kunci bab 2, kompatibilitas simpanan lama, bintang per bab), `tests/ui.test.ts` (peta 14 kartu, dua bab, bab 2 terkunci/terbuka, bintang per bab). e2e: `e2e/stage08.spec.ts` (+3 tes), `e2e/screenshots.spec.ts` (+2), helper `unlockAll(page, 2)` dan `startLevel`.
+
+**Hasil yang dijalankan (Phaser 4.2.1, Vite, Vitest, Playwright asli; Chromium 1243 lewat `LVE_CHROME_EXE`):**
+| Langkah | Hasil |
+|---|---|
+| typecheck (`tsc -b --force`) | lulus |
+| `npm test` | 21 berkas, 236 tes lulus |
+| `npm run build` | lulus |
+| e2e semua proyek (phone-844x350 24, mobile 2, tablet 2, desktop 2) | **30 lulus** (termasuk `perf`, FPS renderer perangkat lunak, bukan HP) |
+Balance bot (6 seed / idle): lihat tabel di `docs/BALANCE.md` (bab 2: 5,6,6,5,6,6,5 dari 6; idle kalah di semua).
+
+**Screenshot asli 844×350:** `docs/qa-screenshots/stage08-peta-bab1.png`, `stage08-peta-bab2.png`, `stage08-briefing-bab2.png`, `stage08-pilih-kartu.png`, `stage08-level-2-2.png`.
+
+**BELUM diuji / catatan jujur:**
+- Hanya bot sederhana yang menguji balance; tidak ada uji main manusia di HP. Beberapa level 6/6 bisa lebih mudah dari yang diinginkan; setel setelah Anda main.
+- Layar pilih kartu dengan 10 tanaman memakai gulir di dalam grid (baris kedua terpotong sampai digulir) — perilaku sama dengan 1-7.
+- FPS di HP, musik/suara di perangkat nyata: belum diuji.
+- Bagian B (Survival) dan C (polish) belum dikerjakan; tombol "Segera" tetap.
+

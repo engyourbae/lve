@@ -96,3 +96,18 @@ Genangan: posisi deterministik dari id lingkungan, kolom 0 selalu kering. Bot se
 | 1-6 Hujan Deras | Hujan | 9 / 7 | 200 | 8 | Dedi, Agus | 5 |
 | 1-7 Arena Bos Kampung | Arena bos (+200 Sun awal dari efek) | 10 / 8 | 150 | 8 | Tono, Pak RT, Bang Jago, Bos Kampung | 4 (10/12 pada 12 seed) |
 Bintang: 3 = menang tanpa gerobak terpakai dan ≤3 tanaman hilang; 2 = menang dengan ≤2 gerobak; 1 = menang. Bot idle kalah di semua level (dijaga `tests/levels.test.ts`).
+
+## Kampanye bab 2 (Stage 08 Bagian A; data: `src/game/data/levels.ts`)
+Semua 10 tanaman terbuka di setiap level bab 2 (tanpa tanaman/zombie "baru"), maks 8 kartu. Lingkungan sama dengan bab 1 tetapi **susunan baru**: malam dan hujan datang lebih awal (2-1, 2-2), bos tetap terakhir. Total zombie rata-rata ±1,3× lebih banyak dari bab 1 (dijaga tes), 8 gelombang, gelombang besar di akhir (2-7 juga di gelombang 5).
+| Level | Lingkungan | Sun awal | Gelombang | Zombie menonjol | Bot menang (6 seed) | Bot idle |
+|---|---|---|---|---|---|---|
+| 2-1 Malam yang Panjang | Malam | 250 | 8 | Joko, Siti, Budi | 5 | kalah 3/3 |
+| 2-2 Hujan Datang Lebih Awal | Hujan | 250 | 8 | Roni, Agus, Dedi, Joko | 6 | kalah 3/3 |
+| 2-3 Sore Berbahaya | Sore | 250 | 8 | Tono (mini bos), Bang Jago ×2 | 6 | kalah 3/3 |
+| 2-4 Kabut Tebal | Kabut | 250 | 8 | Tono (mini bos), Bang Jago | 5 | kalah 3/3 |
+| 2-5 Tanah Licin | Tanah basah | 250 | 8 | Udin ×5, Bang Jago ×2 | 6 | kalah 3/3 |
+| 2-6 Siang Terik, Pak RT Datang | Siang | 250 | 8 | Pak RT (mini bos, 2× di akhir), Tono | 6 | kalah 3/3 |
+| 2-7 Bos Kampung Kembali | Arena bos (+200 Sun awal dari efek) | 175 | 8 | Tono, Pak RT, Bang Jago, Bos Kampung | 5 | kalah 3/3 |
+
+Keputusan balance (dicatat sesuai aturan): (1) Sun awal bab 2 = 250 (bab 1: 150–200) karena kartu murah dibawa lebih banyak; 2-7 = 175 (+200 dari arena = 375). (2) Gelombang awal (1–4) sengaja dibuat ringan: versi pertama yang rapat sejak gelombang 1 hanya dimenangkan bot 1–3 dari 6 seed karena kalah sebelum ekonomi Sun terbentuk; kesulitan dipindah ke gelombang akhir. (3) Bot hanya memakai SuryaSprout, BaraBiji, PetirPandan, PakuPerisai (tanpa 6 tanaman lain, tanpa menyiram/menyusun ulang), jadi 6/6 di beberapa level BUKAN bukti mudah bagi manusia; angka manusia perlu uji main nyata. (4) Bintang bab 2 memakai aturan yang sama dengan bab 1.
+
