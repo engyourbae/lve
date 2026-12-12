@@ -5,7 +5,7 @@
 | engyourbae logo original | `public/branding/engyourbae-logo-original.png` | Supplied by project owner | Owner-supplied; use only for LvE branding | Included |
 | PWA icons (192/512/maskable/apple-touch) | `public/icons/` | Derived by resizing the owner logo onto `#101b35` background | Same as logo | Included |
 | Favicon | `public/favicon.svg` | Original text mark "LvE" (Stage 01) | Original | Included |
-| Plant sprites (10) | `src/game/art/drawPlants.ts` | Original procedural Canvas2D; Stage 05C: garis tepi tebal, gradasi, mata besar | Original (engyourbae) | Code-drawn; PNG override supported |
+| Plant sprites (10 × 5 ekspresi) | `src/game/art/drawPlants.ts`, toolkit di `src/game/art/primitives.ts` (`cel`, `faceV2`) | Original procedural Canvas2D; Stage 09-V2: cel-shading (bayangan tegas, cahaya kiri-atas, rim light, garis tepi tebal), desain ulang 10 tanaman | Original (engyourbae) | Code-drawn; PNG override supported |
 | Zombie sprites (12 + dead + armor stages) | `src/game/art/drawZombies.ts` | Original procedural; Stage 05C: armor retak/lepas (Budi, Tono) | Original | Code-drawn; PNG override supported |
 | Battlefield (lawn, porch, fence, path, sky) | `src/game/art/background.ts` | Original procedural; Stage 05C rewrite, rendered at devicePixelRatio | Original | Code-drawn |
 | Game FX (Sun, seed, puff, cart, danger) | `src/game/art/gameFx.ts` | Original procedural; Stage 05C: bolder Sun & projectile | Original | Code-drawn; PNG override supported |
@@ -17,7 +17,9 @@ Do not add an asset to production without recording its source and license. Dila
 ## Sistem aset PNG opsional (Stage 05C)
 Letakkan PNG di `public/art/`. Saat build/dev, plugin Vite `virtual:art-list` memindai folder itu: file yang ada dipakai, yang tidak ada digambar dari kode (tanpa permintaan jaringan untuk file yang tidak ada). Gambar yang gagal dimuat otomatis jatuh kembali ke gambar kode.
 
-**Standar sprite:** kanvas **256×256 px**, PNG transparan, titik pijak (kaki) di **(128, 236)**, karakter menghadap **kiri**. Ditampilkan sebesar `cell × 1.3` (tanaman) / `cell × 1.25 × displayScale` (zombie).
+**Standar sprite (PNG pengganti):** kanvas **256×256 px** (= kotak logis 128 × render 2×), PNG transparan, titik pijak (kaki) di **(128, 236)**. Zombie menghadap **kiri**; sejak Stage 09-V2 **tanaman menghadap kanan** (ke arah zombie). Ukuran tampil dihitung dari kotak batas gambar (bingkai per karakter, Stage 09-V1), bukan dari angka tetap; kode otomatis memperbesar bingkai bila figur melewati kotak 128.
+
+**Stage 09-V2 — ekspresi tanaman.** Selain `plant-<id>.png` dan `plant-<id>-blink.png`, kode kini memakai `plant-<id>-happy.png` (menyerang/senang), `plant-<id>-scared.png` (terkena serangan), dan `plant-<id>-dead.png` (layu). Ketiganya **opsional**: bila tidak ada, dipakai `plant-<id>.png` (PNG lama tetap bisa dimuat); bila PNG sama sekali tidak ada, digambar dari kode.
 
 ### Tanaman — `plant-<id>.png` (normal) dan `plant-<id>-blink.png` (mata tertutup), 256×256
 - `plant-suryasprout.png`, `plant-suryasprout-blink.png`
@@ -107,3 +109,9 @@ Alat build/uji yang **tidak** terkirim ke pemain: Vite, TypeScript, Vitest, jsdo
 ### Yang BELUM bisa dipastikan oleh audit ini
 - Kepemilikan/hak atas logo engyourbae dicatat sebagai "diberikan pemilik"; audit tidak bisa memverifikasi bukti hak cipta di luar pernyataan itu.
 - Kemiripan tidak sengaja dengan karakter game lain tidak bisa diaudit otomatis; aturan `00-GLOBAL-RULES.md` (tidak meniru karakter/logo/aset game lain) tetap berlaku dan perlu ditinjau manusia.
+
+
+## Stage 09-V — acuan gaya (Asset Pack)
+- `Lutio_vs_Everybody_Asset_Pack.zip` = **acuan gaya saja**: lembar konsep beresolusi rendah berlatar buram, bukan sprite. **Tidak** ditaruh di `public/`, **tidak** dikirim ke pemain, dan tidak disalin piksel demi piksel.
+- Semua gambar produksi (tanaman V2, dan seterusnya) **orisinal, dibuat dari kode** (Canvas2D). Identitas LvE (nama, peran, data) tidak diubah; desain tidak meniru karakter game lain.
+- Catatan V2: pada sesi pengerjaan V2 berkas pack itu tidak ikut terlampir (hanya `lve-main.zip`), sehingga arah gaya diambil dari deskripsi di prompt (2D bervolume, cel-shading, garis tepi tebal gelap, rim light, material jelas, cahaya konsisten), bukan dari melihat lembar konsepnya.

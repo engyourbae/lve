@@ -32,11 +32,26 @@ export function hurtPose(elapsed: number, reduced: boolean): Pose {
 }
 
 export const ATTACK_MS = 420;
-export function attackPose(elapsed: number, reduced: boolean): Pose {
+/**
+ * Serang: aba-aba (menekan sedikit ke belakang) lalu melesat ke depan dan kembali. `dir` = arah depan:
+ * -1 zombie (menghadap kiri, bawaan), +1 tanaman (menghadap kanan).
+ */
+export function attackPose(elapsed: number, reduced: boolean, dir: 1 | -1 = -1): Pose {
   const p = Math.min(1, elapsed / ATTACK_MS);
   if (reduced) return NEUTRAL;
-  const w = Math.sin(p * Math.PI);
-  return { ...NEUTRAL, sx: 1 + 0.2 * w, sy: 1 - 0.13 * w, dx: -6 * w, dy: 2 * w, rot: -6 * w };
+  const wind = p < 0.28 ? Math.sin((p / 0.28) * Math.PI * 0.5) : Math.max(0, 1 - (p - 0.28) / 0.2); // 0→1→0 (aba-aba)
+  const w = p < 0.28 ? 0 : Math.sin(((p - 0.28) / 0.72) * Math.PI); // lesatan 0→1→0
+  return { ...NEUTRAL, sx: 1 - 0.07 * wind + 0.2 * w, sy: 1 + 0.05 * wind - 0.13 * w, dx: dir * (-3 * wind + 6 * w), dy: 2 * w, rot: dir * (-3 * wind + 6 * w) };
+}
+
+/** Tanam: tumbuh dari tanah dengan membal (overshoot) lalu mantap. Alasnya di titik pijak. */
+export const GROW_MS = 460;
+export function growPose(elapsed: number, reduced: boolean): Pose {
+  const p = Math.min(1, elapsed / GROW_MS);
+  if (reduced) return { ...NEUTRAL, alpha: Math.min(1, 0.4 + p * 0.6) };
+  const e = p < 0.6 ? (p / 0.6) * 1.12 : 1.12 - 0.12 * ((p - 0.6) / 0.4); // 0→1.12→1
+  const f = Math.max(0.05, e);
+  return { ...NEUTRAL, sx: 1 - (f - 1) * 0.35, sy: f, alpha: Math.min(1, p * 4) };
 }
 
 export const DIE_MS = 900;
@@ -48,5 +63,5 @@ export function diePose(elapsed: number, reduced: boolean): Pose {
 }
 
 export function stateDuration(s: AnimState): number {
-  return s === 'hurt' ? HURT_MS : s === 'attack' ? ATTACK_MS : s === 'die' ? DIE_MS : Infinity;
+  return s === 'hurt' ? HURT_MS : s === 'attack' ? ATTACK_MS : s === 'die' ? DIE_MS : s === 'grow' ? GROW_MS : Infinity;
 }

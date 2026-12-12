@@ -26,6 +26,8 @@ const PLANT_TINT: Record<string, number> = { akarjerat: 0x7fbf5a, petirpandan: 0
 
 export class WorldView {
   private plants = new Map<EntityId, Actor>();
+  /** Aura Luti'o (satu per Luti'o): tampilan saja, tidak memengaruhi simulasi. */
+  private auras = new Map<EntityId, Phaser.GameObjects.Image>();
   private zombies = new Map<EntityId, Actor>();
   private projectiles = new Map<EntityId, Phaser.GameObjects.Image>();
   private suns = new Map<EntityId, Phaser.GameObjects.Image>();
@@ -111,18 +113,19 @@ export class WorldView {
     switch (e.type) {
       case 'plant-placed': {
         this.addPlant(e.id, e.plant, e.row, e.col, now);
-        this.plants.get(e.id)?.play('attack', now);
+        this.plants.get(e.id)?.play('grow', now);
         const c = cellCenter(l, e.row, e.col);
         this.fx.burst(c.x, this.foot(e.row), { tint: 0xc9a063, count: 8, speed: l.cell * 1.1, size: l.cell * 0.28, life: 420 }, f.reduced);
         break;
       }
       case 'plant-removed': {
-        const a = this.plants.get(e.id); this.plants.delete(e.id);
+        const a = this.plants.get(e.id); this.plants.delete(e.id); this.dropAura(e.id);
         if (a) { this.fx.burst(a.px, a.py, { tint: 0xc9a063, count: 10, speed: l.cell * 1.2, size: l.cell * 0.3, life: 450 }, f.reduced); a.destroy(); }
         break;
       }
       case 'plant-damaged': this.plants.get(e.id)?.play('hurt', now); break;
       case 'plant-died': {
+        this.dropAura(e.id);
         const a = this.plants.get(e.id);
         if (a) { a.play('die', now); this.fx.burst(a.px, a.py - l.cell * 0.4, { tint: 0x9bbf6a, count: 10, speed: l.cell * 1.3, size: l.cell * 0.3, life: 600 }, f.reduced); }
         break;
@@ -131,6 +134,7 @@ export class WorldView {
         const a = this.plants.get(e.id); if (!a) break;
         a.play('attack', now);
         const ult = e.kind === 'ultimate';
+        if (ult) { const au = this.auras.get(e.id); if (au && !f.reduced) this.scene.tweens.add({ targets: au, scale: au.scale * 1.5, alpha: 0, duration: 520, yoyo: true }); }
         const color = ult ? 0xffd24a : e.kind === 'heal' ? 0x6ec6ff : PLANT_TINT[e.plant] ?? 0xffffff;
         if (f.reduced) break;
         const ring = this.scene.add.circle(a.px, a.py - l.cell * 0.4, l.cell * 0.3).setStrokeStyle(ult ? 8 : 4, color).setDepth(40);
@@ -186,7 +190,7 @@ export class WorldView {
         break;
       }
       case 'entity-removed': {
-        if (e.kind === 'zombie') this.zfx.forget(e.id);
+        if (e.kind === 'zombie') this.zfx.forget(e.id); else this.dropAura(e.id);
         const m = e.kind === 'zombie' ? this.zombies : this.plants;
         const a = m.get(e.id); m.delete(e.id); a?.destroy();
         break;
@@ -236,8 +240,9 @@ export class WorldView {
     }
     for (const p of sim.plants.values()) {
       const d = PLANT_COMBAT_BY_ID.get(p.plant);
-      if (p.life !== 'alive' || d?.kind !== 'strike' || !d.ult) continue;
+      if (p.life !== 'alive' || d?.kind !== 'strike' || !d.ult) { this.dropAura(p.id); continue; }
       const k = 1 - (p.ultTimer ?? 0) / d.ult.every, c = cellCenter(l, p.row, p.col);
+      this.updateAura(p.id, k, now, f.reduced || frozen);
       m.lineStyle(4, k >= 1 ? 0xffd24a : 0x2fd3c0, 1).beginPath();
       m.arc(c.x, c.y, l.cell * 0.46, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k).strokePath();
     }
@@ -310,8 +315,22 @@ export class WorldView {
     for (const z of sim.zombies.values()) { if (z.life === 'alive') { const a = this.zombies.get(z.id); if (a) bar(a, z.hp, z.maxHp); } }
   }
 
+  private dropAura(id: EntityId): void { const a = this.auras.get(id); if (a) { this.scene.tweens.killTweensOf(a); a.destroy(); this.auras.delete(id); } }
+
+  /** Aura Luti'o: makin terang saat ultimate terisi (k 0→1), emas saat siap; berdenyut kecuali reduced motion. */
+  private updateAura(id: EntityId, k: number, now: number, still: boolean): void {
+    const actor = this.plants.get(id); if (!actor) return;
+    let au = this.auras.get(id);
+    if (!au) { au = this.scene.add.image(0, 0, 'fx:aura'); this.auras.set(id, au); }
+    const size = actor.displaySize * 1.7, pulse = still ? 0 : Math.sin(now / 420);
+    const ready = k >= 1;
+    au.setDepth(actor.sprite.depth - 0.3).setPosition(actor.px, actor.py - actor.displaySize * 0.46).setTint(ready ? 0xffd24a : 0x2fd3c0);
+    if (!this.scene.tweens.isTweening(au)) au.setDisplaySize(size * (1 + 0.04 * pulse), size * (1 + 0.04 * pulse)).setAlpha(Math.min(0.9, 0.18 + 0.42 * Math.min(1, k) + (ready ? 0.22 : 0) + 0.06 * pulse));
+  }
+
   private destroyViews(): void {
     this.plants.forEach((a) => a.destroy()); this.plants.clear();
+    this.auras.forEach((i) => i.destroy()); this.auras.clear();
     this.zombies.forEach((a) => a.destroy()); this.zombies.clear();
     this.projectiles.forEach((i) => i.destroy()); this.projectiles.clear();
     this.suns.forEach((i) => i.destroy()); this.suns.clear();

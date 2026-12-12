@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import type { AnimSpec, AnimState, Hitbox } from '../data/visual';
 import { SPRITE_ANCHOR, SPRITE_RENDER_SCALE, SPRITE_SIZE } from '../data/visual';
 import { spriteKey, spriteFrame, SHADOW_KEY, type SpriteKind, type SpriteVariant } from '../art/sprites';
-import { attackPose, diePose, hurtPose, idlePose, NEUTRAL, stateDuration, walkPose, type Pose } from '../art/animation';
+import { attackPose, diePose, growPose, hurtPose, idlePose, NEUTRAL, stateDuration, walkPose, type Pose } from '../art/animation';
 
 export interface ActorDef {
   kind: SpriteKind; id: string; anim: AnimSpec; hitbox: Hitbox; walkPeriod?: number;
@@ -25,6 +25,8 @@ export class Actor {
   private tinted: 'none' | 'fill' | 'mul' = 'none';
   private dead = false;
   private variant: SpriteVariant = 'normal';
+  /** Ekspresi tanaman yang sedang tampil: normal | blink | happy | scared | dead. */
+  private look: SpriteVariant = 'normal';
   /** Penyesuaian dari view (lompat lajur, aba-aba hentak, dll.) yang ditumpuk di atas pose animasi. */
   readonly bonus = { dx: 0, dy: 0, sx: 1, sy: 1 };
   /** Warna pengali permanen (mis. amarah Bang Jago). null = tidak ada. */
@@ -70,10 +72,15 @@ export class Actor {
   play(s: AnimState, now: number): void {
     if (this.dead) return;
     this.state = s; this.stateStart = now;
-    if (s === 'die') { this.dead = true; this.sprite.setTexture(spriteKey(this.def.kind, this.def.id, this.def.kind === 'zombie' ? 'dead' : 'normal')); this.variant = 'dead'; }
+    if (s === 'die') { this.dead = true; this.sprite.setTexture(spriteKey(this.def.kind, this.def.id, 'dead')); this.variant = 'dead'; this.look = 'dead'; } // tanaman layu / zombie roboh
   }
 
   get isDead(): boolean { return this.dead; }
+
+  private setLook(v: SpriteVariant): void {
+    if (v === this.look) return;
+    this.look = v; this.sprite.setTexture(spriteKey(this.def.kind, this.def.id, v));
+  }
 
   /** Tukar tekstur tahap armor ('normal' | 'crack1' | 'crack2' | 'bare'). Diabaikan setelah mati. */
   setVariant(v: SpriteVariant): void {
@@ -101,15 +108,20 @@ export class Actor {
     }
     switch (this.state) {
       case 'hurt': pose = hurtPose(el, reduced); break;
-      case 'attack': pose = attackPose(el, reduced); break;
+      case 'attack': pose = attackPose(el, reduced, this.def.kind === 'plant' ? 1 : -1); break;
+      case 'grow': pose = growPose(el, reduced); break;
       case 'die': pose = diePose(el, reduced); break;
       case 'walk': pose = walkPose(this.def.anim, this.def.walkPeriod ?? 1000, now, this.phase, reduced); break;
       default: pose = idlePose(this.def.anim, now, this.phase, reduced);
     }
-    // kedip mata (tanaman) – tukar tekstur sesaat
-    if (this.def.kind === 'plant' && !reduced && this.state === 'idle') {
-      if (now >= this.nextBlink) { this.blinkUntil = now + 130; this.nextBlink = now + this.def.anim.blinkEvery[0] + Math.random() * (this.def.anim.blinkEvery[1] - this.def.anim.blinkEvery[0]); this.sprite.setTexture(spriteKey('plant', this.def.id, 'blink')); }
-      else if (this.blinkUntil && now > this.blinkUntil) { this.blinkUntil = 0; this.sprite.setTexture(spriteKey('plant', this.def.id)); }
+    // ekspresi tanaman: serang = senang, kena hit = takut, selain itu normal + kedip (kedip tidak dipakai saat reduced motion)
+    if (this.def.kind === 'plant' && !this.dead) {
+      let want: SpriteVariant = this.state === 'attack' ? 'happy' : this.state === 'hurt' ? 'scared' : 'normal';
+      if (want === 'normal' && this.state === 'idle' && !reduced) {
+        if (now >= this.nextBlink) { this.blinkUntil = now + 130; this.nextBlink = now + this.def.anim.blinkEvery[0] + Math.random() * (this.def.anim.blinkEvery[1] - this.def.anim.blinkEvery[0]); }
+        if (this.blinkUntil && now <= this.blinkUntil) want = 'blink'; else this.blinkUntil = 0;
+      }
+      this.setLook(want);
     }
     this.apply(pose);
   }

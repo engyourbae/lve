@@ -333,3 +333,47 @@ Karakter lain: 0 px melewati kotak. Sesudah perbaikan: nol pose dengan margin < 
 Hasil: typecheck bersih, 340/340 unit, build berhasil, 50/50 e2e (Chromium headless 1243, bukan versi bawaan Playwright 1.65.2).
 
 BELUM diuji / dikerjakan: pemeriksaan visual & screenshot sebelum/sesudah; tes papan penuh baris 1 dan 5; ukuran 915×412, 800×360, 360×800, 1280×720 di browser; HP asli; batas tepi kanan saat zombie baru muncul; pecahan armor (`part:`).
+
+
+## Stage 09-V2 — Tanaman (10)
+Hanya V2 yang dikerjakan. Simulasi, balance, hitbox, level, progres (skema v1), PWA, dan logo engyourbae tidak disentuh.
+
+**Catatan jujur tentang acuan:** `Lutio_vs_Everybody_Asset_Pack.zip` tidak ikut terlampir pada sesi ini (hanya `lve-main.zip`), jadi lembar konsepnya tidak saya lihat. Arah gaya diambil dari uraian di prompt. Bila ingin disesuaikan dengan lembar konsep, lampirkan lagi dan sebutkan tanaman yang mau diselaraskan.
+
+**Dikerjakan**
+- Toolkit gambar baru di `src/game/art/primitives.ts` (primitif lama untuk zombie/NPC tidak diubah): `cel()` = warna dasar + bayangan tegas (kanan-bawah) + cahaya (kiri-atas) + rim light + garis tepi tebal; `celE/celR/celP/celLeaf`, `stemV2`, `moundV2`, `glint`, `faceV2` (mata besar mengilap, alis, mulut per suasana). Bila `Path2D` tidak ada, `cel()` jatuh ke bentuk datar tanpa shading (tidak melempar galat).
+- `src/game/art/drawPlants.ts` ditulis ulang: 10 tanaman orisinal, semua menghadap kanan. Siluet: bola-cahaya bertunas (SuryaSprout), telur berjambul api + moncong terompet (BaraBiji), kubah pakis lebar (PakuPerisai), tetes kristal bertutup sarang madu (EmbunMadu), umbi + sulur akar menjalar (AkarJerat), kipas bilah berujung petir (PetirPandan), nangka bersisik + laras kayu bergelang (MeriamNangka), payung jamur + melati + kabut (KabutMelati), tiang rotan beruas + topi ranger + sumpit (RotanRanger), penjaga visor bermahkota permata + inti dada + cincin runik (Luti'o).
+- Ekspresi: tiap tanaman kini punya 5 gambar: `normal`, `blink`, `happy` (menyerang), `scared` (terkena serangan), `dead` (layu: terkulai + warna kusam). `Actor` menukar ekspresi otomatis (serang → senang, kena hit → takut, mati → layu); kedip tidak dipakai saat reduced motion.
+- Animasi (`art/animation.ts`): `attackPose` kini punya aba-aba lalu lesatan dan arah (`dir`; zombie tetap ke kiri), pose baru `growPose` (tanam: tumbuh, membal, mantap; reduced motion = hanya memudar masuk), `AnimState` + `'grow'`. Menanam kini memutar `grow` (sebelumnya `attack`).
+- Luti'o: aura (`fx:aura`, lapis di belakang tanaman) yang makin terang saat ultimate terisi, emas saat siap, berdenyut kecuali reduced motion; denyut besar saat ultimate dilepas. Tekstur aura hanya satu gambar per Luti'o (tidak masuk anggaran partikel).
+- Kartu HUD, layar pilih kartu, ensiklopedia, briefing, judul: otomatis memakai gambar baru (semuanya lewat `spriteDataUrl`).
+- Hook QA `?qa=plants` (di `src/app/qa.ts`): menanam ke-10 tanaman di papan, tanpa zombie.
+- Sistem PNG pengganti: PNG lama (`plant-<id>.png`, `-blink`) tetap dimuat; ekspresi baru (`-happy`, `-scared`, `-dead`) opsional dan jatuh ke `plant-<id>.png`. Standar sprite didokumentasikan ulang di `ASSET-REGISTER.md`.
+
+**Pengukuran kotak batas (sandbox, memakai `auditSprites()` asli dengan canvas Node)** — 50 baris (10 tanaman × 5 ekspresi): pelanggaran margin < 2px = **0**. Bingkai terbesar: MeriamNangka 151 px logis (figur melewati kotak 128 sejauh 7,5 px, bingkai membesar otomatis), RotanRanger 146, AkarJerat 141; lainnya 131–135.
+
+**Hasil yang dijalankan**
+| Langkah | Hasil |
+|---|---|
+| typecheck (`tsc -b --force`) | lulus, tanpa pesan |
+| `npm test` | 31 berkas, **353 tes lulus** (340 lama + 13 baru di `tests/stage09v2-plants.test.ts`) |
+| `npm run build` | lulus (PWA precache 14 berkas) |
+| e2e | **TIDAK dijalankan**: tidak ada browser di sandbox ini (unduhan Chromium diblokir). Spesifikasi baru `e2e/stage09v2-plants.spec.ts` sudah lolos typecheck tetapi belum pernah jalan |
+
+**Pemeriksaan kemiripan (jujur, berdasarkan pengetahuan saya, bukan perbandingan dengan lembar konsep)**
+- SuryaSprout: desain lama berupa bunga-matahari berwajah berkelopak — itu yang terlalu dekat dengan karakter ekonomi game lain. Diubah menjadi umbi cahaya di dalam pelukan daun tanpa lingkaran kelopak. Masih genre "tunas penghasil cahaya", tetapi siluet berbeda.
+- BaraBiji: desain lama (badan sudut + laras di samping) mirip penembak biji klasik. Diubah menjadi telur merah berjambul api + moncong terompet. **Risiko sisa sedang:** "tumbuhan dengan tabung penembak di depan" adalah genre umum; yang membedakan adalah bentuk telur, jambul api, warna, dan terompet melebar.
+- PakuPerisai: tanaman pelindung berwajah; bentuk kubah berfrond pakis + kipas daun, bukan umbi/kacang. Dinilai aman.
+- MeriamNangka: buah dengan laras; laras kayu bergelang dan sisik heksagonal khas nangka. Risiko rendah-sedang (genre "buah-meriam").
+- KabutMelati: jamur berwajah juga genre umum; di sini kubah payung besar bergerigi + bunga melati + kabut. Risiko rendah-sedang.
+- EmbunMadu, AkarJerat, PetirPandan, RotanRanger, Luti'o: tidak ada padanan dekat yang saya kenali; Luti'o (visor, mahkota, inti dada) sepenuhnya identitas LvE.
+- Zombie belum disentuh (V3).
+
+**BELUM diuji / keterbatasan**
+- Tidak ada tangkapan layar game asli: e2e belum bisa jalan. Yang ada hanya `docs/qa-screenshots/stage09v2-plants-render-normal.png` dan `...-poses.png`, yaitu hasil render kode gambar yang sama lewat canvas Node (bukan layar game, bukan WebGL/Phaser). `stage09v-plants-844x350.png` dan `stage09v-plants-360x800.png` akan dibuat otomatis oleh `e2e/stage09v2-plants.spec.ts` saat dijalankan di komputer/CI Anda.
+- Aura Luti'o, animasi tanam/serang, dan pergantian ekspresi belum dilihat berjalan di Phaser; kode lolos typecheck dan logika pose diuji unit.
+- `Path2D.addPath(path, matriks)` dipakai untuk cel-shading; sudah terbukti di canvas Node dan didukung browser modern, tetapi belum dicoba di Safari/Chrome HP Anda.
+- Tidak ada "level naik" atau evolusi tahap untuk tanaman karena progres tidak menyimpan level tanaman; "evolusi visual" Luti'o diwujudkan sebagai aura yang mengikuti pengisian ultimate.
+- Kontras: harga di kartu HUD diuji otomatis (teks #3a2200 di atas gradasi emas ≥ 4,5:1). Nama di kartu layar pilih memakai token yang sudah diuji; warna di dalam gambar canvas tidak diaudit.
+- FPS belum diukur. Tekstur tanaman naik dari 2 ke 5 per tanaman (memori sedikit lebih besar) dan pembuatan bingkai memakai 5 gambar per tanaman (sekitar 1,2 dtk untuk 50 gambar di canvas Node; di HP bisa lebih lama saat boot) — mohon dicek waktu muat di HP.
+- Bila sprite terasa kecil di HP (bingkai MeriamNangka/RotanRanger lebih besar dari kotak 128), katakan; ukuran tampil bisa disetel lewat data.

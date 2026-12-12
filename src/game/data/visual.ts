@@ -6,7 +6,7 @@ export const SPRITE_ANCHOR = { x: 0.5, y: 118 / 128 } as const; // titik kontak 
 export const GRID = { cols: 9, rows: 5, houseCols: 1.3, spawnCols: 1.1, topPad: 0.15 } as const;
 
 export interface Hitbox { x: number; y: number; w: number; h: number } // koordinat kanvas 128
-export type AnimState = 'idle' | 'walk' | 'attack' | 'hurt' | 'die';
+export type AnimState = 'idle' | 'walk' | 'attack' | 'hurt' | 'die' | 'grow';
 
 export interface AnimSpec {
   idleBob: number;     // amplitudo naik-turun (px kanvas)

@@ -16,6 +16,10 @@ export function applyQaScenario(session: GameSession, name: string): void {
     sim.qaAddZombie('abdul', 2, 1.4);
     return;
   }
+  if (name === 'plants') { // Stage 09-V2: ke-10 tanaman di papan, dua kolom pertama, tanpa zombie (untuk tangkapan layar & cek terpotong)
+    MIX.forEach((p, i) => sim.qaAddPlant(p, i % 5, Math.floor(i / 5) * 2 + 1));
+    return;
+  }
   if (name !== 'perf') return;
   for (let row = 0; row < 5; row++) for (let col = 0; col < 6; col++) sim.qaAddPlant(MIX[(row * 3 + col) % MIX.length]!, row, col);
   ZOMBIES.forEach((z, i) => sim.qaAddZombie(z, i % 5, 6.4 + (i % 4) * 0.7));

@@ -48,6 +48,13 @@ export function renderGameFxTextures(): Record<string, HTMLCanvasElement> {
       for (const x of [34, 80]) { ellipse(c, x, 54, 13, 13, '#3b3b46', INK, 3); ellipse(c, x, 54, 5, 5, '#d8c28a', INK, 2); }
       ellipse(c, 58, 30, 9, 9, '#ffd24a', '#8a5a00', 2.5);
     }),
+    // aura Luti'o: cahaya lembut + cincin runik tipis; diberi warna (tint) oleh WorldView sesuai kesiapan ultimate
+    'fx:aura': mk(128, 128, (c) => {
+      const g = c.createRadialGradient(64, 64, 8, 64, 64, 62);
+      g.addColorStop(0, 'rgba(255,255,255,0.85)'); g.addColorStop(0.55, 'rgba(255,255,255,0.35)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = g; c.fillRect(0, 0, 128, 128);
+      c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 2.4; c.setLineDash([9, 7]); c.beginPath(); c.arc(64, 64, 52, 0, Math.PI * 2); c.stroke();
+    }),
     'fx:danger': mk(40, 40, (c) => {
       poly(c, [[20, 4], [37, 35], [3, 35]], '#ff5a5a', '#5a0f1a', 3);
       c.fillStyle = '#fff'; c.fillRect(18, 14, 4, 12); c.beginPath(); c.arc(20, 30, 2.4, 0, Math.PI * 2); c.fill();

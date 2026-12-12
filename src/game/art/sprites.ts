@@ -63,7 +63,9 @@ function paintWide(kind: SpriteKind, id: string, variant: SpriteVariant): HTMLCa
 
 function paint(c: CanvasRenderingContext2D, kind: SpriteKind, id: string, variant: SpriteVariant): void {
   // NPC: bila hanya npc-<id>.png yang disediakan, dipakai untuk semua ekspresi
-  const art = overrideImage(`${kind}-${id}${variant === 'normal' ? '' : `-${variant}`}`) ?? (kind === 'npc' ? overrideImage(`npc-${id}`) : undefined);
+  // Stage 09-V2: tanaman punya ekspresi tambahan (happy/scared/dead). PNG lama (normal/blink) tetap dipakai untuk ekspresi yang belum disediakan.
+  const art = overrideImage(`${kind}-${id}${variant === 'normal' ? '' : `-${variant}`}`)
+    ?? (kind === 'npc' ? overrideImage(`npc-${id}`) : kind === 'plant' && variant !== 'normal' ? overrideImage(`plant-${id}`) : undefined);
   if (art) { c.drawImage(art, 0, 0, SPRITE_SIZE, SPRITE_SIZE); return; }
   if (kind === 'npc') {
     const d = NPC_BY_ID.get(id as NpcId);
@@ -73,7 +75,7 @@ function paint(c: CanvasRenderingContext2D, kind: SpriteKind, id: string, varian
   } else if (kind === 'plant') {
     const d = PLANT_BY_ID.get(id as PlantId);
     if (!d) throw new Error(`Tanaman tidak dikenal: ${id}`);
-    drawPlant(c, d, variant === 'blink');
+    drawPlant(c, d, variant === 'blink' || variant === 'happy' || variant === 'scared' || variant === 'dead' ? variant : 'normal');
   } else {
     const d = ZOMBIE_BY_ID.get(id as ZombieId);
     if (!d) throw new Error(`Zombie tidak dikenal: ${id}`);
@@ -162,7 +164,7 @@ export function renderShadow(): HTMLCanvasElement {
 export const ARMORED: ReadonlySet<string> = new Set(['budi', 'tono']);
 
 export const ALL_SPRITES: readonly { kind: SpriteKind; id: string; variants: readonly SpriteVariant[] }[] = [
-  ...PLANTS.map((p) => ({ kind: 'plant' as const, id: p.id, variants: ['normal', 'blink'] as const })),
+  ...PLANTS.map((p) => ({ kind: 'plant' as const, id: p.id, variants: ['normal', 'blink', 'happy', 'scared', 'dead'] as const })),
   ...NPCS.map((n) => ({ kind: 'npc' as const, id: n.id, variants: ['normal', 'blink', 'happy', 'scared', 'sad'] as const })),
   ...ZOMBIES.map((z) => ({ kind: 'zombie' as const, id: z.id, variants: (ARMORED.has(z.id) ? ['normal', 'dead', 'crack1', 'crack2', 'bare'] : ['normal', 'dead']) as readonly SpriteVariant[] }))
 ];

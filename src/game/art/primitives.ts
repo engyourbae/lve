@@ -112,3 +112,149 @@ export function shadowBlob(c: Ctx, cx: number, cy: number, rx: number): void {
   g.addColorStop(0, 'rgba(10,30,0,0.55)'); g.addColorStop(0.65, 'rgba(10,30,0,0.28)'); g.addColorStop(1, 'rgba(10,30,0,0)');
   c.translate(cx, cy); c.scale(1, 0.26); c.translate(-cx, -cy); c.fillStyle = g; c.beginPath(); c.arc(cx, cy, rx, 0, Math.PI * 2); c.fill(); c.restore();
 }
+
+/* ───────────────────────── Stage 09-V2: toolkit cel-shading ─────────────────────────
+ * Bentuk = fungsi yang mengisi Path2D. `cel` menggambar: warna dasar → bayangan tegas (bulan sabit
+ * kanan-bawah) → cahaya (kiri-atas) → rim light tipis (kanan-bawah) → garis tepi tebal gelap.
+ * Cahaya selalu dari kiri-atas, sehingga semua tanaman konsisten. */
+export type Shape = (p: Path2D) => void;
+export type Look = 1 | -1;
+
+export interface CelOpts {
+  /** Lebar garis tepi (dikali OUTLINE). 0 = tanpa garis tepi. */
+  lw?: number; stroke?: string;
+  /** Geser bayangan/cahaya (px logis); 0 = matikan. */
+  shade?: number; light?: number;
+  /** Warna rim light; null = tanpa. */
+  rim?: string | null;
+  /** Isi tambahan (tekstur) di dalam bentuk, sebelum garis tepi. */
+  detail?: (c: Ctx) => void;
+}
+
+const MOVE = (dx: number, dy: number) => ({ a: 1, b: 0, c: 0, d: 1, e: dx, f: dy });
+
+export function cel(c: Ctx, shape: Shape, fill: string, o: CelOpts = {}): void {
+  if (typeof Path2D === 'undefined') { // cadangan (browser sangat lama / lingkungan tanpa Path2D): bentuk datar tanpa shading; API jalur Path2D = subset API konteks
+    c.beginPath(); shape(c as unknown as Path2D); c.fillStyle = fill; c.fill();
+    if ((o.lw ?? 3) > 0) { c.lineJoin = 'round'; c.strokeStyle = o.stroke ?? INK; c.lineWidth = (o.lw ?? 3) * OUTLINE; c.stroke(); }
+    return;
+  }
+  const P = new Path2D(); shape(P);
+  const lw = o.lw ?? 3, sh = o.shade ?? 5, li = o.light ?? 3.2, rim = o.rim === undefined ? '#ffffff' : o.rim;
+  c.save();
+  c.fillStyle = fill; c.fill(P);
+  c.clip(P);
+  if (sh > 0) { // bayangan: bagian P yang tidak tertutup P yang digeser ke kiri-atas
+    const Q = new Path2D(); Q.addPath(P); Q.addPath(P, MOVE(-sh, -sh * 0.9));
+    c.fillStyle = shade(fill, -0.2); c.fill(Q, 'evenodd');
+  }
+  if (li > 0) { // cahaya: bagian P yang tidak tertutup P yang digeser ke kanan-bawah
+    const R = new Path2D(); R.addPath(P); R.addPath(P, MOVE(li, li * 0.9));
+    c.fillStyle = shade(fill, 0.2); c.fill(R, 'evenodd');
+  }
+  if (rim && sh > 0) { // rim light: garis tipis di tepi kanan-bawah (pantulan)
+    const S = new Path2D(); S.addPath(P); S.addPath(P, MOVE(-1.7, -1.5));
+    c.globalAlpha = 0.5; c.fillStyle = rim; c.fill(S, 'evenodd'); c.globalAlpha = 1;
+  }
+  o.detail?.(c);
+  c.restore();
+  if (lw > 0) { c.lineJoin = 'round'; c.strokeStyle = o.stroke ?? INK; c.lineWidth = lw * OUTLINE; c.stroke(P); }
+}
+
+/* Bentuk dasar */
+export const eShape = (x: number, y: number, rx: number, ry: number, rot = 0): Shape => (p) => { p.moveTo(x + rx, y); p.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); };
+export const rShape = (x: number, y: number, w: number, h: number, r: number): Shape => (p) => { p.roundRect(x, y, w, h, r); };
+export const pShape = (pts: readonly [number, number][]): Shape => (p) => { pts.forEach(([x, y], i) => (i === 0 ? p.moveTo(x, y) : p.lineTo(x, y))); p.closePath(); };
+/** Daun bervolume: pangkal (x,y), arah angle, panjang len, lebar wid. */
+export const leafShape = (x: number, y: number, len: number, wid: number, angle: number): Shape => (p) => {
+  const ca = Math.cos(angle), sa = Math.sin(angle);
+  const T = (u: number, v: number): [number, number] => [x + u * ca - v * sa, y + u * sa + v * ca];
+  p.moveTo(...T(0, 0));
+  const a = T(len * 0.45, -wid * 1.25), b = T(len, 0), c2 = T(len * 0.45, wid * 1.25);
+  p.quadraticCurveTo(a[0], a[1], b[0], b[1]); p.quadraticCurveTo(c2[0], c2[1], ...T(0, 0));
+};
+
+export const celE = (c: Ctx, x: number, y: number, rx: number, ry: number, fill: string, o?: CelOpts & { rot?: number }) => cel(c, eShape(x, y, rx, ry, o?.rot ?? 0), fill, o);
+export const celR = (c: Ctx, x: number, y: number, w: number, h: number, r: number, fill: string, o?: CelOpts) => cel(c, rShape(x, y, w, h, r), fill, o);
+export const celP = (c: Ctx, pts: readonly [number, number][], fill: string, o?: CelOpts) => cel(c, pShape(pts), fill, o);
+export function celLeaf(c: Ctx, x: number, y: number, len: number, wid: number, angle: number, fill: string, o?: CelOpts): void {
+  cel(c, leafShape(x, y, len, wid, angle), fill, { shade: 3, light: 2, lw: 2.4, ...o, detail: (k) => {
+    // tulang daun
+    const ca = Math.cos(angle), sa = Math.sin(angle);
+    k.strokeStyle = shade(fill, -0.3); k.lineWidth = 1.3; k.lineCap = 'round'; k.beginPath();
+    k.moveTo(x + ca * len * 0.12, y + sa * len * 0.12); k.lineTo(x + ca * len * 0.82, y + sa * len * 0.82); k.stroke();
+    o?.detail?.(k);
+  } });
+}
+
+/** Tangkai melengkung bergaris tepi: dari (x0,y0) ke (x1,y1) dengan lengkung kontrol (cx,cy). */
+export function stemV2(c: Ctx, x0: number, y0: number, cx: number, cy: number, x1: number, y1: number, w: number, col: string): void {
+  c.lineCap = 'round'; c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(cx, cy, x1, y1);
+  c.strokeStyle = INK; c.lineWidth = w + 3.6; c.stroke();
+  c.strokeStyle = col; c.lineWidth = w; c.stroke();
+  c.strokeStyle = shade(col, 0.22); c.lineWidth = Math.max(1.2, w * 0.28); c.beginPath(); c.moveTo(x0 - w * 0.2, y0); c.quadraticCurveTo(cx - w * 0.2, cy, x1 - w * 0.2, y1); c.stroke();
+}
+
+/** Gundukan tanah bervolume + butir tanah (alas semua tanaman). */
+export function moundV2(c: Ctx, cx: number, w: number): void {
+  celE(c, cx, 117, w, 7.5, '#7a4e2c', { lw: 2.6, shade: 3, light: 2.4, rim: '#e0b58a' });
+  c.fillStyle = '#4e2f18';
+  for (const [dx, dy] of [[-0.45, -1.5], [0.2, 0.6], [0.55, -1], [-0.1, -2.6]] as const) { c.beginPath(); c.ellipse(cx + dx * w * 0.8, 117 + dy, 1.6, 1, 0, 0, Math.PI * 2); c.fill(); }
+}
+
+/** Kilau kecil (titik terang) di dalam bentuk; pakai sebagai `detail`. */
+export function glint(c: Ctx, x: number, y: number, rx: number, ry: number, rot = -0.5, a = 0.7): void {
+  c.save(); c.globalAlpha = a; c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); c.fill(); c.restore();
+}
+
+export type Mood = 'calm' | 'happy' | 'scared' | 'focused' | 'proud' | 'wilt';
+
+export interface FaceOpts { s?: number; iris?: string; look?: Look; closed?: boolean; blush?: boolean; browless?: boolean }
+
+/** Wajah V2: mata besar mengilap, alis, mulut, per suasana hati. Semua tanaman memakainya agar konsisten. */
+export function faceV2(c: Ctx, cx: number, cy: number, mood: Mood, o: FaceOpts = {}): void {
+  const s = o.s ?? 1, look = o.look ?? 1, iris = o.iris ?? '#3a2a1c';
+  const gap = 9.6 * s, er = 6.9 * s;
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  const eyes: [number, number][] = [[cx - gap, cy], [cx + gap, cy]];
+  const closed = o.closed || mood === 'wilt';
+  for (const [i, [ex, ey]] of eyes.entries()) {
+    const dir = i === 0 ? -1 : 1;
+    if (mood === 'happy') { // mata senang ^ ^
+      c.strokeStyle = INK; c.lineWidth = 3 * s; c.beginPath(); c.arc(ex, ey + 2.2 * s, er * 0.82, 1.12 * Math.PI, 1.88 * Math.PI); c.stroke();
+    } else if (closed) { // kedip / layu: kelopak turun
+      c.strokeStyle = INK; c.lineWidth = 3 * s; c.beginPath();
+      if (mood === 'wilt') { c.moveTo(ex - er * 0.8, ey - 0.5 * s); c.quadraticCurveTo(ex, ey + 3 * s, ex + er * 0.8, ey + 1.6 * s * dir * -1 + 1.2 * s); }
+      else c.arc(ex, ey - 1.2 * s, er * 0.8, 0.12 * Math.PI, 0.88 * Math.PI);
+      c.stroke();
+    } else {
+      const sc = mood === 'scared';
+      const rx = er * (sc ? 1.12 : 1), ry = er * (sc ? 1.25 : 1.16);
+      celE(c, ex, ey, rx, ry, '#ffffff', { lw: 1.9 * s, shade: 0, light: 0, rim: null });
+      const px = ex + look * (sc ? 0.4 : 1.5) * s, py = ey + (sc ? 0 : 0.9 * s);
+      const pr = sc ? 0.4 : 0.66;
+      c.fillStyle = iris; c.beginPath(); c.ellipse(px, py, rx * pr, ry * (sc ? 0.4 : 0.74), 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#0c1012'; c.beginPath(); c.ellipse(px, py + 0.3 * s, rx * (sc ? 0.26 : 0.42), ry * (sc ? 0.26 : 0.5), 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(px - 1.7 * s, py - 2 * s, rx * 0.2, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.arc(px + 1.5 * s, py + 1.9 * s, rx * 0.1, 0, Math.PI * 2); c.fill();
+      if (mood === 'focused') { c.strokeStyle = INK; c.lineWidth = 2.6 * s; c.beginPath(); c.moveTo(ex - rx * 1.05, ey - ry * 0.5); c.lineTo(ex + rx * 1.05, ey - ry * 0.82 + (dir * look < 0 ? 0 : 0)); c.stroke(); }
+    }
+    if (!o.browless) { // alis
+      c.strokeStyle = INK; c.lineWidth = 2.6 * s; c.beginPath();
+      if (mood === 'scared') { c.moveTo(ex - 5 * s, ey - 10.5 * s); c.quadraticCurveTo(ex, ey - 14 * s, ex + 5 * s, ey - 10.5 * s); c.stroke(); }
+      else if (mood === 'focused') { c.moveTo(ex - dir * 6 * s, ey - 9.5 * s); c.lineTo(ex + dir * 5 * s, ey - 6.4 * s); c.stroke(); }
+      else if (mood === 'wilt') { c.moveTo(ex - dir * 5 * s, ey - 8 * s); c.lineTo(ex + dir * 5 * s, ey - 11.5 * s); c.stroke(); }
+    }
+  }
+  if (o.blush ?? (mood === 'happy' || mood === 'proud')) { c.save(); c.globalAlpha = 0.34; c.fillStyle = '#ff5a7a'; for (const dx of [-1, 1]) { c.beginPath(); c.ellipse(cx + dx * gap * 1.4, cy + 8 * s, 3.6 * s, 2.3 * s, 0, 0, Math.PI * 2); c.fill(); } c.restore(); }
+  const my = cy + 12.5 * s;
+  c.strokeStyle = INK; c.fillStyle = INK; c.lineWidth = 2.8 * s; c.beginPath();
+  if (mood === 'happy') { // mulut terbuka senang
+    c.moveTo(cx - 6 * s, my - 3 * s); c.quadraticCurveTo(cx, my + 8 * s, cx + 6 * s, my - 3 * s); c.closePath(); c.fillStyle = '#5a1a22'; c.fill(); c.stroke();
+    c.fillStyle = '#ff7a8a'; c.beginPath(); c.ellipse(cx, my + 3.2 * s, 2.6 * s, 1.6 * s, 0, 0, Math.PI * 2); c.fill();
+  } else if (mood === 'proud') { c.arc(cx, my - 4.5 * s, 6.5 * s, 0.12 * Math.PI, 0.88 * Math.PI); c.stroke(); }
+  else if (mood === 'scared') { c.ellipse(cx, my + 1.5 * s, 3.6 * s, 4.8 * s, 0, 0, Math.PI * 2); c.fillStyle = '#5a1a22'; c.fill(); c.stroke(); }
+  else if (mood === 'wilt') { c.arc(cx, my + 5.5 * s, 5 * s, 1.15 * Math.PI, 1.85 * Math.PI); c.stroke(); }
+  else if (mood === 'focused') { c.moveTo(cx - 4 * s, my + 0.5 * s); c.lineTo(cx + 4 * s, my - 0.5 * s); c.stroke(); }
+  else { c.moveTo(cx - 4.2 * s, my - 0.5 * s); c.quadraticCurveTo(cx, my + 3.4 * s, cx + 4.2 * s, my - 0.5 * s); c.stroke(); }
+}
