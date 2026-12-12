@@ -418,3 +418,43 @@ Hanya V3 yang dikerjakan. Simulasi, balance, hitbox, level, progres (skema v1), 
 - Catatan: kotak tampil di e2e dihitung dari bingkai gabungan semua pose pada ukuran dasar, tanpa squash/goyang animasi (cadangan 1,08 dari V1).
 - Boot: tekstur zombie naik dari 28 ke 50 gambar (10 zombie × 2 ekspresi baru); mohon cek waktu muat di HP. FPS belum diukur.
 - Roni (balon) dan Bos pada baris 1 diperkecil otomatis agar tidak menembus HUD (aturan V1), jadi terlihat sedikit lebih kecil di baris teratas.
+
+
+## Stage 09-V4 — Lingkungan, latar, props, NPC, logo judul
+Hanya V4 yang dikerjakan. Simulasi, balance, hitbox, level, progres (skema v1), PWA, tata letak papan (`layout.ts`), dan logo engyourbae tidak disentuh.
+
+**Catatan jujur tentang acuan:** kali ini `Lutio_vs_Everybody_Asset_Pack.zip` terlampir dan lembar tile, environment, NPC, background, serta logo benar-benar dilihat. Dipakai sebagai arah gaya saja (lihat ASSET-REGISTER).
+
+**Dikerjakan**
+- **Toolkit pemandangan** baru: `art/scenery.ts` (pohon bulat/pisang/mati, semak berbunga, pagar berpaku, batu, kotak, tong, lampu, sumur, lumpur, genangan, batu pijakan, retakan lava) dan `art/sky.ts` (langit per waktu, matahari/bulan/bintang/sinar, awan bervolume, gunung berkabut, pohon jauh, atap desa). Cahaya selalu dari kiri-atas, sama dengan karakter V2/V3.
+- **Latar papan** (`art/background.ts`) ditulis ulang: petak rumput bervolume (gradasi, pita cahaya, tepi miring terang/gelap agar kisi 5×9 jelas, rumput dua-warna, bunga hanya di sudut petak), lis tanah di bawah papan, lumpur di lingkungan basah, genangan berpantulan (tetap = `puddleCells` simulasi), tanah hangus + retak berlava di arena bos, jalur batu pijakan + semak di batas lajur, pagar kayu (rusak di arena bos). Teras/rumah Wak We: lantai papan bersambung, dinding berkerangka kayu + dasar batu, jendela berdaun (menyala hangat di malam/hujan/kabut/bos), pintu lengkung, atap genteng, papan nama yang kini selalu muat (sebelumnya terpotong di dinding sempit), lampu taman. Posisi jendela/pintu sama dengan `PorchView`.
+- **Lingkungan**: 6 + arena bos, tiap satu punya pencahayaan sendiri (`lightingFor`): siang, sore (matahari rendah, bayangan dua lajur atas), tanah basah, malam (bulan, bintang, jendela menyala), kabut (matahari pucat, awan putih), hujan (awan gelap), bos (langit merah, pohon mati, bara).
+- **Cache latar**: `renderBackground` melukis sekali per (lingkungan, ukuran, dpr) dan mengembalikan salinan; cache 2 entri (kanvas dpr 2,5 di 844×350 ≈ 7 MB). `window.__lveQa.bgCache()` (hanya dengan `?qa=`) melaporkan `paints/hits/size`. Awan Phaser `fx:cloud` kini bervolume.
+- **NPC** (`art/drawNpcs.ts`) dirombak: Wak We (caping jerami, jenggot putih, overall biru), Nia (kuncir dua berpita, syal kuning, tali ransel), Belang (kucing putih-jingga, syal merah berlonceng; ekor tegak + telinga rebah saat kaget). Wajah konsisten (mata besar berkilau, alis, mulut) dengan 5 gambar: normal, kedip, senang, kaget, sedih. Porch/briefing/dialog/hasil memakai gambar baru otomatis.
+- **Logo judul** (`ui/titleLogo.ts`): SVG orisinal "Luti'o vs Everybody" (+ "LAWAN ZOMBIE"), `<h1 aria-label="LvE: Luti'o vs Everybody">`.
+- **Layar judul, peta level, kartu**: `art/scenes.ts` melukis pemandangan penuh dan thumbnail per lingkungan (data URL JPEG, di-cache). Judul memakai latar siang; peta memakai latar sore yang digelapkan; kartu peta/Survival/Challenge memakai thumbnail lingkungan masing-masing (gradasi CSS lama jadi cadangan bila canvas tidak ada).
+
+**Hasil yang dijalankan (sandbox ini)**
+| Langkah | Hasil |
+|---|---|
+| typecheck (`tsc -b --force`) | lulus, tanpa pesan |
+| `npm test` | 33 berkas, **380 tes lulus** (367 lama + 13 baru di `tests/stage09v4-environment.test.ts`) |
+| `npm run build` | lulus (PWA precache 14 berkas) |
+| waktu lukis latar (canvas Node, @2×) | 15–52 ms per lingkungan di 844×350 dan 1280×720 (bukan angka HP) |
+| e2e | **TIDAK dijalankan**: tidak ada browser Chromium di sandbox ini (unduhan diblokir). `e2e/stage09v4-environment.spec.ts` lolos typecheck tetapi belum pernah jalan |
+
+**Gambar QA yang ada (BUKAN tangkapan layar game):** `docs/qa-screenshots/stage09v4-render-*.png` = hasil menjalankan kode gambar yang sama lewat canvas Node: 7 latar papan 844×350, satu 1280×720, lembar NPC 3×5, latar judul, thumbnail 7 lingkungan. Tangkapan layar asli (`stage09v-title-*`, `-peta-`, `-briefing-`, `-env-<id>-844x350`, `-porch-1280x720`) dibuat otomatis oleh spesifikasi e2e V4 di komputer/CI Anda.
+
+**Pemeriksaan kemiripan**
+- Logo: pack menampilkan kepala berwajah mengintip dari daun di atas tulisan miring. V4 tidak memakai wajah/komposisi itu: tunas daun + permata + pita VS, tipografi sendiri. Risiko rendah.
+- Lingkungan/props: rumah beratap genteng, pagar kayu, sumur, lampu adalah motif umum dan juga ada di pack milik proyek ini; tidak ada tata letak papan, level, atau aset game lain yang ditiru. Risiko rendah.
+- NPC: petani bercaping berjenggot dan kucing bersyal juga muncul di lembar pack proyek sendiri (konsep LvE, bukan game lain). Nia sengaja berbeda dari pack (kuncir dua, bukan topi). Tidak ada padanan game lain yang saya kenali. Nama dan peran tidak berubah.
+
+**BELUM diuji / keterbatasan**
+- Semua e2e V4 belum pernah dijalankan; selektor bisa perlu disesuaikan. Jalankan `npx playwright test e2e/stage09v4-environment.spec.ts` atau workflow E2E dan kirim log merahnya.
+- Logo diperiksa lewat render SVG di sandbox dengan font cadangan (bukan Arial Black); tampilannya di HP/browser Anda belum dilihat. Tata letak dikunci `textLength`, jadi lebar aman, tetapi bobot huruf bisa berbeda.
+- Tampilan latar dengan sprite tanaman/zombie, HUD, dan NPC di jendela belum dilihat di Phaser; hanya diperiksa terpisah. Kontras tanaman putih/pucat di atas petak kabut perlu dinilai mata di HP (petak kabut sengaja pucat).
+- Kontras token tidak berubah; teks di dalam gambar canvas tidak diaudit. Teks kartu peta di atas thumbnail memakai badan kartu gelap yang sama seperti sebelumnya.
+- FPS belum diukur (latar statis di-cache, jadi beban per frame tidak bertambah; awan/cuaca Phaser tidak diubah selain tekstur awan). Waktu muat saat boot: thumbnail dilukis malas saat layar peta dibuka (7 × 320×160) dan latar judul 960×540 sekali; mohon dicek di HP.
+- Jendela/pintu teras bergantung pada lebar dinding yang sempit di 844×350 (seperti sebelumnya); NPC menutupi jendela persis seperti V3 sebelumnya.
+- Efek, proyektil, ikon HUD, dan item belum disentuh (V5).

@@ -8,6 +8,8 @@ import { LEVELS } from '../../game/data/levels';
 import { freshProgress, totalStars, unlockedPlants, type Progress } from '../progress';
 import { STAGES } from '../../game/data/stages';
 import { openDialog } from '../ui/dialog';
+import { titleLogo } from '../ui/titleLogo';
+import { paintEnvArt } from '../ui/envArt';
 
 export function playerPanel(progress: Progress = freshProgress()): void {
   const dl = h('dl', { class: 'stat-grid' });
@@ -51,8 +53,9 @@ export function titleScreen(ctx: AppCtx): ScreenInstance {
   const art = h('div', { class: 'title__art', 'aria-hidden': 'true' },
     h('div', { class: 'cloud cloud--1' }), h('div', { class: 'cloud cloud--2' }), cast);
 
+  paintEnvArt(art, 'halaman', 'title');
   const panel = h('div', { class: 'title__panel' },
-    h('div', { class: 'title__logo' }, h('h1', {}, APP_INFO.shortName), h('p', {}, APP_INFO.tagline)),
+    h('div', { class: 'title__logo' }, h('h1', { class: 'title__wordmark', 'aria-label': `${APP_INFO.shortName}: ${APP_INFO.tagline}` }, titleLogo())),
     menu,
     h('div', { class: 'title__foot' },
       h('span', { class: 'brand-plate' }, img(asset('branding/engyourbae-logo-original.png'), APP_INFO.developer)),

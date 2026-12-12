@@ -3,7 +3,7 @@ import type { GameSession, UiState } from '../session';
 import { PLANT_BY_ID } from '../data/plants';
 import { plantCost } from '../data/combat';
 import { GRID, SPRITE_SIZE } from '../data/visual';
-import { renderBackground } from '../art/background';
+import { renderBackground, backgroundCacheStats } from '../art/background';
 import { spriteKey, spriteFrame } from '../art/sprites';
 import { cellCenter, cellRect, computeLayout, pointToCell, type BoardLayout } from '../systems/layout';
 import { WeatherSystem } from '../systems/weather';
@@ -119,6 +119,7 @@ export class BattlefieldScene extends Phaser.Scene {
       (window as unknown as { __lveQa?: unknown }).__lveQa = {
         particles: () => this.fx.active + (this.weather?.visibleParticles() ?? 0) + (this.ripples?.visibleCount() ?? 0),
         layout: () => ({ ...this.layout }),
+        bgCache: () => backgroundCacheStats(),
         boxes: () => this.world.displayBoxes()
       };
     }

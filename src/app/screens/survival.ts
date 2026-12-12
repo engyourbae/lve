@@ -4,6 +4,7 @@ import { survivalLevel, unlockedStageIds } from '../../game/data/survival';
 import { spriteDataUrl } from '../../game/art/sprites';
 import type { AppCtx, ScreenInstance } from '../router';
 import { button, h, img } from '../ui/dom';
+import { paintEnvArt } from '../ui/envArt';
 import { isLevelLocked, survivalBest, type Progress } from '../progress';
 
 /** Teks rekor: "Rekor: gelombang 12 · 87 zombie" atau ajakan pertama kali. */
@@ -31,6 +32,7 @@ export function survivalScreen(ctx: AppCtx): ScreenInstance {
     const art = h('div', { class: 'stage-card__art', style: `background:linear-gradient(${p.skyTop},${p.skyBottom} 55%,${p.grass} 55%,${p.soilA})` },
       h('span', { class: 'stage-card__no' }, `∞ ${st.number}`),
       ...(ok ? st.previewZombies.slice(0, 3).map((z) => img(spriteDataUrl('zombie', z))) : [h('span', { class: 'stage-card__lock', 'aria-hidden': 'true' }, '🔒')]));
+    paintEnvArt(art, st.env.id);
     const rec = ok ? recordText(progress, st.id) : unlockHint(st.id);
     const body = h('div', { class: 'stage-card__body' }, h('h3', {}, st.name), h('p', { class: 'stage-card__env' }, ok ? st.env.summary : 'Belum dibuka'), h('p', { class: 'survival__rec' }, rec));
     const label = `Survival ${st.name}. ${ok ? rec : `Terkunci. ${unlockHint(st.id)}`}`;

@@ -47,3 +47,17 @@
 /* Stage 09 Bagian A: Challenge */
 .challenge__goal{font-size:var(--fs-sm);color:var(--c-text-dim);margin:0}
 .challenge-map .stage-card{min-height:48px}
+
+/* ===== Stage 09-V4: logo judul, latar pemandangan, kartu lingkungan ===== */
+.title__wordmark{margin:0;line-height:0;font-size:0}
+.title-logo{display:block;width:min(100%,24rem);height:auto;max-height:clamp(84px,26dvh,150px);filter:drop-shadow(0 4px 6px rgba(0,0,0,.45))}
+.title__art{background-size:cover;background-position:center bottom}
+.title__art.has-scene::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(11,19,40,0) 70%,rgba(11,19,40,.55));pointer-events:none}
+.title__art.has-scene .cloud{display:none}
+.title__cast{z-index:1}
+.stage-card__art.has-scene{background-repeat:no-repeat}
+.stage-card__art.has-scene::before{content:'';position:absolute;inset:0;background:linear-gradient(rgba(0,0,0,0) 45%,rgba(8,14,30,.5));pointer-events:none}
+.stage-card__art.has-scene>*{position:relative;z-index:1}
+.stage-card__art.has-scene>.stage-card__lock{position:absolute}
+.stage-card__art.has-scene>.stage-card__no,.stage-card__art.has-scene>.stage-card__new{position:absolute}
+.page--map{background-image:linear-gradient(rgba(11,19,40,.8),rgba(11,19,40,.9)),var(--map-bg,none);background-size:cover;background-position:center}

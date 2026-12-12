@@ -5,6 +5,8 @@ import { PLANT_BY_ID } from '../../game/data/plants';
 import { spriteDataUrl } from '../../game/art/sprites';
 import type { AppCtx, ScreenInstance } from '../router';
 import { button, h, img } from '../ui/dom';
+import { paintEnvArt } from '../ui/envArt';
+import { sceneDataUrl } from '../../game/art/scenes';
 import { openDialog } from '../ui/dialog';
 import { npcPortrait } from '../ui/npcView';
 import { chapterStats, statusOf, totalStars, type Progress } from '../progress';
@@ -61,6 +63,7 @@ export function stagesScreen(ctx: AppCtx): ScreenInstance {
       const art = h('div', { class: 'stage-card__art', style: `background:linear-gradient(${p.skyTop},${p.skyBottom} 55%,${p.grass} 55%,${p.soilA})` },
         h('span', { class: 'stage-card__no' }, lv.id),
         ...(status === 'locked' ? [h('span', { class: 'stage-card__lock', 'aria-hidden': 'true' }, '🔒')] : previewZombies(lv).map((z) => img(spriteDataUrl('zombie', z)))));
+      paintEnvArt(art, st.env.id);
       const body = h('div', { class: 'stage-card__body' },
         h('h3', {}, lv.name),
         h('p', { class: 'stage-card__env' }, st.name),
@@ -84,9 +87,10 @@ export function stagesScreen(ctx: AppCtx): ScreenInstance {
   }
   const portrait = npcPortrait('wakwe', 'calm'); portrait.alt = ''; portrait.setAttribute('aria-hidden', 'true');
   const say = h('div', { class: 'wakwe-say', 'aria-label': 'Komentar Wak We' }, portrait, h('p', {}, h('b', {}, 'Wak We: '), `“${wakweMapComment(progress.levels)}”`));
-  const el = h('section', { class: 'page', 'aria-labelledby': 'stages-h' },
+  const el = h('section', { class: 'page page--map', 'aria-labelledby': 'stages-h' },
     h('div', { class: 'page__head' }, back, h('h2', { id: 'stages-h' }, 'Peta Level'), h('span', { class: 'badge' }, `★ ${totalStars(progress)} / ${LEVELS.length * 3}`)),
     say, chapters);
+  const mapUrl = sceneDataUrl('belakang', 'map'); if (mapUrl) el.style.setProperty('--map-bg', `url("${mapUrl}")`);
   // Tandai sudah tampil agar animasi hanya berjalan sekali per level.
   if (fresh.length) ctx.shell.progress.see(fresh);
   return { el, focus: () => {

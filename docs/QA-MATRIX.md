@@ -64,3 +64,13 @@ Viewports: 360×800 (touch), 800×600, 1440×900. Flow per viewport: title → s
 | e2e Survival 844×350 (`e2e/stage08.spec.ts`, `e2e/screenshots.spec.ts`) | ditulis, **belum dijalankan** (tanpa Playwright/Chromium/Phaser) |
 | Screenshot asli Survival | **belum ada** (`stage08-survival-*.png` dibuat oleh `screenshots.spec.ts`) |
 | FPS / musik / sentuhan di HP | belum diuji |
+
+## Stage 09-V4 — lingkungan, NPC, logo (2026-12-13)
+| Area | Bukti |
+|---|---|
+| typecheck / unit / build | lulus; 380 tes (33 berkas) |
+| Latar 7 lingkungan × 4 ukuran, cache, NPC 3×5, logo, pemandangan | `tests/stage09v4-environment.test.ts` (13 tes) |
+| Gambar render kode (bukan layar game) | `docs/qa-screenshots/stage09v4-render-*.png` |
+| e2e V4 (judul, peta, 7 lingkungan, cache saat resize, porch) | `e2e/stage09v4-environment.spec.ts` ditulis, **belum dijalankan** |
+| Tangkapan layar asli `stage09v-*` | **belum ada** (dibuat oleh e2e) |
+| FPS / HP asli / pembaca layar | belum diuji |

@@ -5,6 +5,7 @@ import { PLANT_BY_ID } from '../../game/data/plants';
 import { spriteDataUrl } from '../../game/art/sprites';
 import type { AppCtx, ScreenInstance } from '../router';
 import { button, h, img } from '../ui/dom';
+import { paintEnvArt } from '../ui/envArt';
 import { openDialog } from '../ui/dialog';
 import { npcPortrait } from '../ui/npcView';
 import { challengeStars, challengeStatus, chapter1Done, type Progress } from '../progress';
@@ -52,6 +53,7 @@ export function challengeScreen(ctx: AppCtx): ScreenInstance {
     const art = h('div', { class: 'stage-card__art', style: `background:linear-gradient(${p.skyTop},${p.skyBottom} 55%,${p.grass} 55%,${p.soilA})` },
       h('span', { class: 'stage-card__no' }, `T${c.number}`),
       ...(status === 'locked' ? [h('span', { class: 'stage-card__lock', 'aria-hidden': 'true' }, '🔒')] : zombiesOf(c).slice(0, 3).map((z) => img(spriteDataUrl('zombie', z)))));
+    paintEnvArt(art, st.env.id);
     const body = h('div', { class: 'stage-card__body' },
       h('h3', {}, c.name),
       h('p', { class: 'stage-card__env' }, status === 'locked' ? 'Belum dibuka' : st.name),
