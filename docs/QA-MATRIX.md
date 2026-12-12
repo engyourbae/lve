@@ -42,3 +42,13 @@ Viewports: 360×800 (touch), 800×600, 1440×900. Flow per viewport: title → s
 - Mobile 360×800: no horizontal overflow; all visible buttons ≥ 44×44.
 - NOT verified: victory/defeat dialog in a live browser, real Chrome Stable, real touch devices, performance on low-end phones (no FPS measurement), sound (Stage 07), keyboard-only board placement (no keyboard board cursor yet — Stage 10 accessibility), e2e spec `e2e/gameplay.spec.ts` written but not run with @playwright/test (browser download blocked; same flow run via playwright-core).
 - Known limits: all environments use the same test map; environment effects (night/rain/fog) not applied; only 3 of 10 plants and 3 of 12 zombies have behaviour.
+
+## Stage 08 Bagian 0 (2026-12-12) — bukti nyata (renderer perangkat lunak, bukan HP)
+| Area | Bukti |
+|---|---|
+| typecheck / unit / build | lulus; 228 tes (21 berkas) |
+| e2e 844×350 (phone) | 19 lulus: alur, kontrol tidak menutupi papan + target ≥ 44px (844×350, 800×360, 915×412, 1280×720), reduced motion, partikel ≤ 120, peta/briefing/pilih kartu ≥ 48px (stage08), perf, screenshot |
+| e2e 360×800, 800×600, 1440×900 | smoke + gameplay lulus |
+| FPS di HP | **belum diukur** (15 fps di renderer perangkat lunak tidak mewakili) |
+| Audio/musik di perangkat | **belum diuji** |
+

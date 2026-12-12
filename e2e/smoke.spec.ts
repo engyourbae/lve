@@ -9,7 +9,7 @@ test('alur inti: judul → pilih lingkungan → pratinjau → jeda, tanpa error'
 
   await page.goto('/lve/');
   await expect(page.getByRole('heading', { name: 'LvE' })).toBeVisible();
-  await expect(page.getByText('© 2026 engyourbae').first()).toBeVisible();
+  await expect(page.locator('.footer').getByText('© 2026 engyourbae')).toBeVisible();
 
   // dropdown pengaturan: buka, Escape, fokus kembali
   const trigger = page.locator('#settings-trigger');

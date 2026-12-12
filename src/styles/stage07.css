@@ -27,3 +27,18 @@
   .pick img{width:44px;height:44px}
   .level-map{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
 }
+
+/* ===== Stage 08 Bagian 0: target sentuh ≥ 48px di peta level, briefing, pilih kartu ===== */
+.page__head .btn,.dialog__actions .btn,.cards__start{min-height:48px}
+@media (orientation:landscape) and (max-height:520px){
+  /* Peta level: satu baris geser-horizontal supaya seluruh kartu terlihat tanpa terpotong (siap menampung bab 2 di baris yang sama) */
+  .level-map{display:flex;grid-template-columns:none;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;gap:8px;padding:2px 2px 8px;overscroll-behavior-x:contain}
+  .level-map .stage-card{flex:0 0 172px;scroll-snap-align:start}
+  .level-map .stage-card__art{height:56px}
+  .level-map .stage-card__art img{width:36px;height:36px}
+  .level-map .stage-card__wakwe{display:none}
+  .level-map .stage-card__body{padding:8px 10px;gap:2px}
+  .level-map .stage-card__body h3{font-size:.95rem}
+}
+/* Bintang yang sudah diraih harus emas; aturan `.stage-card__body p` (warna redup) sebelumnya menimpanya */
+.stage-card__body .stars--1,.stage-card__body .stars--2,.stage-card__body .stars--3{color:#ffc93c}

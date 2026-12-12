@@ -105,7 +105,44 @@ Header aplikasi disembunyikan saat bermain (bentrok kelas .topbar), kanvas diren
 - Suara/musik belum didengar di perangkat sungguhan (keseimbangan volume musik vs efek, kenyamanan loop). Kualitas musik prosedural adalah titik awal; mungkin perlu disetel setelah didengar.
 - Layar pilih kartu dan peta level belum dilihat di 844×350 (CSS landscape ditulis tanpa render).
 
-### Hasil verifikasi (isi setelah menjalankan tools/verify-stage07.sh)
-- typecheck: …  | npm test: …  | build: …  | e2e: …
-- FPS hujan/kabut (perangkat): …
-- Temuan uji HP: …
+### Hasil verifikasi
+Diisi pada Stage 08 Bagian 0 (di bawah): semua langkah sudah dijalankan dengan alat asli.
+
+
+## Stage 08 — Bagian 0: penutup 06/07 (2026-12-12)
+Jaringan sandbox tersedia, jadi seluruh langkah dijalankan dengan Phaser 4.2.1, Vite 8.4.2, Vitest 5.1.2, dan Playwright 1.65.2 asli. Template hasil CI pemilik belum diisi, jadi tidak ada log CI eksternal yang dipakai; temuan di bawah berasal dari run sandbox ini.
+
+### Hasil verifikasi
+| Langkah | Hasil |
+|---|---|
+| `npm ci` | berhasil |
+| typecheck (`tsc -b --force`, tsbuildinfo dihapus) | **lulus** (tanpa galat) |
+| `npm test` | **21 berkas, 228 tes lulus** (termasuk `tests/ui.test.ts` jsdom, bot level 1-1…1-7 ≥ 4/6 seed, idle kalah) |
+| `npm run build` | **lulus** |
+| e2e proyek `phone-844x350` | **19 lulus** (stage06, stage08, perf, screenshots) |
+| e2e `mobile-360x800`, `tablet-800x600`, `desktop-1440x900` | **6 lulus** (smoke + gameplay) |
+
+Catatan lingkungan: Playwright 1.65.2 butuh Chromium build 1255; sandbox hanya punya 1243 dan tidak bisa mengunduh. `playwright.config.ts` kini mendukung env opsional `LVE_CHROME_EXE` (tanpa env = perilaku default). `tools/verify-stage07.sh` **tidak dijalankan utuh**; langkah-langkahnya dijalankan satu per satu dengan perintah yang sama. Renderer headless adalah WebGL perangkat lunak.
+
+### Galat yang ditemukan dan perbaikannya
+1. **Tombol "Pilih kartu" di dialog briefing keluar layar di 844×350** (bug nyata; 6 tes e2e Stage 06 timeout karenanya). Penyebab: `.overlay` grid dengan satu baris `auto`, sehingga `max-height:100%` pada `.dialog` tidak pernah membatasi tinggi; dialog melebihi layar dan body tidak sempat menggulung. Perbaikan: `grid-template-rows:minmax(0,1fr)` (+ kolom) pada `.overlay` di `src/styles/ui.css`.
+2. **Kartu tanaman dan sekop 43px** (< 44px) di 844×350. Penyebab: padding/margin vertikal 4px di `seedbar` dan `.shovel`. Perbaikan: 2px di `src/styles/play.css` (tinggi jadi 47px; rumus tata letak papan tidak berubah).
+3. **Tes smoke gagal di mobile**: `getByText('© 2026 engyourbae').first()` mengenai span di panel Pengaturan yang tersembunyi. Bug tes; locator diarahkan ke `.footer`.
+4. **Tombol peta level/briefing/pilih kartu 44px** (target ≥ 48px). Perbaikan: `min-height:48px` di `src/styles/stage07.css`.
+5. **Peta level di landscape pendek menggulung 675px dalam area 272px** (kartu terpotong). Perbaikan: satu baris geser-horizontal dengan scroll-snap, kartu ringkas (komentar Wak We tetap di dialog briefing). Susunan ini siap menampung bab 2 di baris yang sama.
+6. **Bintang yang sudah diraih tampil abu-abu**: `.stage-card__body p` menimpa `.stars--N`. Perbaikan: selektor lebih spesifik, warna emas.
+Tes baru: `e2e/stage08.spec.ts` (844×350, 800×360, 915×412: tombol ≥ 48px, tanpa gulir vertikal di peta, kartu level, "Pilih kartu" dan "Mulai" di dalam layar).
+
+### Pencarian galat sejenis `lights` (bentrok dengan Phaser)
+Seluruh kelas yang `extends` di `src` diperiksa lewat TypeScript compiler API terhadap anggota `Phaser.Scene` asli (25 anggota) dan `scene/InjectionMap.js` Phaser. Hanya `BootScene` dan `BattlefieldScene` yang mewarisi Phaser.Scene. Satu-satunya irisan adalah `update` (override siklus hidup yang disengaja). Tidak ada `as any`/`@ts-` dan tidak ada properti buatan yang ditempel ke objek Phaser.
+
+### Screenshot game asli 844×350
+Dibuat ulang oleh `screenshots.spec.ts` ke `docs/qa-screenshots/stage06-*.png` dan `stage07-*.png` (peta level, briefing, pilih kartu, 7 lingkungan). Diperiksa: NPC teras proporsional, malam dan kabut terbaca, genangan dan kabut tidak menutupi zombie, HUD tidak menutupi petak. Tidak ada perubahan visual di dalam game. File `*-komposit.png` lama (hasil sandbox tanpa jaringan) dibiarkan.
+
+### FPS
+Terukur **15,0–15,1 fps** (5 lajur penuh + 12 zombie, hujan) pada renderer perangkat lunak tanpa GPU: **tidak mewakili HP**. Belum ada angka dari perangkat nyata, sehingga `PARTICLE_BUDGET` **tidak diubah**. Ukur di HP: `LVE_MIN_FPS=50 npx playwright test --project=phone-844x350 perf`.
+
+### Belum diuji / tertunda dari Bagian 0
+- Item 5 (FPS) dan item 6 (volume musik/efek, tempo, balance dari main nyata): menunggu temuan HP pemilik; kolom temuan pada prompt belum diisi. Balance tidak diubah; bot tetap lulus.
+- Suara dan musik belum didengar di perangkat sungguhan.
+- Bagian A, B, C Stage 08 belum dikerjakan.
