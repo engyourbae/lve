@@ -1,5 +1,12 @@
 import { APP_INFO } from '../game/data/config';
 import { SettingsStore, type Language } from './settings';
+import type { ProgressStore } from './progress';
+import { exportProgress, importProgress } from './saveTransfer';
+import { confirmDialog, openDialog } from './ui/dialog';
+import { h } from './ui/dom';
+
+/** Penghubung data progres (Stage 09 B): store progres + panggilan balik setelah progres diganti/direset. */
+export interface SettingsData { progress: ProgressStore; changed(kind: 'reset' | 'import'): void }
 
 /**
  * Dropdown pengaturan DOM yang dapat diakses: tombol pemicu (aria-expanded),
@@ -11,7 +18,7 @@ export class SettingsPanel {
   private readonly panel: HTMLElement;
   private isOpen = false;
 
-  constructor(private readonly store: SettingsStore, private readonly doc: Document = document) {
+  constructor(private readonly store: SettingsStore, private readonly doc: Document = document, private readonly data?: SettingsData) {
     this.root = doc.createElement('div');
     this.root.className = 'settings';
 
@@ -193,6 +200,71 @@ export class SettingsPanel {
     copy.textContent = `${APP_INFO.name} · ${APP_INFO.copyright}`;
     about.append(logo, copy);
 
-    this.panel.append(motionRow, shakeRow, muteRow, fsRow, langRow, note, close, about);
+    this.panel.append(motionRow, shakeRow, muteRow, fsRow, langRow);
+    if (this.data) this.panel.append(this.buildData(this.data));
+    this.panel.append(note, close, about);
+  }
+
+  /** Bagian "Data progres": ekspor/impor teks dan reset dengan konfirmasi. Panel ditutup dulu agar fokus kembali ke pemicu yang terlihat. */
+  private buildData(data: SettingsData): HTMLElement {
+    const act = (fn: () => void) => () => { this.close(true); fn(); };
+    const btn = (label: string, cls: string, fn: () => void) => h('button', { type: 'button', class: `btn ${cls}`.trim(), onClick: act(fn) as EventListener }, label);
+    return h('section', { class: 'settings__data', 'aria-labelledby': 'settings-data-h' },
+      h('h3', { id: 'settings-data-h' }, 'Data progres'),
+      h('div', { class: 'settings__data-btns' },
+        btn('Ekspor', '', () => this.openExport(data)),
+        btn('Impor', '', () => this.openImport(data)),
+        btn('Reset progres', 'btn--danger', () => this.openReset(data))));
+  }
+
+  private openReset(data: SettingsData): void {
+    confirmDialog({
+      title: 'Reset progres?',
+      message: 'Semua bintang, rekor Survival, hasil Challenge, dan penanda "sudah dilihat" di perangkat ini akan dihapus. Pengaturan suara dan tampilan tidak berubah. Tindakan ini tidak bisa dibatalkan; ekspor dulu bila ingin menyimpan cadangan.',
+      confirmLabel: 'Ya, hapus progres', cancelLabel: 'Batal', danger: true,
+      onConfirm: () => { data.progress.reset(); data.changed('reset'); }
+    });
+  }
+
+  private openExport(data: SettingsData): void {
+    const text = exportProgress(data.progress.get());
+    const area = h('textarea', { class: 'save-text', readonly: true, rows: 4, 'aria-label': 'Teks progres untuk disalin', spellcheck: 'false' });
+    area.value = text;
+    const status = h('p', { class: 'settings__note', role: 'status', 'aria-live': 'polite' });
+    const copy = async (): Promise<void> => {
+      let ok = false;
+      try { await navigator.clipboard.writeText(text); ok = true; } catch { /* jatuh ke salin manual */ }
+      if (!ok) { area.focus(); area.select(); try { ok = document.execCommand('copy'); } catch { ok = false; } }
+      status.textContent = ok ? 'Tersalin. Simpan teks ini di tempat aman.' : 'Tidak bisa menyalin otomatis. Teks sudah terpilih; salin manual.';
+    };
+    openDialog({
+      title: 'Ekspor progres',
+      body: h('div', { style: 'display:grid;gap:8px' }, h('p', {}, 'Salin teks di bawah dan simpan (catatan, chat ke diri sendiri). Tempel di menu Impor untuk memulihkan progres di perangkat ini atau perangkat lain.'), area, status),
+      actions: [{ label: 'Salin teks', kind: 'primary', keepOpen: true, autofocus: true, onClick: () => { void copy(); } }, { label: 'Tutup', kind: 'ghost' }]
+    });
+  }
+
+  private openImport(data: SettingsData): void {
+    const area = h('textarea', { class: 'save-text', rows: 4, 'aria-label': 'Tempel teks progres', 'aria-describedby': 'import-err', spellcheck: 'false', placeholder: 'LVE1.…' });
+    const err = h('p', { class: 'form-error', id: 'import-err', role: 'alert' });
+    let handle: { close(): void } | null = null;
+    handle = openDialog({
+      title: 'Impor progres',
+      body: h('div', { style: 'display:grid;gap:8px' }, h('p', {}, 'Tempel teks hasil Ekspor. Progres yang ada di perangkat ini akan diganti.'), area, err),
+      actions: [
+        { label: 'Batal', kind: 'ghost' },
+        { label: 'Impor', kind: 'primary', keepOpen: true, onClick: () => {
+          const r = importProgress(area.value);
+          if (!r.ok) { err.textContent = r.error; area.setAttribute('aria-invalid', 'true'); area.focus(); return; }
+          handle?.close();
+          confirmDialog({
+            title: 'Ganti progres?',
+            message: `Teks sah dengan ${r.kept} catatan (level, Survival, Challenge). Progres yang sekarang akan diganti dan tidak bisa dikembalikan.`,
+            confirmLabel: 'Ya, ganti progres', cancelLabel: 'Batal', danger: true,
+            onConfirm: () => { data.progress.replace(r.progress); data.changed('import'); }
+          });
+        } }
+      ]
+    });
   }
 }

@@ -10,7 +10,7 @@
 | Battlefield (lawn, porch, fence, path, sky) | `src/game/art/background.ts` | Original procedural; Stage 05C rewrite, rendered at devicePixelRatio | Original | Code-drawn |
 | Game FX (Sun, seed, puff, cart, danger) | `src/game/art/gameFx.ts` | Original procedural; Stage 05C: bolder Sun & projectile | Original | Code-drawn; PNG override supported |
 | HUD (wooden seed bar, shovel, buttons, progress) | `src/styles/play.css` | Original CSS + inline SVG icons | Original | Included |
-| Audio | `public/audio/` | Procedural placeholders / owner uploads | Record source and license | Pending (Stage 07) |
+| Audio | `public/audio/` | Hanya `manifest.json` (daftar kunci). Semua bunyi dibangkitkan dari kode (`sfx.ts`, `music.ts`); tidak ada berkas audio | Original (engyourbae) | Included; berkas MP3/OGG/WAV baru WAJIB dicatat per berkas di sini (dijaga `tests/asset-audit.test.ts`) |
 
 Do not add an asset to production without recording its source and license. Dilarang meniru karakter, logo, atau aset game lain.
 
@@ -81,3 +81,29 @@ Musik latar: belum ada (Stage 07).
 |---|---|
 | 7 loop musik prosedural (`src/game/audio/music.ts`: osilator Web Audio, pola dibangkitkan dari biji tetap; 6 tenang per lingkungan + 1 tegang untuk bos) | Orisinal, dibuat dari kode proyek; tanpa berkas audio, tanpa pihak ketiga |
 Kunci audio (efek + musik) satu daftar: `public/audio/manifest.json` (dijaga `tests/music.test.ts`).
+
+
+## Stage 09 Bagian B — audit kredit dan lisensi (2026-12-12)
+Dijaga otomatis oleh `tests/asset-audit.test.ts`: setiap berkas di `public/` harus tercatat, tidak ada URL eksternal/font web/CDN di sumber, dependensi produksi harus berlisensi permisif dan tercatat, ukuran ikon PWA sesuai manifest.
+
+### Perangkat lunak pihak ketiga yang ikut terkirim ke pemain
+| Paket | Versi | Lisensi | Dipakai untuk |
+|---|---|---|---|
+| Phaser | 4.2.1 | MIT | Mesin render/game (di-bundle ke `assets/createGame-*.js`) |
+| workbox-window | 7.4.1 | MIT | Pendaftaran service worker (dibawa `vite-plugin-pwa`) |
+| workbox-core / -precaching / -routing | 7.4.1 | MIT | Isi `sw.js` hasil build (cache offline) |
+
+Alat build/uji yang **tidak** terkirim ke pemain: Vite, TypeScript, Vitest, jsdom, Playwright, vite-plugin-pwa (semua berlisensi permisif; lihat `package-lock.json`). Bila lisensi paket diubah/ditambah, perbarui tabel ini.
+
+### Aset non-kode
+| Kategori | Status audit |
+|---|---|
+| Gambar karakter, zombie, latar, efek | Semua dibuat dari kode (Canvas2D); tidak ada berkas gambar pihak ketiga. `public/art/` tidak ada saat audit. PNG pengganti di masa depan wajib dicatat di sini |
+| Audio | Semua prosedural (Web Audio); tidak ada berkas audio |
+| Font | Tidak ada font web. UI memakai tumpukan font sistem (`--font-ui`); nama "Inter" hanya preferensi bila terpasang di perangkat |
+| Ikon HUD (sekop, matahari, buku, suara) | SVG inline orisinal di CSS |
+| Logo engyourbae | Diberikan pemilik; hanya dipakai untuk branding LvE. Ikon PWA diturunkan dengan mengubah ukuran di atas `#101b35` |
+
+### Yang BELUM bisa dipastikan oleh audit ini
+- Kepemilikan/hak atas logo engyourbae dicatat sebagai "diberikan pemilik"; audit tidak bisa memverifikasi bukti hak cipta di luar pernyataan itu.
+- Kemiripan tidak sengaja dengan karakter game lain tidak bisa diaudit otomatis; aturan `00-GLOBAL-RULES.md` (tidak meniru karakter/logo/aset game lain) tetap berlaku dan perlu ditinjau manusia.

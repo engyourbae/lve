@@ -28,9 +28,12 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png', 'branding/engyourbae-logo-original.png', 'audio/manifest.json'],
       manifest: {
+        id: BASE_PATH,
         name: "LvE — Luti'o vs Everybody",
         short_name: 'LvE',
         description: 'Original lane-defense strategy game by engyourbae.',
+        lang: 'id',
+        categories: ['games'],
         theme_color: '#101b35',
         background_color: '#101b35',
         display: 'standalone',
@@ -43,7 +46,8 @@ export default defineConfig({
           { src: 'icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
         ]
       },
-      workbox: { maximumFileSizeToCacheInBytes: 4 * 1024 * 1024 }
+      // Tanpa skipWaiting/clientsClaim: versi baru menunggu pilihan pemain (lihat src/app/pwa.ts). Cache lama dibersihkan otomatis.
+      workbox: { maximumFileSizeToCacheInBytes: 4 * 1024 * 1024, cleanupOutdatedCaches: true, navigateFallback: `${BASE_PATH}index.html` }
     })
   ],
   build: { chunkSizeWarningLimit: 1500 }, // bundle Phaser besar by design; dipecah lebih lanjut jika perlu

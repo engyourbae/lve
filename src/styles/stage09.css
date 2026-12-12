@@ -1,0 +1,10 @@
+/* Stage 09 Bagian B: data progres (ekspor/impor/reset), pembaruan PWA, aksesibilitas tambahan. */
+.settings__data{margin:var(--sp-3) 0;padding-top:var(--sp-3);border-top:var(--border)}
+.settings__data h3{font-size:var(--fs-md);margin-bottom:var(--sp-2)}
+.settings__data-btns{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
+.save-text{width:100%;min-height:96px;resize:vertical;padding:var(--sp-2);border:var(--border);border-radius:var(--radius-sm);background:var(--c-bg-deep);color:var(--c-text);font:var(--fs-sm)/1.35 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.save-text[aria-invalid="true"]{border-color:var(--c-danger)}
+.form-error{color:var(--c-danger);font-size:var(--fs-sm);min-height:1.2em}
+@media (max-height:420px){.save-text{min-height:64px}.settings__data{margin:var(--sp-2) 0;padding-top:var(--sp-2)}}
+.toast--global{position:fixed;z-index:120;bottom:calc(var(--sp-3) + env(safe-area-inset-bottom))}
+.settings__row select,.save-text{border-color:var(--c-field-border)}

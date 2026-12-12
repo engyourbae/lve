@@ -192,4 +192,6 @@ export class ProgressStore {
     if (next !== this.p) { this.p = next; writeJson(this.kv, PROGRESS_KEY, this.p); }
   }
   reset(): void { this.p = freshProgress(); writeJson(this.kv, PROGRESS_KEY, this.p); }
+  /** Ganti seluruh progres (impor). Selalu disaring ulang lewat `parseProgress` sebelum disimpan. */
+  replace(next: Progress): void { this.p = parseProgress(next); writeJson(this.kv, PROGRESS_KEY, this.p); }
 }

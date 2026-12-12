@@ -8,11 +8,11 @@
 | Browser | Latest stable Chrome; exact version recorded | Stage 02: run in headless **Chromium 158.0.8127.0** (npm `@sparticuz/chromium` via playwright-core; NOT Google Chrome Stable — Playwright's own download is blocked here). Re-run on real Chrome Stable: `npx playwright install chromium && npm run test:e2e` |
 | Mobile | Touch targets, portrait/landscape, safe areas | Stage 02: 360×800 audited — all visible buttons/cards ≥ 44×44; no horizontal overflow. Real-device touch, safe-area insets and orientation change NOT tested |
 | Desktop | Mouse, keyboard, resize | Stage 02: mouse + keyboard flow verified (Tab, Enter, Esc, 1–0 keys, P, arrows). Live window resize not scripted (layout covered by unit tests) |
-| PWA | Install prompt/installation where supported | Pending |
-| Offline | Previously loaded app launches offline | Pending |
-| Save | Reload, corrupt save recovery, migration | Pending |
+| PWA | Install prompt/installation where supported | Stage 09 B: manifest (id, lang, ikon 192/512/maskable) dan `sw.js` hasil build diperiksa; dialog pembaruan diuji unit. Pemasangan nyata di HP/Chrome **belum diuji** |
+| Offline | Previously loaded app launches offline | Stage 09 B: precache 14 berkas (termasuk chunk Phaser) diverifikasi di `dist/sw.js`; uji e2e offline ditulis (`e2e/stage09-release.spec.ts`), **belum dijalankan** |
+| Save | Reload, corrupt save recovery, migration | Stage 09 B: ekspor/impor/reset + simpanan lama/rusak diuji unit (`save-transfer`, `settings-data`, `progress`, `challenges`); e2e bolak-balik ditulis, belum dijalankan |
 | Audio | Mute, volume, autoplay restrictions, replaceable files | Pending |
-| Accessibility | Reduced motion, contrast, keyboard focus, labels | Pending |
+| Accessibility | Reduced motion, contrast, keyboard focus, labels | Stage 09 B: kontras token, nama aksesibel semua layar, id unik, Tab berputar di panel (`tests/a11y-release.test.ts`); keyboard e2e ditulis, belum dijalankan. Pembaca layar sungguhan belum diuji |
 | Performance | Stable frame pacing on agreed target devices | Pending |
 | Security | No secrets in repo; dependency audit | Stage 01: no secrets found; `npm audit`: 4 moderate, all build-time (workbox-build → glob/minimatch), not shipped in `dist/` |
 

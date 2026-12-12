@@ -279,3 +279,33 @@ Tombol "Segera" diganti layar Challenge yang berfungsi.
 - Tidak ada e2e keyboard untuk layar Challenge (Bagian B).
 - Semua angka balance diuji bot saja, belum dimainkan manusia di HP; T7 tepat di batas 4/6.
 - Syarat bintang 3 belum dibuktikan bisa dicapai (bot tidak diukur untuk bintang).
+
+
+## Stage 09 — Bagian B: persiapan rilis (2026-12-12)
+Bagian 0 dan A sudah selesai (menurut pemilik); hanya Bagian B yang dikerjakan di sini.
+
+**Dikerjakan:**
+1. **PWA.** `src/app/pwa.ts` + `src/app/updatePrompter.ts`: versi baru memunculkan dialog "Versi baru tersedia" (*Muat ulang* / *Nanti*), tidak pernah di tengah permainan (ditunda sampai keluar dari layar main), tidak ganda; pesan "Siap dimainkan tanpa internet"; cek pembaruan tiap jam saat online. Mode `prompt` dipertahankan (tanpa `clientsClaim`; `skipWaiting` hanya lewat pesan dari dialog). Manifest ditambah `id`, `lang`, `categories`; `cleanupOutdatedCaches` dan `navigateFallback` eksplisit. `index.html`: `og:url/og:image/og:site_name`, `twitter:card=summary` (gambar persegi), judul app iOS. Progres ada di `localStorage`, terpisah dari Cache Storage.
+2. **Penyimpanan.** Pengaturan → "Data progres": **Ekspor** (teks `LVE1.<base64url>.<checksum>`), **Impor** (validasi checksum + `parseProgress`, konfirmasi sebelum mengganti, pesan galat `role=alert`), **Reset progres** (konfirmasi, fokus awal di Batal). `src/app/saveTransfer.ts`, `ProgressStore.replace`, peristiwa `lve:progress-changed` → kembali ke judul + toast. Skema tetap v1.
+3. **Aksesibilitas.** `#app aria-live="polite"` dihapus dari `index.html` (membuat setiap perubahan layar dibacakan). Token baru `--c-field-border` (kontras ≥ 3:1) untuk select/textarea. Uji otomatis: kontras token, nama aksesibel + id unik + tanpa tabindex positif di judul/peta/Survival/Challenge/kredit/pilih kartu/Pengaturan, Tab berputar di panel, Escape mengembalikan fokus (`tests/a11y-release.test.ts`). E2E keyboard: `e2e/stage09-release.spec.ts`.
+4. **Audit kredit/lisensi.** `docs/ASSET-REGISTER.md` diperbarui (baris Audio yang masih "Pending" diperbaiki; tabel Phaser/Workbox MIT; kategori aset non-kode; batas audit). `tests/asset-audit.test.ts` menggagalkan build bila ada berkas `public/` tak tercatat, URL eksternal/font web/CDN, lisensi dependensi produksi non-permisif, atau ukuran ikon PWA salah. Tidak ditemukan aset pihak ketiga yang belum tercatat.
+5. **README** ditulis ulang (jalankan, uji, build, deploy GitHub Pages, PWA, progres, panduan pemilik, keterbatasan). Workflow baru `.github/workflows/e2e.yml` menjalankan Playwright di GitHub dan mengunggah screenshot QA. `playwright.config.ts`: spesifikasi `stage09*` ikut proyek 844×350.
+
+**Hasil yang dijalankan (sandbox ini):**
+| Langkah | Hasil |
+|---|---|
+| `npm ci` | lulus |
+| typecheck (`tsc -b`) | lulus |
+| `npm test` | 30 berkas, **340 tes lulus** (baru 39: `save-transfer` 10, `settings-data` 7, `pwa-update` 4, `a11y-release` 10, `asset-audit` 8) |
+| `npm run build` | lulus; `dist/sw.js` memprecache 14 berkas (termasuk chunk Phaser), tanpa `clientsClaim` |
+| e2e | **TIDAK dijalankan**: Chromium Playwright tidak bisa diunduh di sandbox. Spesifikasi sudah lolos typecheck: `e2e/stage09-release.spec.ts` (keyboard, Pengaturan, reset, ekspor/impor, offline, cache dibersihkan) dan `e2e/stage09-screens.spec.ts` (layar Challenge) |
+
+**BELUM diuji / catatan jujur:**
+- Semua e2e Bagian B belum pernah dijalankan; bisa jadi ada selektor yang perlu disesuaikan. Jalankan `npm run test:e2e` atau workflow **E2E** dan kirim log merahnya.
+- Screenshot `docs/qa-screenshots/stage09-challenge.png` dan `stage09-challenge-main.png` **belum ada**: dibuat otomatis oleh `stage09-screens.spec.ts` saat dijalankan. Syarat "screenshot asli 844×350" dari prompt belum terpenuhi sampai itu dijalankan.
+- Pemasangan PWA di Chrome HP, mode offline sungguhan, dan alur pembaruan versi (butuh dua build berurutan di server) belum dicoba. Uji "cache dibersihkan" hanya mensimulasikan pembaruan.
+- Dialog pembaruan hanya diuji sebagai logika (`updatePrompter`); tampilannya di 844×350 belum dilihat.
+- Tombol Salin memakai `navigator.clipboard`; di perangkat/browser yang menolaknya jatuh ke seleksi manual, belum dicoba di HP.
+- Pembaca layar (TalkBack/VoiceOver) belum diuji; kontras hanya diaudit untuk token desain, bukan semua warna di CSS tahap lama atau gambar canvas.
+- Kepemilikan hak atas logo engyourbae hanya "diberikan pemilik" (tidak bisa diverifikasi otomatis).
+- Prompt `10-POLISH-RELEASE.md` juga meminta halaman privasi/tentang, changelog, daftar periksa rilis, dan `LvE-Stage-10.zip`; itu di luar lima butir Bagian B dan belum dikerjakan.

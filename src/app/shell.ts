@@ -13,6 +13,9 @@ export interface Shell {
   progress: ProgressStore;
 }
 
+/** Peristiwa dokumen: progres direset/diimpor lewat Pengaturan. `detail.kind` = 'reset' | 'import'. */
+export const PROGRESS_CHANGED = 'lve:progress-changed';
+
 export const asset = (p: string): string => `${import.meta.env.BASE_URL}${p}`;
 
 /** Shell DOM aksesibel: topbar (+Pengaturan), host layar, footer copyright. */
@@ -30,7 +33,11 @@ export function buildShell(root: HTMLElement, initial: Partial<import('./setting
   brand.className = 'topbar__brand';
   brand.textContent = APP_INFO.shortName;
   left.append(brand);
-  const settings = new SettingsPanel(store, doc);
+  const settings = new SettingsPanel(store, doc, {
+    progress,
+    // Layar yang sedang tampil menyimpan salinan progres lama; main.ts mendengarkan ini dan kembali ke judul.
+    changed: (kind) => doc.dispatchEvent(new CustomEvent(PROGRESS_CHANGED, { detail: { kind } }))
+  });
   header.append(left, settings.root);
 
   const main = doc.createElement('main');

@@ -2,7 +2,10 @@ import './styles/main.css';
 import './styles/stage06.css';
 import './styles/stage07.css';
 import './styles/stage08.css';
-import { buildShell } from './app/shell';
+import './styles/stage09.css';
+import { buildShell, PROGRESS_CHANGED } from './app/shell';
+import { Toast } from './app/ui/Toast';
+import { openDialog } from './app/ui/dialog';
 import { installGlobalErrorHandlers, showFatalError } from './app/fallback';
 import { registerServiceWorker } from './app/pwa';
 import { App } from './app/router';
@@ -50,7 +53,26 @@ async function boot(host: HTMLElement): Promise<void> {
       play: (ctx, run) => playScreen(ctx, run as PlayRun)
     });
     app.show('title');
-    registerServiceWorker();
+
+    // Progres direset/diimpor lewat Pengaturan: layar yang terbuka memegang salinan lama, jadi kembali ke judul.
+    const notice = new Toast();
+    notice.el.classList.add('toast--global');
+    host.parentElement?.append(notice.el);
+    document.addEventListener(PROGRESS_CHANGED, (e) => {
+      const kind = (e as CustomEvent<{ kind: string }>).detail?.kind;
+      app.show('title');
+      notice.show(kind === 'import' ? 'Progres berhasil diimpor.' : 'Progres direset.', 3200);
+    });
+
+    registerServiceWorker({
+      info: (m) => notice.show(m, 4000),
+      ask: (apply, later) => openDialog({
+        title: 'Versi baru tersedia',
+        body: 'LvE punya pembaruan. Progres dan pengaturanmu tetap aman di perangkat ini. Muat ulang sekarang, atau nanti saat siap.',
+        actions: [{ label: 'Nanti', kind: 'ghost', onClick: later }, { label: 'Muat ulang', kind: 'primary', autofocus: true, onClick: apply }],
+        onClose: later
+      })
+    }, () => app.current_name !== 'play');
   } catch (error) {
     showFatalError(host, error);
   }
