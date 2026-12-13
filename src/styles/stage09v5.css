@@ -152,3 +152,8 @@
   .level-map .stage-card__body h3{font-size:.9rem;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .level-map .stage-card__env{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.75rem}
 }
+
+/* Stage 10 R3 */
+.info-body{display:grid;gap:8px}.info-body p{margin:0}
+.license-list{margin:0;text-align:left}.license-list dt{font-weight:800}.license-list dd{margin:0 0 8px}
+.fatal .btn{justify-self:center;min-height:48px}

@@ -103,7 +103,7 @@ export function playScreen(ctx: AppCtx, run: PlayRun): ScreenInstance {
   const guardMeter = h('div', { class: 'meter meter--house', role: 'progressbar', 'aria-label': 'Gerobak pengaman tersisa', 'aria-valuemin': '0', 'aria-valuemax': '5', 'aria-valuenow': '5' }, guardBar);
   const pips = Array.from({ length: 5 }, () => h('i', {}));
   const threat = h('div', { class: 'threat', role: 'img', 'aria-label': 'Ancaman per lajur: aman' }, ...pips);
-  const pauseBtn = button('', () => { if (session.state.paused && !dialog) session.setPaused(false); else pause(); }, 'hud__pause', { 'aria-label': 'Jeda permainan' });
+  const pauseBtn = button('', () => { if (session.state.paused && !dialog) session.setPaused(false); else pause(); }, 'hud__pause', { 'aria-label': 'Jeda permainan', title: 'Jeda (P)' });
   const pauseLbl = h('span', { class: 'btn__lbl' }, 'Jeda');
   pauseBtn.append(icon('pause'), pauseLbl);
   // Bar progres level (kanan bawah): pengaman + ancaman + gelombang dengan penanda gelombang besar
@@ -408,7 +408,7 @@ export function playScreen(ctx: AppCtx, run: PlayRun): ScreenInstance {
       field.append(banner, toast.el);
     } catch (e) {
       console.error('[LvE] gagal memulai permainan', e);
-      loading.replaceChildren(h('p', { role: 'alert' }, 'Gagal memuat permainan.'), button('Coba lagi', () => ctx.play(run), 'btn--primary'), button('Menu', () => ctx.go('title')));
+      loading.replaceChildren(h('p', { role: 'alert' }, 'Gagal memuat permainan.'), button('Coba lagi', () => location.reload(), 'btn--primary'), button('Menu', () => ctx.go('title')));
     }
   }
 

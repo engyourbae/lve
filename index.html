@@ -25,10 +25,26 @@
       <main class="boot-screen">
         <h1>LvE</h1>
         <p>Luti'o vs Everybody</p>
+        <p id="boot-status" role="status">Memuat…</p>
+        <progress aria-label="Memuat LvE"></progress>
+        <button id="boot-retry" type="button" hidden style="min-height:48px;padding:0 24px">Coba lagi</button>
         <p>© 2026 engyourbae</p>
         <noscript><p>LvE memerlukan JavaScript.</p></noscript>
       </main>
     </div>
+    <script>
+      // Jika skrip utama gagal dimuat, jangan biarkan layar diam.
+      (function () {
+        function fail() {
+          var s = document.getElementById('boot-status'), b = document.getElementById('boot-retry');
+          if (!s || !b) return; // game sudah tampil
+          s.textContent = 'Gagal memuat. Periksa koneksi, lalu tekan Coba lagi.';
+          b.hidden = false; b.onclick = function () { location.reload(); };
+        }
+        addEventListener('error', function (e) { if (e.target && e.target.tagName === 'SCRIPT') fail(); }, true);
+        setTimeout(fail, 15000);
+      })();
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

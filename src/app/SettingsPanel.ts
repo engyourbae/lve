@@ -5,6 +5,7 @@ import { exportProgress, importProgress } from './saveTransfer';
 import { confirmDialog, openDialog } from './ui/dialog';
 import { h } from './ui/dom';
 import { icon } from './ui/icons';
+import { openInfo, type InfoKind } from './ui/info';
 
 /** Penghubung data progres (Stage 09 B): store progres + panggilan balik setelah progres diganti/direset. */
 export interface SettingsData { progress: ProgressStore; changed(kind: 'reset' | 'import'): void }
@@ -29,6 +30,7 @@ export class SettingsPanel {
     this.trigger.id = 'settings-trigger';
     const trigLabel = doc.createElement('span'); trigLabel.textContent = 'Pengaturan';
     this.trigger.append(icon('gear'), trigLabel);
+    this.trigger.title = 'Pengaturan';
     this.trigger.setAttribute('aria-haspopup', 'dialog');
     this.trigger.setAttribute('aria-expanded', 'false');
     this.trigger.setAttribute('aria-controls', 'settings-panel');
@@ -205,7 +207,10 @@ export class SettingsPanel {
 
     this.panel.append(motionRow, shakeRow, muteRow, fsRow, langRow);
     if (this.data) this.panel.append(this.buildData(this.data));
-    this.panel.append(note, close, about);
+    const info = (label: string, kind: InfoKind) => h('button', { type: 'button', class: 'btn', onClick: (() => { this.close(true); openInfo(kind); }) as EventListener }, label);
+    this.panel.append(note, h('section', { class: 'settings__data', 'aria-labelledby': 'settings-info-h' },
+      h('h3', { id: 'settings-info-h' }, 'Informasi'),
+      h('div', { class: 'settings__data-btns' }, info('Tentang', 'about'), info('Privasi', 'privacy'), info('Kredit dan lisensi', 'credits'))), close, about);
   }
 
   /** Bagian "Data progres": ekspor/impor teks dan reset dengan konfirmasi. Panel ditutup dulu agar fokus kembali ke pemicu yang terlihat. */
@@ -250,15 +255,17 @@ export class SettingsPanel {
   private openImport(data: SettingsData): void {
     const area = h('textarea', { class: 'save-text', rows: 4, 'aria-label': 'Tempel teks progres', 'aria-describedby': 'import-err', spellcheck: 'false', placeholder: 'LVE1.…' });
     const err = h('p', { class: 'form-error', id: 'import-err', role: 'alert' });
+    const retry = h('button', { type: 'button', class: 'btn', hidden: true }, 'Coba lagi');
+    retry.addEventListener('click', () => { area.value = ''; err.textContent = ''; area.removeAttribute('aria-invalid'); retry.hidden = true; area.focus(); });
     let handle: { close(): void } | null = null;
     handle = openDialog({
       title: 'Impor progres',
-      body: h('div', { style: 'display:grid;gap:8px' }, h('p', {}, 'Tempel teks hasil Ekspor. Progres yang ada di perangkat ini akan diganti.'), area, err),
+      body: h('div', { style: 'display:grid;gap:8px' }, h('p', {}, 'Tempel teks hasil Ekspor. Progres yang ada di perangkat ini akan diganti.'), area, err, retry),
       actions: [
         { label: 'Batal', kind: 'ghost' },
         { label: 'Impor', kind: 'primary', keepOpen: true, onClick: () => {
           const r = importProgress(area.value);
-          if (!r.ok) { err.textContent = r.error; area.setAttribute('aria-invalid', 'true'); area.focus(); return; }
+          if (!r.ok) { err.textContent = r.error; area.setAttribute('aria-invalid', 'true'); retry.hidden = false; area.focus(); return; }
           handle?.close();
           confirmDialog({
             title: 'Ganti progres?',

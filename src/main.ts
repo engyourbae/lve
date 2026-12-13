@@ -7,7 +7,7 @@ import './styles/stage09v5.css';
 import { buildShell, PROGRESS_CHANGED } from './app/shell';
 import { Toast } from './app/ui/Toast';
 import { openDialog } from './app/ui/dialog';
-import { installGlobalErrorHandlers, showFatalError } from './app/fallback';
+import { canvasAvailable, installGlobalErrorHandlers, showFatalError } from './app/fallback';
 import { registerServiceWorker } from './app/pwa';
 import { App } from './app/router';
 import { titleScreen } from './app/screens/title';
@@ -15,7 +15,8 @@ import { stagesScreen } from './app/screens/stages';
 import { survivalScreen } from './app/screens/survival';
 import { challengeScreen } from './app/screens/challenge';
 import { cardsScreen } from './app/screens/cards';
-import { safeStorage } from './app/storage';
+import { probeStorage, STORAGE_ERROR } from './app/storage';
+import { warnStorage } from './app/ui/storageWarning';
 import { loadSettings } from './app/settings';
 import type { PlayRun } from './app/router';
 import type { LevelDef } from './game/data/levels';
@@ -31,10 +32,14 @@ installGlobalErrorHandlers(root);
 
 async function boot(host: HTMLElement): Promise<void> {
   try {
+    if (!canvasAvailable()) {
+      showFatalError(host, new Error('Canvas 2D tidak tersedia'), 'Browser ini tidak bisa menggambar game (Canvas tidak tersedia). Perbarui browser atau buka dengan Chrome, lalu tekan Coba lagi.');
+      return;
+    }
     // PNG opsional di public/art/ dimuat dulu; jika kosong/gagal, semua gambar dibuat dari kode.
     await loadArtOverrides(artFiles, import.meta.env.BASE_URL);
     const prefersReduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const kv = safeStorage();
+    const { kv, state: storageState } = probeStorage();
     const shell = buildShell(host, loadSettings(kv, { reducedMotion: prefersReduced }), kv);
     const applyDoc = () => {
       const s = shell.store.get();
@@ -54,6 +59,7 @@ async function boot(host: HTMLElement): Promise<void> {
       play: (ctx, run) => playScreen(ctx, run as PlayRun)
     });
     app.show('title');
+    if (storageState !== 'ok') warnStorage(storageState);
 
     // Progres direset/diimpor lewat Pengaturan: layar yang terbuka memegang salinan lama, jadi kembali ke judul.
     const notice = new Toast();
@@ -64,6 +70,9 @@ async function boot(host: HTMLElement): Promise<void> {
       app.show('title');
       notice.show(kind === 'import' ? 'Progres berhasil diimpor.' : 'Progres direset.', 3200);
     });
+
+    // Gagal tulis di tengah permainan: cukup pemberitahuan, tidak memotong ronde.
+    document.addEventListener(STORAGE_ERROR, () => notice.show('Progres gagal disimpan. Penyimpanan penuh atau diblokir.', 5000));
 
     registerServiceWorker({
       info: (m) => notice.show(m, 4000),

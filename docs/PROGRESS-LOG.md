@@ -546,3 +546,13 @@ Hanya V4 yang dikerjakan. Simulasi, balance, hitbox, level, progres (skema v1), 
 - Chromium sandbox memakai renderer perangkat lunak; hasil piksel bisa sedikit beda dari Chrome HP.
 
 **Perbaikan CI R2 (susulan)**: CI menemukan `stage09v4-environment` gagal (`.brand-plate img` tersembunyi) karena perbaikan menu judul saya menyembunyikan `.title__foot`. Sekarang logo engyourbae tetap tampil (34px, mengisi sel kosong di kanan tombol Kredit pada landscape pendek; teks © hanya di footer aplikasi). Terverifikasi: `stage09v4-environment` (tes yang gagal) lulus, `stage10-r2-screens` menu 4 ukuran lulus, `npm test` lulus. CI sebelumnya: 119/120 lulus dengan 1 kegagalan itu.
+
+## Stage 10 — R3 (Tentang/Privasi/Kredit, loading, galat)
+
+**Perubahan**: dialog Tentang, Privasi, Kredit dan lisensi dari Pengaturan; tanda muat + Coba lagi bila skrip utama gagal; layar/peringatan untuk penyimpanan diblokir atau penuh, Canvas tidak ada, impor rusak; tooltip Pengaturan dan Jeda. Sim, balance, progres v1, logo tidak diubah.
+
+**Terverifikasi**: typecheck bersih; npm test 428 lulus; build sukses; e2e stage10-r3 4/4; hasil suite penuh (Chromium sandbox, 1 worker, 14 bagian) dicatat di pesan pengiriman.
+
+**Belum diuji**: HP nyata, pembaca layar.
+
+**Keterbatasan**: `stage10-r1-contrast` gagal pada "Banner menang" (1.05), sama pada kode sebelum R3. Dugaan (belum dibuktikan): dialog hasil menutupi banner saat tangkapan di mesin lambat.
