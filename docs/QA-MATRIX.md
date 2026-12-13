@@ -95,3 +95,10 @@ Viewports: 360×800 (touch), 800×600, 1440×900. Flow per viewport: title → s
 | Cincin fokus dua-nada, Esc konfirmasi, opsi bahasa | `tests/stage10-r1.test.ts` | Lulus |
 | Tanam di papan lewat keyboard | — | Belum ada fitur |
 | HP nyata / pembaca layar | — | Belum diuji |
+
+## Stage 10 R4 — ikon, manifest, metadata
+| Pemeriksaan | Bukti | Status |
+|---|---|---|
+| Manifest, nama, tautan ikon ada di dist/, jalur /lve/ | `e2e/stage10-r4.spec.ts` | Lulus |
+| Maskable di zona aman; ikon tersedia offline; scope SW /lve/ | `e2e/stage10-r4.spec.ts` | Lulus |
+| Pasang PWA dan pratinjau tautan di HP | manual oleh pemilik | Belum diuji |

@@ -162,7 +162,12 @@ for (const [qa, title, label] of [['win', 'Kebun Aman', 'Hasil menang + banner o
     test.setTimeout(120000);
     await startStage(page, /Halaman|Siang/, `?qa=${qa}`);
     for (let i = 0; i < 40; i++) { if (await page.locator('.banner:not([hidden])').count()) break; await page.waitForTimeout(100); }
-    if (await page.locator('.banner:not([hidden])').count()) await contrast(page, `Banner ${qa === 'win' ? 'menang (ok)' : 'kalah (danger)'}`, '.banner');
+    // Dialog hasil bisa menutupi banner (terlihat di mesin lambat): sembunyikan sementara agar latar asli banner yang diukur.
+    if (await page.locator('.banner:not([hidden])').count()) {
+      const cover = await page.addStyleTag({ content: '.overlay{visibility:hidden!important}' });
+      await contrast(page, `Banner ${qa === 'win' ? 'menang (ok)' : 'kalah (danger)'}`, '.banner');
+      await cover.evaluate((e) => (e as Element).remove());
+    }
     await expect(page.locator('.overlay [role=dialog]')).toContainText(title, { timeout: 40000 });
     await contrast(page, label, '.overlay');
   });

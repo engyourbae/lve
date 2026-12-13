@@ -26,12 +26,13 @@ export default defineConfig({
     artList(),
     VitePWA({
       registerType: 'prompt',
-      includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png', 'branding/engyourbae-logo-original.png', 'audio/manifest.json'],
+      includeAssets: ['favicon.svg', 'icons/favicon-32.png', 'icons/apple-touch-icon.png', 'branding/engyourbae-logo-original.png', 'audio/manifest.json'],
       manifest: {
         id: BASE_PATH,
         name: "LvE — Luti'o vs Everybody",
         short_name: 'LvE',
-        description: 'Original lane-defense strategy game by engyourbae.',
+        description: "LvE — Luti'o vs Everybody: gim strategi pertahanan kebun orisinal karya engyourbae. Bisa dimainkan tanpa internet setelah dimuat sekali.",
+        dir: 'ltr',
         lang: 'id',
         categories: ['games'],
         theme_color: '#101b35',

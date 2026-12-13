@@ -3,8 +3,9 @@
 | Asset | Path | Source / owner | License | Status |
 |---|---|---|---|---|
 | engyourbae logo original | `public/branding/engyourbae-logo-original.png` | Supplied by project owner | Owner-supplied; use only for LvE branding | Included |
-| PWA icons (192/512/maskable/apple-touch) | `public/icons/` | Derived by resizing the owner logo onto `#101b35` background | Same as logo | Included |
-| Favicon | `public/favicon.svg` | Original text mark "LvE" (Stage 01) | Original | Included |
+| PWA icons (192/512/maskable/apple-touch) | `public/icons/` | Logo pemilik dipangkas tepi kosong + skala seragam (tanpa peregangan) di atas putih latar logo; `tools/make-brand-assets.mjs` | Same as logo | Included |
+| Favicon | `public/favicon.svg`, `public/icons/favicon-32.png` | Potongan emblem "e" dari logo pemilik (tulisan nama dibuang agar terbaca kecil), skala seragam | Same as logo | Included |
+| Gambar pratinjau tautan 1200×630 | `public/branding/og-preview.png` | Potret layar judul (seni dari kode) + logo pemilik; `tools/make-brand-assets.mjs` | Original + logo pemilik | Included |
 | Plant sprites (10 × 5 ekspresi) | `src/game/art/drawPlants.ts`, toolkit di `src/game/art/primitives.ts` (`cel`, `faceV2`) | Original procedural Canvas2D; Stage 09-V2: cel-shading (bayangan tegas, cahaya kiri-atas, rim light, garis tepi tebal), desain ulang 10 tanaman | Original (engyourbae) | Code-drawn; PNG override supported |
 | Zombie sprites (12 × ekspresi/tahap armor) | `src/game/art/drawZombies.ts`, wajah `zface` di `src/game/art/primitives.ts` | Original procedural Canvas2D; Stage 09-V3: cel-shading (sama dengan tanaman V2), desain ulang 12 zombie, ekspresi eat/hurt/dead. Acuan gaya hanya uraian prompt; asset pack TIDAK dipakai/dikirim | Original (engyourbae) | Code-drawn; PNG override supported |
 | Battlefield (lawn, porch, fence, path, sky) | `src/game/art/background.ts` | Original procedural; Stage 05C rewrite, rendered at devicePixelRatio | Original | Code-drawn |
@@ -106,7 +107,7 @@ Alat build/uji yang **tidak** terkirim ke pemain: Vite, TypeScript, Vitest, jsdo
 | Audio | Semua prosedural (Web Audio); tidak ada berkas audio |
 | Font | Tidak ada font web. UI memakai tumpukan font sistem (`--font-ui`); nama "Inter" hanya preferensi bila terpasang di perangkat |
 | Ikon HUD (sekop, matahari, buku, suara) | SVG inline orisinal di CSS |
-| Logo engyourbae | Diberikan pemilik; hanya dipakai untuk branding LvE. Ikon PWA diturunkan dengan mengubah ukuran di atas `#101b35` |
+| Logo engyourbae | Diberikan pemilik; hanya dipakai untuk branding LvE. Ikon PWA/favicon diturunkan tanpa peregangan di atas putih latar logo (Stage 10 R4) |
 
 ### Yang BELUM bisa dipastikan oleh audit ini
 - Kepemilikan/hak atas logo engyourbae dicatat sebagai "diberikan pemilik"; audit tidak bisa memverifikasi bukti hak cipta di luar pernyataan itu.

@@ -556,3 +556,18 @@ Hanya V4 yang dikerjakan. Simulasi, balance, hitbox, level, progres (skema v1), 
 **Belum diuji**: HP nyata, pembaca layar.
 
 **Keterbatasan**: `stage10-r1-contrast` gagal pada "Banner menang" (1.05), sama pada kode sebelum R3. Dugaan (belum dibuktikan): dialog hasil menutupi banner saat tangkapan di mesin lambat.
+
+## Stage 10 — R4 (ikon PWA, manifest, metadata, URL)
+
+**Perubahan** (sim, balance, hitbox, progres v1, berkas logo asli tidak diubah)
+- Favicon dan ikon 192/512/maskable/apple-touch diturunkan dari logo engyourbae tanpa peregangan (`tools/make-brand-assets.mjs`). Favicon hanya emblem "e".
+- Gambar pratinjau 1200×630 (`public/branding/og-preview.png`) dari layar judul game.
+- Metadata Open Graph/Twitter, canonical, application-name; deskripsi berbahasa Indonesia; `dir` di manifest.
+- Daftar lisensi di aplikasi dan ASSET-REGISTER diperbarui.
+- Tes: `e2e/stage10-r4.spec.ts`. Tes kontras mengukur banner dengan dialog hasil disembunyikan; batas tunggu dialog hasil di `stage10-r2-screens` 40 → 120 dtk (renderer perangkat lunak).
+
+**Terverifikasi**: typecheck bersih, `npm test` 428 lulus, build sukses. e2e 127 tes (Chromium @sparticuz, 12 shard): 125 lulus pada putaran pertama; 2 gagal (bagian 7 kontras banner, bagian 10 batas waktu 1280×720), keduanya lulus saat dijalankan ulang setelah perbaikan tes. Shard 2 memakai 2 worker, lainnya 1. Seluruh suite tidak diulang dari awal setelah perbaikan tes.
+
+**Belum diuji**: HP nyata, pemasangan PWA, tampilan pratinjau di aplikasi chat/media sosial, Safari/iOS, deploy.
+
+**Keterbatasan**: og-preview ±586 KB; PWA yang sudah terpasang bisa lambat mengganti ikon. Membuat ulang aset: `npm run build && LVE_CHROME_EXE=<chrome> node tools/make-brand-assets.mjs && npm run build`.

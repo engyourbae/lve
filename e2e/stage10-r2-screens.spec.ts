@@ -90,7 +90,7 @@ for (const s of SIZES) {
       await page.getByRole('button', { name: 'Jeda permainan' }).click(); await check(page, 'Jeda', size);
       for (const [qa, label, title] of [['win', 'Hasil menang', 'Kebun Aman'], ['lose', 'Hasil kalah', 'Rumah Tertembus']] as const) {
         await startStage(page, /Halaman|Siang/, `?qa=${qa}`);
-        await expect(page.locator('.overlay [role=dialog]')).toContainText(title, { timeout: 40000 });
+        await expect(page.locator('.overlay [role=dialog]')).toContainText(title, { timeout: 120000 });
         await check(page, label, size);
       }
     });
