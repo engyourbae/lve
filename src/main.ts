@@ -39,7 +39,7 @@ async function boot(host: HTMLElement): Promise<void> {
     const applyDoc = () => {
       const s = shell.store.get();
       document.documentElement.dataset.reducedMotion = String(s.reducedMotion);
-      document.documentElement.lang = s.language;
+      document.documentElement.lang = 'id'; // semua teks game Bahasa Indonesia; `s.language` baru dipakai bila ada terjemahan (R1)
     };
     shell.store.subscribe(applyDoc);
     applyDoc();

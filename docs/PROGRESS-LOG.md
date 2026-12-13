@@ -489,3 +489,35 @@ Hanya V4 yang dikerjakan. Simulasi, balance, hitbox, level, progres (skema v1), 
 **Terverifikasi**: tabel di atas, termasuk reduced motion tanpa partikel, kontras token ≥ 4.5:1, target sentuh.
 **Belum diuji**: HP nyata (FPS, sentuhan, ukuran ikon di layar kecil); 360×800 hanya judul; dialog hasil di 915×412/800×360/1280×720; ensiklopedia.
 **Keterbatasan**: posisi efek berbentuk mencerminkan pemilihan target sim di sisi tampilan, jadi pada kasus tepi (zombie baru mati) bisa meleset sedikit. Konfeti = 14 elemen DOM. Berikutnya: Stage 10 (rilis).
+
+## Stage 10 — R1: verifikasi hutang Stage 09 dan audit kontrol
+
+**Dikerjakan**
+- Baseline sebelum perubahan: typecheck bersih, 414 tes unit, build sukses, **e2e seluruh suite 78/78 lulus** (4 project, Chrome sistem `LVE_CHROME_EXE=/usr/bin/google-chrome`, 8,7 mnt). Ini menutup hutang "e2e penuh belum dijalankan ulang".
+- Tiga spesifikasi e2e baru (844×350): `stage10-r1-controls` (audit semua kontrol → `docs/R1-CONTROL-AUDIT.md`), `stage10-r1-keyboard` (alur keyboard-saja), `stage10-r1-contrast` (kontras piksel nyata → `docs/R1-CONTRAST-AUDIT.md`). Tes unit baru `tests/stage10-r1.test.ts` (+9).
+- Perbaikan yang ditemukan audit:
+  1. **Esc di dialog konfirmasi dalam Jeda** (Keluar/Ulangi) menutup dialog tetapi game tertahan tanpa dialog. Kini `onDismiss` mengembalikan ke menu Jeda.
+  2. Tombol **Tutup** Pengaturan tanpa gaya (28px) → memakai `.btn` (≥44px).
+  3. Opsi bahasa **English** tidak berfungsi dan mengubah `lang` dokumen menjadi `en` untuk teks Indonesia → opsi dinonaktifkan ("belum tersedia"); `lang` tetap `id`.
+  4. **Cincin fokus** mint hanya 1.1:1 di atas kertas (dialog, panel) dan ~2:1 di atas papan kayu → cincin dua-nada (putih luar + tinta dalam), selalu ≥ 3:1 di latar apa pun (token `--c-focus-outer/-inner`).
+  5. Kontras: peran kartu Kenalan Dulu (kuning di atas kertas, 1.3:1) → `--c-paper-gold`; teks HUD di atas awal gradasi kayu (~3.2:1) → `--wood-1` digelapkan; teks "Cabut" di atas dasar sekop (~4.0:1) → gradasi dasar dicerahkan.
+- Tidak ada perubahan sim, balance, hitbox, skema progres, logo, atau PNG.
+
+**Terverifikasi (hasil perintah, akhir R1)**
+- `npm run typecheck` bersih; `npm test`: 35 berkas, **423 tes lulus**; `npm run build` sukses.
+- `playwright test` (semua project): **100/100 lulus** (12,4 mnt) setelah semua perubahan.
+- Audit kontrol: 149 kontrol di 28 layar/dialog → 0 baris merah (nama aksesibel, target ≥44px, aksi dialog ≥48px tinggi, tidak ada tombol mati kecuali kartu terkunci/opsi English yang berlabel, fokus terlihat dan ≥3:1 terhadap latar di pita cincin).
+- Keyboard-saja (4 tes): judul→peta→briefing→kartu→Cara Bermain→main (pintasan 1/X/S/Esc)→jeda→konfirmasi→keluar; Pengaturan (slider panah, sakelar Spasi), Ekspor, Impor rusak (alert + fokus kembali), Reset, Ensiklopedia, Pemain Lokal, Kredit, Survival, Challenge, Kenalan Dulu; fokus terjebak di tiap dialog (Tab dan Shift+Tab), latar `inert`, Esc menutup dan fokus kembali ke pemicu.
+- Kontras: 358 potong teks DOM di 30 layar/keadaan (ensiklopedia, Survival, Challenge, toast, banner menang/kalah, pemberitahuan offline, layar galat, hasil) → 0 di bawah 4.5:1 (teks besar 3:1).
+- Screenshot: `docs/qa-screenshots/stage10-r1-fokus-jeda-844x350.png`, `stage10-r1-fokus-pengaturan-844x350.png`.
+
+**Belum diuji**
+- HP nyata (sentuhan, pembaca layar TalkBack/VoiceOver, Safari). Dialog "pembaruan versi" tidak bisa dipicu di e2e (butuh service worker baru); memakai komponen dialog yang sama.
+- Kontras teks di dalam canvas Phaser tidak diukur; dialog yang digulir hanya diukur di posisi atas dan bawah.
+- Ukuran selain 844×350 untuk audit kontrol/kontras (R2).
+
+**Keterbatasan**
+- **Papan permainan (canvas) belum bisa dipakai lewat keyboard**: memilih petak untuk menanam/mengambil Sun hanya dengan penunjuk. Tombol kartu/Sekop/Sun/Jeda sudah ada pintasan. Saran: kursor petak keyboard (panah + Enter) sebagai tugas terpisah karena menyentuh input scene.
+- Menu judul 844×350 memuat 7 tombol dan terpotong (bisa digulir/Tab); pemberitahuan "Siap dimainkan tanpa internet" menutup menu 4 detik. Ditangani di R2.
+- Kartu level terkunci memakai `disabled` (tidak bisa difokus); nama aksesibelnya tetap membaca alasan kunci.
+- `--wood-1` dan dasar sekop sedikit berubah warna (selisih kecil, bukan perubahan gaya).

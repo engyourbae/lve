@@ -26,7 +26,7 @@ npm test                          # uji unit/komponen (Vitest + jsdom)
 npx playwright install chromium   # sekali saja
 npm run test:e2e                  # uji browser; otomatis build + preview di port 4173
 ```
-Uji e2e berjalan di empat ukuran layar. Uji landscape pendek **844×350** (`stage06`–`stage09`, `perf`, `screenshots`) juga menghasilkan screenshot di `docs/qa-screenshots/`. Bila Chromium bawaan Playwright tidak bisa diunduh, arahkan ke Chrome/Chromium yang ada: `LVE_CHROME_EXE=/path/ke/chrome npm run test:e2e`.
+Uji e2e berjalan di empat ukuran layar. Uji landscape pendek **844×350** (`stage06`–`stage10`, `perf`, `screenshots`) juga menghasilkan screenshot di `docs/qa-screenshots/`. Bila Chromium bawaan Playwright tidak bisa diunduh, arahkan ke Chrome/Chromium yang ada: `LVE_CHROME_EXE=/path/ke/chrome npm run test:e2e`.
 
 Workflow `.github/workflows/e2e.yml` menjalankan semuanya di GitHub dan mengunggah screenshot sebagai artefak.
 

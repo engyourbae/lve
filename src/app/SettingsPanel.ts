@@ -177,6 +177,7 @@ export class SettingsPanel {
     for (const [v, t] of [['id', 'Bahasa Indonesia'], ['en', 'English']] as const) {
       const o = d.createElement('option');
       o.value = v; o.textContent = t;
+      if (v === 'en') { o.disabled = true; o.textContent = 'English (belum tersedia)'; } // R1: teks game baru Bahasa Indonesia; opsi mati tidak boleh dipilih
       lang.append(o);
     }
     lang.value = this.store.get().language;
@@ -189,7 +190,7 @@ export class SettingsPanel {
 
     const close = d.createElement('button');
     close.type = 'button';
-    close.className = 'settings__close';
+    close.className = 'btn settings__close';
     close.textContent = 'Tutup';
     close.addEventListener('click', () => this.close(true));
 

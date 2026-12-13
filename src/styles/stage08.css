@@ -16,7 +16,7 @@
 .intro .step-art{flex:none}
 .intro__text{display:grid;gap:var(--sp-1);min-width:0}
 .intro__name{margin:0;font-size:var(--fs-lg)}
-.intro__role{margin:0;font-weight:700;color:var(--c-sun)}
+.intro__role{margin:0;font-weight:700;color:var(--c-paper-gold)}
 .intro__tip{margin:0}
 
 /* Ensiklopedia: hanya yang sudah dibuka */

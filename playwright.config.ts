@@ -15,9 +15,9 @@ export default defineConfig({
     timeout: 120_000
   },
   projects: [
-    { name: 'phone-844x350', testMatch: /stage0[689].*\.spec\.ts|perf\.spec\.ts|screenshots\.spec\.ts/, use: { viewport: { width: 844, height: 350 }, hasTouch: true } },
-    { name: 'mobile-360x800', testIgnore: /stage0[689]|perf|screenshots/, use: { viewport: { width: 360, height: 800 } } },
-    { name: 'tablet-800x600', testIgnore: /stage0[689]|perf|screenshots/, use: { viewport: { width: 800, height: 600 } } },
-    { name: 'desktop-1440x900', testIgnore: /stage0[689]|perf|screenshots/, use: { viewport: { width: 1440, height: 900 } } }
+    { name: 'phone-844x350', testMatch: /stage(0[689]|10).*\.spec\.ts|perf\.spec\.ts|screenshots\.spec\.ts/, use: { viewport: { width: 844, height: 350 }, hasTouch: true } },
+    { name: 'mobile-360x800', testIgnore: /stage(0[689]|10)|perf|screenshots/, use: { viewport: { width: 360, height: 800 } } },
+    { name: 'tablet-800x600', testIgnore: /stage(0[689]|10)|perf|screenshots/, use: { viewport: { width: 800, height: 600 } } },
+    { name: 'desktop-1440x900', testIgnore: /stage(0[689]|10)|perf|screenshots/, use: { viewport: { width: 1440, height: 900 } } }
   ]
 });

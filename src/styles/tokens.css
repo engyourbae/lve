@@ -18,6 +18,9 @@
   --c-danger-bg: #5a1d28;
   --c-ok: #7ee081;
   --c-focus: #9fe4c7;
+  /* R1: cincin fokus dua-nada (putih luar + tinta gelap dalam): salah satu nada selalu kontras ≥ 3:1 di atas navy, kayu, rumput, kertas, atau gambar. */
+  --c-focus-outer: #ffffff;
+  --c-focus-inner: #1b1209;
   --c-field-border: #7c92c9; /* batas kolom isian/select: kontras >= 3:1 (WCAG 1.4.11) */
 
   /* Stage 09-V5: palet UI kayu + kertas (satu gaya dengan HUD papan kayu & karakter bergaris tebal) */

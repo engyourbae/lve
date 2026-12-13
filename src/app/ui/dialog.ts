@@ -3,7 +3,7 @@ import { icon, type IconName } from './icons';
 
 export interface DialogAction { label: string; kind?: 'primary' | 'danger' | 'ghost'; onClick?: () => void; keepOpen?: boolean; autofocus?: boolean; /** Ikon dekoratif di depan label (V5). */ icon?: IconName }
 export interface DialogOptions {
-  title: string; body: HTMLElement | string; actions: DialogAction[]; variant?: string; dismissible?: boolean; onClose?: () => void; /** Ikon dekoratif di kepala dialog (V5). */ icon?: IconName;
+  title: string; body: HTMLElement | string; actions: DialogAction[]; variant?: string; dismissible?: boolean; onClose?: () => void; /** Dipanggil hanya saat ditutup lewat Escape / klik luar (bukan tombol aksi). R1: konfirmasi di dalam Jeda kembali ke menu Jeda. */ onDismiss?: () => void; /** Ikon dekoratif di kepala dialog (V5). */ icon?: IconName;
 }
 export interface DialogHandle { close(): void; root: HTMLElement }
 
@@ -41,7 +41,7 @@ export function openDialog(o: DialogOptions): DialogHandle {
   box.append(actions);
 
   function onKey(e: KeyboardEvent): void {
-    if (e.key === 'Escape' && o.dismissible !== false) { e.preventDefault(); e.stopPropagation(); close(); return; }
+    if (e.key === 'Escape' && o.dismissible !== false) { e.preventDefault(); e.stopPropagation(); close(); o.onDismiss?.(); return; }
     if (e.key !== 'Tab') return;
     const items = Array.from(box.querySelectorAll<HTMLElement>(FOCUSABLE));
     if (items.length === 0) { e.preventDefault(); return; }
@@ -50,7 +50,7 @@ export function openDialog(o: DialogOptions): DialogHandle {
     else if (!e.shiftKey && document.activeElement === l) { e.preventDefault(); f.focus(); }
   }
   document.addEventListener('keydown', onKey, true);
-  if (o.dismissible !== false) overlay.addEventListener('pointerdown', (e) => { if (e.target === overlay) close(); });
+  if (o.dismissible !== false) overlay.addEventListener('pointerdown', (e) => { if (e.target === overlay) { close(); o.onDismiss?.(); } });
 
   document.body.append(overlay);
   appEl?.setAttribute('inert', '');
@@ -60,7 +60,7 @@ export function openDialog(o: DialogOptions): DialogHandle {
 
 export function confirmDialog(o: { title: string; message: string; confirmLabel: string; cancelLabel?: string; danger?: boolean; onConfirm: () => void; onCancel?: () => void }): DialogHandle {
   return openDialog({
-    title: o.title, body: o.message,
+    title: o.title, body: o.message, onDismiss: o.onCancel,
     actions: [
       { label: o.cancelLabel ?? 'Batal', kind: 'ghost', autofocus: true, onClick: o.onCancel },
       { label: o.confirmLabel, kind: o.danger ? 'danger' : 'primary', onClick: o.onConfirm }

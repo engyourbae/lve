@@ -1,7 +1,7 @@
 /* ===== Stage 05C: HUD papan kayu bertumpuk di atas medan layar penuh =====
    Kanvas mengisi seluruh area bermain; HUD hanyalah lapisan di atasnya, jadi papan tidak
    pernah "tertekan" oleh baris UI. Tinggi bar kartu = --hud-h (diisi JS dari hudTopFor(), sama dengan layout papan). */
-.play{--hud-h:clamp(44px,15.5dvh,72px);--wood-1:#b9803f;--wood-2:#8f5a2a;--wood-3:#6b3f1c;--wood-ink:#3a210e;--paper:#fbf1d2;
+.play{--hud-h:clamp(44px,15.5dvh,72px);--wood-1:#96612c;--wood-2:#8f5a2a;--wood-3:#6b3f1c;--wood-ink:#3a210e;--paper:#fbf1d2;
   position:relative;flex:1;min-height:0;overflow:hidden;background:#3f8a3a;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 .play__field{position:absolute;inset:0;z-index:0;touch-action:manipulation;overflow:hidden}
 .play__chip{display:none}
@@ -34,7 +34,7 @@
 .play .card[aria-disabled="true"]:hover{transform:none}
 .play .card__cd{background:rgba(10,18,30,.62);border-radius:5px;transform-origin:top;transform:scaleY(var(--cd,0));inset:0 0 auto 0;height:100%}
 
-.play .shovel{position:relative;flex:none;align-self:stretch;width:calc(var(--hud-h) - 4px);min-height:0;margin:2px 6px 2px 0;padding:0;border-radius:10px;border:2px solid var(--wood-ink);background:linear-gradient(180deg,#d9b27a,#a97a48);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;color:#3a210e;font-weight:800}
+.play .shovel{position:relative;flex:none;align-self:stretch;width:calc(var(--hud-h) - 4px);min-height:0;margin:2px 6px 2px 0;padding:0;border-radius:10px;border:2px solid var(--wood-ink);background:linear-gradient(180deg,#e3c08a,#c99a5f);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;color:#3a210e;font-weight:800}
 .play .shovel[aria-pressed="true"]{box-shadow:0 0 0 3px #ffb347,0 0 12px 3px rgba(255,179,71,.8);background:linear-gradient(180deg,#ffe0a8,#e9ac5c)}
 .play .shovel__txt{font-size:clamp(8px,calc(var(--hud-h)*.15),11px);line-height:1}
 .play .ico{display:block;background:center/contain no-repeat}

@@ -85,3 +85,13 @@ Viewports: 360×800 (touch), 800×600, 1440×900. Flow per viewport: title → s
 | Reduced motion: tanpa partikel/efek berbentuk/konfeti | unit + e2e | lulus |
 | Layar menang/kalah (`?qa=win`, `?qa=lose`), kartu pilih tidak terpotong | e2e | lulus |
 | FPS di HP | langkah manual di PROGRESS-LOG | BELUM diukur |
+
+## Stage 10 R1 — kontrol, keyboard, kontras
+| Area | Bukti | Status |
+|---|---|---|
+| Semua kontrol: nama, target sentuh, fokus (844×350) | `e2e/stage10-r1-controls.spec.ts` → `docs/R1-CONTROL-AUDIT.md` | Lulus, 0 merah |
+| Alur keyboard-saja + fokus terjebak + Esc | `e2e/stage10-r1-keyboard.spec.ts` | Lulus |
+| Kontras teks DOM piksel nyata ≥ 4.5:1 | `e2e/stage10-r1-contrast.spec.ts` → `docs/R1-CONTRAST-AUDIT.md` | Lulus, 0 pelanggaran |
+| Cincin fokus dua-nada, Esc konfirmasi, opsi bahasa | `tests/stage10-r1.test.ts` | Lulus |
+| Tanam di papan lewat keyboard | — | Belum ada fitur |
+| HP nyata / pembaca layar | — | Belum diuji |
