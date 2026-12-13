@@ -129,3 +129,21 @@
 /* Daftar kartu: ruang untuk ceklis (menjorok keluar) dan bayangan 3px bawah, agar tidak terpotong overflow. */
 .cards-grid{padding:12px 10px 10px}
 .pick__check{right:-4px;top:-8px}
+
+/* --- R2: menu judul pada landscape pendek (≤520px): logo lebih kecil + menu 2 kolom agar 7 tombol utuh tanpa gulir --- */
+@media (orientation:landscape) and (max-height:520px){
+  .title__panel{gap:4px;padding:6px 10px;justify-content:center}
+  .title__wordmark svg{height:clamp(48px,15vh,64px);width:auto;max-width:100%}
+  .menu{grid-template-columns:1fr 1fr;gap:6px;max-width:26rem}
+  .menu .btn{min-height:44px;padding:0 10px;font-size:.92rem}
+  .title__foot{display:none}
+}
+
+/* --- R2: kartu level di peta landscape pendek: judul maks 2 baris, lingkungan 1 baris, bayangan bawah tidak terpotong --- */
+@media (orientation:landscape) and (max-height:520px){
+  .level-map{padding:4px 4px 14px}
+  .level-map .stage-card__art{height:48px}
+  .level-map .stage-card__body{padding:6px 10px 8px}
+  .level-map .stage-card__body h3{font-size:.9rem;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .level-map .stage-card__env{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.75rem}
+}

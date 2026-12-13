@@ -521,3 +521,26 @@ Hanya V4 yang dikerjakan. Simulasi, balance, hitbox, level, progres (skema v1), 
 - Menu judul 844×350 memuat 7 tombol dan terpotong (bisa digulir/Tab); pemberitahuan "Siap dimainkan tanpa internet" menutup menu 4 detik. Ditangani di R2.
 - Kartu level terkunci memakai `disabled` (tidak bisa difokus); nama aksesibelnya tetap membaca alasan kunci.
 - `--wood-1` dan dasar sekop sedikit berubah warna (selisih kecil, bukan perubahan gaya).
+
+## Stage 10 — R2 (audit visual semua layar dan ukuran)
+
+**Perubahan (hanya CSS + tes; sim, balance, hitbox, progres, logo, PNG tidak berubah)**
+- Banner/toast dalam game tidak pernah hilang: `.play .banner{display:inline-flex}` menimpa atribut `hidden`. Ditambah `.play .banner[hidden],.play .toast[hidden],.app-notice[hidden]{display:none!important}`.
+- Ceklis kartu dan bayangan bawah terpotong `overflow:auto` pada `.cards-grid`: diberi padding `12px 10px 10px`.
+- Menu judul 844×350 terpotong (hanya ±2,5 dari 7 tombol terlihat): logo diperkecil dan menu 2 kolom pada landscape pendek; target sentuh tetap ≥44px.
+- Kartu level di peta (landscape pendek): judul maks 2 baris, lingkungan 1 baris, padding bawah untuk bayangan.
+- Tes baru: `e2e/stage10-r2-layout.spec.ts` (kartu/ceklis, HUD, regresi `hidden`), `e2e/stage10-r2-screens.spec.ts` (potret + cek batas; tabel di `docs/R2-VISUAL-AUDIT.md`).
+
+**Terverifikasi (hasil perintah)**
+- `tsc --noEmit` bersih; `npm test`: 35 berkas, 423 tes lulus; `npm run build` sukses.
+- e2e (Chromium dari paket npm `@sparticuz/chromium` di sandbox): `stage10-r2-layout` 8/8, `stage09v5-ui` lulus (total 15/15 bersama), `stage10-r2-screens` lulus untuk semua kelompok layar di 844×350, 915×412, 800×360, 1280×720. Tabel layar × ukuran: 0 pelanggaran.
+- Screenshot: `docs/qa-screenshots/stage10-r2-*.png`. Diperiksa mata: kartu, judul, peta pada 844×350.
+
+**Belum diuji**
+- Seluruh suite e2e (semua project) belum dijalankan ulang pada Stage 10 R2; hanya spec di atas.
+- Ensiklopedia/Survival/Challenge/dialog diperiksa otomatis (batas layar), bukan satu per satu dengan mata. Layar portrait 360×800, dialog pembaruan versi, Ekspor/Impor, overlay "putar perangkat", tutorial/Kenalan Dulu belum masuk tabel R2. Peta bab 2 dilewati (tombol bab tidak ditemukan oleh locator).
+- HP nyata.
+
+**Keterbatasan**
+- Pemeriksaan batas otomatis menganggap isi wadah yang bisa digulir sah; kepotongan visual di dalam wadah gulir hanya tertangkap lewat screenshot.
+- Chromium sandbox memakai renderer perangkat lunak; hasil piksel bisa sedikit beda dari Chrome HP.

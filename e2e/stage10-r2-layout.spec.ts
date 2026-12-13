@@ -39,8 +39,13 @@ for (const s of SIZES) {
     test('banner gelombang hilang sendiri dan HUD di dalam layar', async ({ page }) => {
       await startStage(page, undefined, '?qa=fx');
       await inside(page, '.hud, .topright, .banner, .toast', 'HUD');
-      await page.evaluate(() => { const b = document.querySelector<HTMLElement>('.banner'); if (b) { b.hidden = true; } });
-      await expect(page.locator('.banner')).toBeHidden();
+      // Regresi: banner/toast ber-atribut hidden harus benar-benar tidak tampil (dulu display:inline-flex menimpanya).
+      const disp = await page.evaluate(() => {
+        const host = document.querySelector('.play__field')!;
+        const mk = (c: string) => { const e = document.createElement('div'); e.className = c; e.hidden = true; host.append(e); const d = getComputedStyle(e).display; e.remove(); return d; };
+        return [mk('banner banner--ok'), mk('banner banner--big'), mk('toast')];
+      });
+      expect(disp).toEqual(['none', 'none', 'none']);
       await page.screenshot({ path: `docs/qa-screenshots/stage10-r2-main-${s.w}x${s.h}.png` });
     });
   });
