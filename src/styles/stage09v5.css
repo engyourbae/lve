@@ -136,7 +136,12 @@
   .title__wordmark svg{height:clamp(48px,15vh,64px);width:auto;max-width:100%}
   .menu{grid-template-columns:1fr 1fr;gap:6px;max-width:26rem}
   .menu .btn{min-height:44px;padding:0 10px;font-size:.92rem}
-  .title__foot{display:none}
+  /* logo engyourbae tetap terlihat: mengisi sel kosong di sisi kanan tombol terakhir (teks hak cipta sudah ada di footer aplikasi) */
+  .title__panel{position:relative}
+  .title__foot{position:absolute;right:12px;bottom:8px}
+  .title__foot > span:not(.brand-plate){display:none}
+  .title__foot .brand-plate{padding:3px}
+  .title__foot .brand-plate img{width:34px;height:34px}
 }
 
 /* --- R2: kartu level di peta landscape pendek: judul maks 2 baris, lingkungan 1 baris, bayangan bawah tidak terpotong --- */

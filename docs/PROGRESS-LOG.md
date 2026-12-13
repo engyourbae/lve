@@ -544,3 +544,5 @@ Hanya V4 yang dikerjakan. Simulasi, balance, hitbox, level, progres (skema v1), 
 **Keterbatasan**
 - Pemeriksaan batas otomatis menganggap isi wadah yang bisa digulir sah; kepotongan visual di dalam wadah gulir hanya tertangkap lewat screenshot.
 - Chromium sandbox memakai renderer perangkat lunak; hasil piksel bisa sedikit beda dari Chrome HP.
+
+**Perbaikan CI R2 (susulan)**: CI menemukan `stage09v4-environment` gagal (`.brand-plate img` tersembunyi) karena perbaikan menu judul saya menyembunyikan `.title__foot`. Sekarang logo engyourbae tetap tampil (34px, mengisi sel kosong di kanan tombol Kredit pada landscape pendek; teks © hanya di footer aplikasi). Terverifikasi: `stage09v4-environment` (tes yang gagal) lulus, `stage10-r2-screens` menu 4 ukuran lulus, `npm test` lulus. CI sebelumnya: 119/120 lulus dengan 1 kegagalan itu.
