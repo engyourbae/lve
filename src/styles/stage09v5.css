@@ -122,3 +122,10 @@
   .cards__foot{padding:2px 0}
 }
 .app-notice{background:var(--c-paper);color:var(--c-paper-ink);border:3px solid var(--c-wood-ink);border-radius:12px;font-weight:700;box-shadow:0 3px 0 var(--c-wood-ink),0 6px 12px rgba(0,0,0,.3)}
+
+/* --- Stage 10 R2: perbaikan visual --- */
+/* Banner/toast dalam game: atribut hidden harus menang atas display:inline-flex (sebelumnya banner tidak pernah hilang). */
+.play .banner[hidden],.play .toast[hidden],.app-notice[hidden]{display:none!important}
+/* Daftar kartu: ruang untuk ceklis (menjorok keluar) dan bayangan 3px bawah, agar tidak terpotong overflow. */
+.cards-grid{padding:12px 10px 10px}
+.pick__check{right:-4px;top:-8px}
