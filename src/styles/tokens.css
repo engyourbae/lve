@@ -20,6 +20,28 @@
   --c-focus: #9fe4c7;
   --c-field-border: #7c92c9; /* batas kolom isian/select: kontras >= 3:1 (WCAG 1.4.11) */
 
+  /* Stage 09-V5: palet UI kayu + kertas (satu gaya dengan HUD papan kayu & karakter bergaris tebal) */
+  --c-paper: #fbf1d2;
+  --c-paper-2: #f1e0b0;
+  --c-paper-3: #e6cf92;
+  --c-paper-ink: #3a210e;
+  --c-paper-dim: #6b4423;
+  --c-paper-gold: #8a4b00; /* angka/penekanan emas di atas kertas (≥ 4.5:1 pada paper) */
+  --c-wood-1: #8f5a2a;
+  --c-wood-2: #6b3f1c;
+  --c-wood-ink: #3a210e;
+  --c-wood-text: #fff7e0;
+  --c-leaf-1: #c8f59a;
+  --c-leaf-2: #74cf4a;
+  --c-leaf-ink: #0f2c0a;
+  --c-win-1: #3f7f35;
+  --c-win-2: #2c6a2c;
+  --c-lose-1: #8a2a2a;
+  --c-lose-2: #6a1f1f;
+  --c-rose-1: #ffd8d2;
+  --c-rose-2: #f2958c;
+  --c-rose-ink: #4a0e12;
+
   --font-ui: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --fs-xs: 0.75rem; --fs-sm: 0.875rem; --fs-md: 1rem; --fs-lg: 1.25rem; --fs-xl: 1.75rem;
   --fs-hero: clamp(3rem, 9vw + 1rem, 5.5rem);

@@ -1,6 +1,7 @@
 import { h, img } from './dom';
 import type { PlantVisualDef } from '../../game/data/plants';
 import { spriteDataUrl } from '../../game/art/sprites';
+import { icon } from './icons';
 
 export type CardState = 'ready' | 'selected' | 'disabled' | 'cooldown';
 
@@ -14,10 +15,12 @@ export class PlantCard {
   private cooling = false;
   private cost: number;
   private costEl: HTMLElement;
+  private numEl: HTMLElement;
 
   constructor(readonly def: PlantVisualDef, readonly index: number, onActivate: (c: PlantCard) => void) {
     this.cost = def.provisionalCost;
-    this.costEl = h('span', { class: 'card__cost' }, String(def.provisionalCost));
+    this.numEl = h('span', { class: 'card__num' }, String(def.provisionalCost));
+    this.costEl = h('span', { class: 'card__cost' }, icon('sun'), this.numEl);
     this.cd = h('span', { class: 'card__cd', 'aria-hidden': 'true' });
     this.el = h('button', { type: 'button', class: 'card', 'data-plant': def.id, 'aria-pressed': 'false',
       'aria-label': `${def.name}, ${def.category}, ${def.provisionalCost} Sun`, onClick: (() => onActivate(this)) as EventListener },
@@ -36,7 +39,7 @@ export class PlantCard {
   /** Biaya efektif (setelah efek lingkungan). Bisa berbeda dari harga dasar kartu. */
   setCost(cost: number): void {
     this.cost = cost;
-    this.costEl.textContent = String(cost);
+    this.numEl.textContent = String(cost);
     this.el.setAttribute('aria-label', `${this.def.name}, ${this.def.category}, ${cost} Sun`);
   }
   get currentCost(): number { return this.cost; }

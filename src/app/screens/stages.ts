@@ -5,6 +5,7 @@ import { PLANT_BY_ID } from '../../game/data/plants';
 import { spriteDataUrl } from '../../game/art/sprites';
 import type { AppCtx, ScreenInstance } from '../router';
 import { button, h, img } from '../ui/dom';
+import { icon, starRow } from '../ui/icons';
 import { paintEnvArt } from '../ui/envArt';
 import { sceneDataUrl } from '../../game/art/scenes';
 import { openDialog } from '../ui/dialog';
@@ -45,7 +46,6 @@ function previewZombies(lv: LevelDef): readonly string[] {
 
 const lockHint = (lv: LevelDef): string => (lv.chapter === 2 && lv.number === 1 ? 'Selesaikan level 1-7 untuk membuka Bab 2.' : 'Selesaikan level sebelumnya.');
 
-const starText = (n: number): string => '★'.repeat(n) + '☆'.repeat(3 - n);
 
 /** Peta level: dua bab (7 level each) dengan pemisah; status terkunci / terbuka / selesai + bintang. */
 export function stagesScreen(ctx: AppCtx): ScreenInstance {
@@ -62,13 +62,13 @@ export function stagesScreen(ctx: AppCtx): ScreenInstance {
       const st = stageOf(lv), p = st.env.palette, status = statusOf(progress, lv.id), stars = progress.levels[lv.id]?.stars ?? 0;
       const art = h('div', { class: 'stage-card__art', style: `background:linear-gradient(${p.skyTop},${p.skyBottom} 55%,${p.grass} 55%,${p.soilA})` },
         h('span', { class: 'stage-card__no' }, lv.id),
-        ...(status === 'locked' ? [h('span', { class: 'stage-card__lock', 'aria-hidden': 'true' }, '🔒')] : previewZombies(lv).map((z) => img(spriteDataUrl('zombie', z)))));
+        ...(status === 'locked' ? [h('span', { class: 'stage-card__lock', 'aria-hidden': 'true' }, icon('lock'))] : previewZombies(lv).map((z) => img(spriteDataUrl('zombie', z)))));
       paintEnvArt(art, st.env.id);
       const body = h('div', { class: 'stage-card__body' },
         h('h3', {}, lv.name),
         h('p', { class: 'stage-card__env' }, st.name),
         status === 'locked' ? h('p', {}, lockHint(lv)) : h('p', { class: 'stage-card__wakwe' }, `Wak We: “${lv.wakwe}”`),
-        h('p', { class: `stars stars--${stars}`, role: 'img', 'aria-label': `${stars} dari 3 bintang` }, starText(stars)));
+        h('p', { class: `stars stars--${stars}`, role: 'img', 'aria-label': `${stars} dari 3 bintang` }, starRow(stars)));
       const isNew = status === 'open' && !ctx.shell.progress.hasSeen(seenKey.level(lv.id));
       if (isNew) { fresh.push(seenKey.level(lv.id)); art.append(h('span', { class: 'stage-card__new', 'aria-hidden': 'true' }, 'Baru')); }
       const label = `Level ${lv.id} ${lv.name}, ${st.name}. ${status === 'locked' ? 'Terkunci' : status === 'done' ? `Selesai, ${stars} bintang` : isNew ? 'Terbuka, baru' : 'Terbuka'}`;

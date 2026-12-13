@@ -74,3 +74,14 @@ Viewports: 360×800 (touch), 800×600, 1440×900. Flow per viewport: title → s
 | e2e V4 (judul, peta, 7 lingkungan, cache saat resize, porch) | `e2e/stage09v4-environment.spec.ts` ditulis, **belum dijalankan** |
 | Tangkapan layar asli `stage09v-*` | **belum ada** (dibuat oleh e2e) |
 | FPS / HP asli / pembaca layar | belum diuji |
+
+## Stage 09-V5 — UI, ikon, efek (2026-12-13)
+| Area | Cara uji | Status |
+|---|---|---|
+| Ikon SVG (HUD, dialog, peta, kartu, hasil) | `tests/stage09v5-ui.test.ts`, `e2e/stage09v5-ui.spec.ts` | lulus (renderer perangkat lunak) |
+| Kontras palet kayu/kertas ≥ 4.5:1 | unit (token) | lulus |
+| Target sentuh ≥ 44px HUD, ≥ 48px aksi dialog (844×350) | e2e | lulus |
+| Efek tiap tanaman (`?qa=fx`), partikel ≤ 120, jatah burst 48+8 | unit + e2e | lulus (maks teramati 59) |
+| Reduced motion: tanpa partikel/efek berbentuk/konfeti | unit + e2e | lulus |
+| Layar menang/kalah (`?qa=win`, `?qa=lose`), kartu pilih tidak terpotong | e2e | lulus |
+| FPS di HP | langkah manual di PROGRESS-LOG | BELUM diukur |

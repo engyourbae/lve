@@ -43,7 +43,7 @@ export class ZombieFx {
   ring(x: number, y: number, r1: number, color: number, ms = 520): void { if (this.rings.length < 10) this.rings.push({ x, y, t: 0, max: ms, color, r1 }); }
 
   private shard(a: Actor, l: BoardLayout, id: string, reduced: boolean, full: boolean): void {
-    this.fx.burst(a.px, a.py - l.cell * 0.55, { tint: id === 'tono' ? 0xc7ced6 : 0xd8b36a, count: full ? 12 : 6, speed: l.cell * 1.5, size: l.cell * 0.2, life: 520, gravity: l.cell * 3 }, reduced);
+    this.fx.burst(a.px, a.py - l.cell * 0.55, { tint: id === 'tono' ? 0xc7ced6 : 0xd8b36a, count: full ? 12 : 6, speed: l.cell * 1.5, size: l.cell * 0.22, life: 520, gravity: l.cell * 3, tex: 'shard' }, reduced);
     if (!full || reduced) return;
     if (this.debris.length >= MAX_DEBRIS) this.debris.shift()?.img.destroy();
     const img = this.scene.add.image(a.px, a.py - l.cell * 0.55, partKey(id)).setDepth(41).setDisplaySize(l.cell * 0.9, l.cell * 0.9);
@@ -88,7 +88,7 @@ export class ZombieFx {
     // --- seruan Siti: tiap kali memanggil rekan ---
     if ((z.uses ?? 0) !== s.uses) {
       if (ab?.kind === 'summon' && (z.uses ?? 0) > s.uses) { a.play('attack', now); this.ring(a.px - l.cw * 0.2, a.py - l.cell * 0.7, l.cell * 1.3, 0xff7ad9, 620); this.ring(a.px - l.cw * 0.2, a.py - l.cell * 0.7, l.cell * 0.9, 0xffd24a, 480); }
-      if (ab?.kind === 'burrow' && (z.uses ?? 0) > s.uses) this.fx.burst(a.px, a.py, { tint: 0x8a5a34, count: 14, speed: l.cell * 1.6, size: l.cell * 0.26, life: 560, gravity: l.cell * 3 }, reduced);
+      if (ab?.kind === 'burrow' && (z.uses ?? 0) > s.uses) this.fx.burst(a.px, a.py, { tint: 0x8a5a34, count: 14, speed: l.cell * 1.6, size: l.cell * 0.26, life: 560, gravity: l.cell * 3, tex: 'dust' }, reduced);
       s.uses = z.uses ?? 0;
     }
 
@@ -96,10 +96,10 @@ export class ZombieFx {
     const stunned = (z.stun ?? 0) > 0;
     if (ab?.kind === 'burrow' && stunned) {
       a.bonus.dy = reduced ? 8 : 20; a.bonus.sy = 0.62; a.bonus.sx = 1.08;
-      s.dust -= dt; if (s.dust <= 0) { s.dust = 170; this.fx.burst(a.px, a.py - l.cell * 0.05, { tint: 0x8a5a34, count: 3, speed: l.cell * 0.9, size: l.cell * 0.2, life: 380, gravity: l.cell * 2 }, reduced); }
+      s.dust -= dt; if (s.dust <= 0) { s.dust = 170; this.fx.burst(a.px, a.py - l.cell * 0.05, { tint: 0x8a5a34, count: 3, speed: l.cell * 0.9, size: l.cell * 0.2, life: 380, gravity: l.cell * 2, tex: 'dust' }, reduced); }
     } else if (ab?.kind === 'burrow' && s.stun > 0) {
       a.bonus.dy = 0; a.bonus.sy = 1; a.bonus.sx = 1;
-      this.fx.burst(a.px, a.py - l.cell * 0.1, { tint: 0x8a5a34, count: 10, speed: l.cell * 1.5, size: l.cell * 0.24, life: 520, gravity: l.cell * 3 }, reduced);
+      this.fx.burst(a.px, a.py - l.cell * 0.1, { tint: 0x8a5a34, count: 10, speed: l.cell * 1.5, size: l.cell * 0.24, life: 520, gravity: l.cell * 3, tex: 'dust' }, reduced);
     }
     s.stun = z.stun ?? 0;
 
@@ -118,7 +118,7 @@ export class ZombieFx {
 
     // --- debu langkah makhluk besar ---
     if (!reduced && (z.zid === 'joko' || z.zid === 'boskampung') && z.eating === null && !stunned) {
-      s.dust -= dt; if (s.dust <= 0) { s.dust = z.zid === 'boskampung' ? 650 : 760; this.fx.burst(a.px + l.cell * 0.2, a.py, { tint: 0xe2d2a6, count: 3, speed: l.cell * 0.7, size: l.cell * 0.3, life: 420 }, false); }
+      s.dust -= dt; if (s.dust <= 0) { s.dust = z.zid === 'boskampung' ? 650 : 760; this.fx.burst(a.px + l.cell * 0.2, a.py, { tint: 0xe2d2a6, count: 3, speed: l.cell * 0.7, size: l.cell * 0.3, life: 420, tex: 'dust' }, false); }
     }
   }
 

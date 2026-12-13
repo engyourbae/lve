@@ -5,12 +5,12 @@ import { PLANT_BY_ID } from '../../game/data/plants';
 import { spriteDataUrl } from '../../game/art/sprites';
 import type { AppCtx, ScreenInstance } from '../router';
 import { button, h, img } from '../ui/dom';
+import { icon, starRow } from '../ui/icons';
 import { paintEnvArt } from '../ui/envArt';
 import { openDialog } from '../ui/dialog';
 import { npcPortrait } from '../ui/npcView';
 import { challengeStars, challengeStatus, chapter1Done, type Progress } from '../progress';
 
-const starText = (n: number): string => '★'.repeat(n) + '☆'.repeat(3 - n);
 
 /** Jenis zombie yang muncul di jadwal tantangan (urutan kemunculan pertama), maks 3 untuk pratinjau kartu. */
 const zombiesOf = (c: ChallengeDef): string[] => [...new Set(c.waves.flatMap((w) => w.spawns.map((s) => s.zid as string)))];
@@ -52,13 +52,13 @@ export function challengeScreen(ctx: AppCtx): ScreenInstance {
     const stars = progress.challenges?.[c.id]?.stars ?? 0;
     const art = h('div', { class: 'stage-card__art', style: `background:linear-gradient(${p.skyTop},${p.skyBottom} 55%,${p.grass} 55%,${p.soilA})` },
       h('span', { class: 'stage-card__no' }, `T${c.number}`),
-      ...(status === 'locked' ? [h('span', { class: 'stage-card__lock', 'aria-hidden': 'true' }, '🔒')] : zombiesOf(c).slice(0, 3).map((z) => img(spriteDataUrl('zombie', z)))));
+      ...(status === 'locked' ? [h('span', { class: 'stage-card__lock', 'aria-hidden': 'true' }, icon('lock'))] : zombiesOf(c).slice(0, 3).map((z) => img(spriteDataUrl('zombie', z)))));
     paintEnvArt(art, st.env.id);
     const body = h('div', { class: 'stage-card__body' },
       h('h3', {}, c.name),
       h('p', { class: 'stage-card__env' }, status === 'locked' ? 'Belum dibuka' : st.name),
       h('p', { class: 'challenge__goal' }, status === 'locked' ? lockHint(progress, c) : c.rules[0]!),
-      h('p', { class: `stars stars--${stars}`, role: 'img', 'aria-label': `${stars} dari 3 bintang` }, starText(stars)));
+      h('p', { class: `stars stars--${stars}`, role: 'img', 'aria-label': `${stars} dari 3 bintang` }, starRow(stars)));
     const label = `Tantangan ${c.number} ${c.name}, ${st.name}. ${status === 'locked' ? `Terkunci. ${lockHint(progress, c)}` : status === 'done' ? `Selesai, ${stars} bintang` : 'Terbuka'}`;
     const card = h('button', { type: 'button', class: `stage-card stage-card--${status}`, 'data-challenge': c.id, 'data-status': status, 'aria-label': label,
       ...(status === 'locked' ? { 'aria-disabled': 'true', disabled: true } : {}),

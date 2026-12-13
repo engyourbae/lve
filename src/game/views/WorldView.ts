@@ -5,10 +5,11 @@ import { ZOMBIE_BY_ID } from '../data/zombies';
 import { SIM } from '../data/combat';
 import { Actor } from '../entities/Actor';
 import type { Simulation } from '../sim/Simulation';
-import type { EntityId, GameEvent } from '../sim/types';
+import type { EntityId, EventOf, GameEvent, ZombieEntity } from '../sim/types';
 import { cellCenter, cellRect, type BoardLayout } from '../systems/layout';
 import type { FxPool } from '../systems/fxPool';
 import { ZombieFx } from './ZombieFx';
+import { FxShapes } from './FxShapes';
 import { ZOMBIE_COMBAT_BY_ID } from '../data/combat';
 
 interface Flying { img: Phaser.GameObjects.Image; t: number; x0: number; y0: number; s0: number }
@@ -42,13 +43,22 @@ export class WorldView {
   private layout!: BoardLayout;
   private sim!: Simulation;
   private zfx: ZombieFx;
+  /** V5: efek berbentuk (petir/akar/ledakan/tebasan/kabut), jatahnya diambil dari anggaran `burst`. */
+  private shapes: FxShapes;
+  private projOwner = new Map<EntityId, string>();
+  private sparkAt = new Map<EntityId, number>();
+  private frostAt = new Map<EntityId, number>();
   private stones: { img: Phaser.GameObjects.Image; t: number; x0: number; y0: number; x1: number; y1: number }[] = [];
 
   constructor(private scene: Phaser.Scene, private fx: FxPool) {
     this.bars = scene.add.graphics().setDepth(35);
     this.laneGlow = scene.add.graphics().setDepth(4);
     this.zfx = new ZombieFx(scene, fx);
+    this.shapes = new FxShapes(scene);
   }
+
+  /** Untuk QA: jumlah efek berbentuk yang sedang aktif. */
+  get shapeCount(): number { return this.shapes.active; }
 
   /** Untuk QA (`?qa=…`): kotak tampil tiap tanaman/zombie hidup (piksel layar) + ukuran ruang tampil. */
   displayBoxes(): { kind: string; id: string; row: number; x0: number; y0: number; x1: number; y1: number }[] {
@@ -123,24 +133,25 @@ export class WorldView {
         this.addPlant(e.id, e.plant, e.row, e.col, now);
         this.plants.get(e.id)?.play('grow', now);
         const c = cellCenter(l, e.row, e.col);
-        this.fx.burst(c.x, this.foot(e.row), { tint: 0xc9a063, count: 8, speed: l.cell * 1.1, size: l.cell * 0.28, life: 420 }, f.reduced);
+        this.fx.burst(c.x, this.foot(e.row), { tint: 0xc9a063, count: 8, speed: l.cell * 1.1, size: l.cell * 0.28, life: 420, tex: 'dust' }, f.reduced);
         break;
       }
       case 'plant-removed': {
         const a = this.plants.get(e.id); this.plants.delete(e.id); this.dropAura(e.id);
-        if (a) { this.fx.burst(a.px, a.py, { tint: 0xc9a063, count: 10, speed: l.cell * 1.2, size: l.cell * 0.3, life: 450 }, f.reduced); a.destroy(); }
+        if (a) { this.fx.burst(a.px, a.py, { tint: 0xc9a063, count: 10, speed: l.cell * 1.2, size: l.cell * 0.3, life: 450, tex: 'dust' }, f.reduced); a.destroy(); }
         break;
       }
       case 'plant-damaged': this.plants.get(e.id)?.play('hurt', now); break;
       case 'plant-died': {
         this.dropAura(e.id);
         const a = this.plants.get(e.id);
-        if (a) { a.play('die', now); this.fx.burst(a.px, a.py - l.cell * 0.4, { tint: 0x9bbf6a, count: 10, speed: l.cell * 1.3, size: l.cell * 0.3, life: 600 }, f.reduced); }
+        if (a) { a.play('die', now); this.fx.burst(a.px, a.py - l.cell * 0.4, { tint: 0x9bbf6a, count: 8, speed: l.cell * 1.3, size: l.cell * 0.3, life: 700, gravity: l.cell * 2.4, tex: 'petal' }, f.reduced); }
         break;
       }
       case 'ability': {
         const a = this.plants.get(e.id); if (!a) break;
         a.play('attack', now);
+        this.abilityFx(e, a, f);
         const ult = e.kind === 'ultimate';
         if (ult) { const au = this.auras.get(e.id); if (au && !f.reduced) this.scene.tweens.add({ targets: au, scale: au.scale * 1.5, alpha: 0, duration: 520, yoyo: true }); }
         const color = ult ? 0xffd24a : e.kind === 'heal' ? 0x6ec6ff : PLANT_TINT[e.plant] ?? 0xffffff;
@@ -151,13 +162,14 @@ export class WorldView {
       }
       case 'guard-triggered': { // gerobak meluncur: ledakan debu awal + cincin peringatan
         const y = this.foot(e.row);
-        this.fx.burst(l.x0, y - l.cell * 0.1, { tint: 0xe2d2a6, count: 10, speed: l.cell * 1.4, size: l.cell * 0.34, life: 520, gravity: l.cell * 0.6 }, f.reduced);
+        this.fx.burst(l.x0, y - l.cell * 0.1, { tint: 0xe2d2a6, count: 10, speed: l.cell * 1.4, size: l.cell * 0.34, life: 520, gravity: l.cell * 0.6, tex: 'dust' }, f.reduced);
         break;
       }
       case 'sun-spawned': this.addSun(e.id); break;
       case 'sun-collected': {
         const img = this.suns.get(e.id); this.suns.delete(e.id);
         if (!img) break;
+        this.fx.burst(img.x, img.y, { tint: 0xfff2a0, count: 4, speed: l.cell * 0.9, size: l.cell * 0.24, life: 360, tex: 'spark' }, f.reduced);
         if (this.flying.length >= MAX_FLYING) this.flying.shift()?.img.destroy();
         this.flying.push({ img, t: 0, x0: img.x, y0: img.y, s0: img.scaleX });
         img.setDepth(45);
@@ -165,15 +177,23 @@ export class WorldView {
       }
       case 'sun-expired': { const img = this.suns.get(e.id); this.suns.delete(e.id); img?.destroy(); break; }
       case 'projectile-fired': {
-        const img = this.scene.add.image(l.x0 + e.x * l.cw, this.projY(e.row), 'fx:seed').setDepth(10 + e.row + 0.5);
-        img.setDisplaySize(l.cell * 0.5, l.cell * 0.5 * (28 / 48));
-        this.projectiles.set(e.id, img);
-        const owner = this.plants.get(e.from); owner?.play('attack', now);
+        const owner = this.sim.plants.get(e.from)?.plant ?? 'barabiji';
+        const dart = owner === 'rotanranger';
+        const px = l.x0 + e.x * l.cw, py = this.projY(e.row);
+        const img = this.scene.add.image(px, py, dart ? 'fx:dart' : 'fx:seed').setDepth(10 + e.row + 0.5);
+        img.setDisplaySize(l.cell * (dart ? 0.66 : 0.5), l.cell * (dart ? 0.66 * (20 / 56) : 0.5 * (28 / 48)));
+        this.projectiles.set(e.id, img); this.projOwner.set(e.id, owner);
+        this.plants.get(e.from)?.play('attack', now);
+        this.fx.burst(px, py, dart ? { tint: 0xe8d9b0, count: 2, speed: l.cell * 0.6, size: l.cell * 0.2, life: 260, tex: 'dust' } : { tint: 0xffb347, count: 3, speed: l.cell * 0.9, size: l.cell * 0.22, life: 240, tex: 'spark' }, f.reduced);
         break;
       }
       case 'projectile-hit': case 'projectile-expired': {
-        const img = this.projectiles.get(e.id); this.projectiles.delete(e.id); img?.destroy();
-        if (e.type === 'projectile-hit') this.fx.burst(l.x0 + e.x * l.cw, this.projY(e.row), { tint: 0xffb347, count: 8, speed: l.cell * 1.3, size: l.cell * 0.3, life: 360 }, f.reduced);
+        const img = this.projectiles.get(e.id), owner = this.projOwner.get(e.id); this.projectiles.delete(e.id); this.projOwner.delete(e.id); img?.destroy();
+        if (e.type === 'projectile-hit') {
+          const hx = l.x0 + e.x * l.cw, hy = this.projY(e.row);
+          if (owner === 'rotanranger') { this.fx.burst(hx, hy, { tint: 0xe8c887, count: 5, speed: l.cell * 1.3, size: l.cell * 0.22, life: 380, gravity: l.cell * 2.2, tex: 'shard' }, f.reduced); this.fx.burst(hx, hy, { tint: 0xfff2a0, count: 2, speed: l.cell * 0.6, size: l.cell * 0.26, life: 260, tex: 'spark' }, f.reduced); }
+          else { this.fx.burst(hx, hy, { tint: 0xffb347, count: 5, speed: l.cell * 1.4, size: l.cell * 0.3, life: 380, tex: 'spark' }, f.reduced); this.fx.burst(hx, hy, { tint: 0xd8c8a0, count: 2, speed: l.cell * 0.6, size: l.cell * 0.22, life: 300, tex: 'dust' }, f.reduced); }
+        }
         break;
       }
       case 'zombie-spawned': this.addZombie(e.id, e.zid, e.row, now); break;
@@ -188,7 +208,7 @@ export class WorldView {
         }
         if (za && ab?.kind === 'slam') { // hentakan Bos Kampung
           this.zfx.ring(za.px, za.py, l.cw * 2.6, 0xffd24a, 650); this.zfx.ring(za.px, za.py, l.cw * 1.7, 0xff6a3a, 480);
-          this.fx.burst(za.px, za.py, { tint: 0xd8c08a, count: 14, speed: l.cell * 2, size: l.cell * 0.34, life: 600, gravity: l.cell * 2 }, f.reduced);
+          this.fx.burst(za.px, za.py, { tint: 0xd8c08a, count: 14, speed: l.cell * 2, size: l.cell * 0.34, life: 600, gravity: l.cell * 2, tex: 'dust' }, f.reduced);
         }
         break;
       }
@@ -198,11 +218,77 @@ export class WorldView {
         break;
       }
       case 'entity-removed': {
-        if (e.kind === 'zombie') this.zfx.forget(e.id); else this.dropAura(e.id);
+        if (e.kind === 'zombie') { this.zfx.forget(e.id); this.frostAt.delete(e.id); } else this.dropAura(e.id);
         const m = e.kind === 'zombie' ? this.zombies : this.plants;
         const a = m.get(e.id); m.delete(e.id); a?.destroy();
         break;
       }
+      case 'stage-won': // hujan bintang dari tengah papan (dilewati saat reduced motion)
+        this.fx.burst(l.x0 + l.boardW * 0.5, l.y0 + l.boardH * 0.35, { tint: 0xffffff, count: 18, speed: l.cell * 2.6, size: l.cell * 0.36, life: 1200, gravity: l.cell * 3.4, tex: 'star' }, f.reduced);
+        break;
+      default: break;
+    }
+  }
+
+  /** Zombie yang kena serangan berkemampuan area dari tanaman `pid` (cermin pemilihan target sim; murni tampilan, maks 4). */
+  private strikeTargets(pid: EntityId): ZombieEntity[] {
+    const p = this.sim.plants.get(pid); if (!p) return [];
+    const def = PLANT_COMBAT_BY_ID.get(p.plant); if (def?.kind !== 'strike') return [];
+    const ahead = [...this.sim.zombies.values()].filter((z) => z.row === p.row && z.x >= p.col && z.x <= p.col + 0.5 + def.range).sort((a, b) => a.x - b.x);
+    const first = ahead[0]; if (!first) return [];
+    const hits = def.radius ? ahead.filter((z) => Math.abs(z.x - first.x) <= def.radius!) : ahead.slice(0, def.chain ?? 1);
+    return hits.slice(0, 4);
+  }
+
+  /** Efek khas tiap tanaman saat kemampuannya aktif (V5). Semua murni tampilan dan menghormati reduced motion. */
+  private abilityFx(e: EventOf<'ability'>, a: Actor, f: ViewFlags): void {
+    const l = this.layout, red = f.reduced, c = l.cell;
+    const at = (z: ZombieEntity) => ({ x: l.x0 + z.x * l.cw, y: this.foot(z.row) });
+    if (e.kind === 'heal') {
+      const healer = this.sim.plants.get(e.id); if (!healer) return;
+      for (const p of this.sim.plants.values()) {
+        if (p.life !== 'alive' || Math.abs(p.row - healer.row) > 1 || Math.abs(p.col - healer.col) > 1) continue;
+        const o = this.plants.get(p.id); if (!o) continue;
+        this.fx.burst(o.px, o.py - c * 0.55, { tint: 0xffffff, count: 2, speed: c * 0.5, size: c * 0.24, life: 760, gravity: -c * 2.2, tex: 'heal' }, red);
+      }
+      this.fx.burst(a.px, a.py - c * 0.3, { tint: 0x9fe8ff, count: 4, speed: c * 0.9, size: c * 0.18, life: 520, gravity: c * 1.4, tex: 'drop' }, red);
+      return;
+    }
+    if (e.kind === 'ultimate') {
+      this.fx.burst(a.px, a.py - c * 0.5, { tint: 0xffe27a, count: 12, speed: c * 2.8, size: c * 0.42, life: 900, tex: 'spark' }, red);
+      this.fx.burst(a.px, a.py - c * 0.5, { tint: 0xffffff, count: 6, speed: c * 2.2, size: c * 0.3, life: 1000, gravity: c * 3, tex: 'star' }, red);
+      const seen = [...this.sim.zombies.values()].filter((z) => z.life === 'alive' && z.x <= SIM.targetableX).sort((x, y) => x.x - y.x).slice(0, 3);
+      for (const z of seen) { const p = at(z); this.shapes.spawn('slash', p.x, p.y - c * 0.55, c * 1.7, red, { tint: 0xffd24a }); }
+      return;
+    }
+    const ts = this.strikeTargets(e.id);
+    const first = ts[0] ? at(ts[0]) : null;
+    switch (e.plant) {
+      case 'petirpandan':
+        for (const z of ts) { const p = at(z); this.shapes.bolt(a.px + c * 0.16, a.py - c * 0.95, p.x, p.y - c * 0.55, red); this.fx.burst(p.x, p.y - c * 0.5, { tint: 0xfff27a, count: 4, speed: c * 1.1, size: c * 0.3, life: 300, tex: 'spark' }, red); }
+        break;
+      case 'akarjerat':
+        for (const z of ts) { const p = at(z); this.shapes.spawn('root', p.x, p.y + c * 0.02, c * 0.6, red); this.fx.burst(p.x, p.y, { tint: 0x9a7040, count: 3, speed: c * 0.9, size: c * 0.24, life: 420, gravity: c * 2, tex: 'dust' }, red); }
+        break;
+      case 'meriamnangka':
+        this.fx.burst(a.px + c * 0.42, a.py - c * 0.78, { tint: 0xdfd0a0, count: 5, speed: c * 1.1, size: c * 0.3, life: 420, tex: 'dust' }, red);
+        if (first) {
+          this.shapes.spawn('blast', first.x, first.y - c * 0.35, Math.min(l.cw * 2.6, c * 2.4), red);
+          if (!red) this.zfx.ring(first.x, first.y - c * 0.2, l.cw * 1.4, 0xffb347, 420);
+          this.fx.burst(first.x, first.y - c * 0.3, { tint: 0xffa63a, count: 7, speed: c * 1.8, size: c * 0.28, life: 520, gravity: c * 2.4, tex: 'shard' }, red);
+        }
+        break;
+      case 'kabutmelati': {
+        const far = ts.length ? at(ts[ts.length - 1]!) : null;
+        const x1 = far ? far.x : a.px + c * 2, y1 = (far?.y ?? this.foot(this.sim.plants.get(e.id)?.row ?? 0)) - c * 0.45;
+        this.shapes.spawn('mist', a.px + c * 0.7, y1, c * 1.3, red, { tint: 0xcdb4f0 });
+        this.shapes.spawn('mist', (a.px + x1) / 2 + c * 0.3, y1, c * 1.5, red, { tint: 0xd9c4f7 });
+        this.fx.burst(a.px + c * 0.5, a.py - c * 0.7, { tint: 0xfff0ff, count: 3, speed: c * 0.8, size: c * 0.2, life: 700, gravity: c * 1.2, tex: 'petal' }, red);
+        break;
+      }
+      case 'lutio':
+        if (first) { this.shapes.spawn('slash', first.x, first.y - c * 0.55, c * 1.4, red); this.fx.burst(first.x, first.y - c * 0.5, { tint: 0x7ff0e0, count: 4, speed: c * 1.2, size: c * 0.28, life: 340, tex: 'spark' }, red); }
+        break;
       default: break;
     }
   }
@@ -250,7 +336,7 @@ export class WorldView {
       const d = PLANT_COMBAT_BY_ID.get(p.plant);
       if (p.life !== 'alive' || d?.kind !== 'strike' || !d.ult) { this.dropAura(p.id); continue; }
       const k = 1 - (p.ultTimer ?? 0) / d.ult.every, c = cellCenter(l, p.row, p.col);
-      this.updateAura(p.id, k, now, f.reduced || frozen);
+      this.updateAura(p.id, k, now, f.reduced || frozen, dtMs);
       m.lineStyle(4, k >= 1 ? 0xffd24a : 0x2fd3c0, 1).beginPath();
       m.arc(c.x, c.y, l.cell * 0.46, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k).strokePath();
     }
@@ -262,10 +348,16 @@ export class WorldView {
         a.chewing = z.eating !== null && (z.stun ?? 0) <= 0;
         a.statusTint = z.slowLeft ? 0xa8d8ff : null; // dingin saat diperlambat (hanya tampilan)
         this.zfx.update(z, a, l, (r) => this.foot(r), now, dtMs, f.reduced);
+        if (z.slowLeft && !f.reduced && !frozen) { // butiran es berputar naik dari zombie yang diperlambat
+          const t = (this.frostAt.get(z.id) ?? 0) - dtMs;
+          if (t <= 0) { this.frostAt.set(z.id, 520); this.fx.burst(a.px, a.py - a.displaySize * 0.6, { tint: 0xbfe6ff, count: 1, speed: l.cell * 0.25, size: l.cell * 0.2, life: 720, gravity: -l.cell * 0.5, tex: 'frost' }, false); }
+          else this.frostAt.set(z.id, t);
+        }
       }
     }
     this.zfx.draw(m, sim.zombies.values(), (id) => this.zombies.get(id), l, now, f.reduced);
     this.zfx.tick(frozen ? 0 : dtMs, l, frozen);
+    this.shapes.update(dtMs, frozen);
     for (let i = this.stones.length - 1; i >= 0; i--) {
       const st = this.stones[i]!; st.t += frozen ? 0 : dtMs; const k = Math.min(1, st.t / 320);
       st.img.setPosition(st.x0 + (st.x1 - st.x0) * k, st.y0 + (st.y1 - st.y0) * k - Math.sin(Math.PI * k) * l.cell * 0.5);
@@ -308,7 +400,7 @@ export class WorldView {
       a.fog += (target - a.fog) * (f.reduced ? 1 : 0.15);
       if (!f.reduced && !frozen && z.eating === null && sim.fx.puddles > 0 && sim.hasPuddle(z.row, Math.max(0, Math.min(8, Math.floor(z.x))))) {
         const t = (this.splashAt.get(z.id) ?? 0) - dtMs;
-        if (t <= 0) { this.splashAt.set(z.id, 300); this.fx.burst(a.px, a.py - l.cell * 0.03, { tint: 0x9bd3f2, count: 4, speed: l.cell * 0.9, size: l.cell * 0.17, life: 380, gravity: l.cell * 2.4 }, false); }
+        if (t <= 0) { this.splashAt.set(z.id, 300); this.fx.burst(a.px, a.py - l.cell * 0.03, { tint: 0x9bd3f2, count: 4, speed: l.cell * 0.9, size: l.cell * 0.17, life: 380, gravity: l.cell * 2.4, tex: 'drop' }, false); }
         else this.splashAt.set(z.id, t);
       }
     }
@@ -333,16 +425,21 @@ export class WorldView {
     }
   }
 
-  private dropAura(id: EntityId): void { const a = this.auras.get(id); if (a) { this.scene.tweens.killTweensOf(a); a.destroy(); this.auras.delete(id); } }
+  private dropAura(id: EntityId): void { this.sparkAt.delete(id); const a = this.auras.get(id); if (a) { this.scene.tweens.killTweensOf(a); a.destroy(); this.auras.delete(id); } }
 
   /** Aura Luti'o: makin terang saat ultimate terisi (k 0→1), emas saat siap; berdenyut kecuali reduced motion. */
-  private updateAura(id: EntityId, k: number, now: number, still: boolean): void {
+  private updateAura(id: EntityId, k: number, now: number, still: boolean, dtMs = 16): void {
     const actor = this.plants.get(id); if (!actor) return;
     let au = this.auras.get(id);
     if (!au) { au = this.scene.add.image(0, 0, 'fx:aura'); this.auras.set(id, au); }
     const size = actor.displaySize * 1.7, pulse = still ? 0 : Math.sin(now / 420);
     const ready = k >= 1;
     au.setDepth(actor.sprite.depth - 0.3).setPosition(actor.px, actor.py - actor.displaySize * 0.46).setTint(ready ? 0xffd24a : 0x2fd3c0);
+    if (ready && !still) { // kerlip emas saat ultimate siap
+      const t = (this.sparkAt.get(id) ?? 0) - dtMs;
+      if (t <= 0) { this.sparkAt.set(id, 480); this.fx.burst(actor.px + (Math.random() - 0.5) * actor.displaySize * 0.5, actor.py - actor.displaySize * (0.5 + Math.random() * 0.4), { tint: 0xffe27a, count: 1, speed: this.layout.cell * 0.2, size: this.layout.cell * 0.24, life: 600, gravity: -this.layout.cell * 0.6, tex: 'spark' }, false); }
+      else this.sparkAt.set(id, t);
+    }
     if (!this.scene.tweens.isTweening(au)) au.setDisplaySize(size * (1 + 0.04 * pulse), size * (1 + 0.04 * pulse)).setAlpha(Math.min(0.9, 0.18 + 0.42 * Math.min(1, k) + (ready ? 0.22 : 0) + 0.06 * pulse));
   }
 
@@ -356,9 +453,10 @@ export class WorldView {
     this.guards.forEach((g) => g.destroy()); this.guards = [];
     this.danger.forEach((g) => g.destroy()); this.danger = [];
     this.splashAt.clear(); this.trailAt.clear(); this.laneGlow?.clear();
+    this.projOwner.clear(); this.sparkAt.clear(); this.frostAt.clear(); this.shapes.clear();
     this.bars.clear();
     this.zfx.clear(); this.stones.forEach((t) => t.img.destroy()); this.stones = [];
   }
 
-  destroy(): void { this.zfx.destroy(); this.marks?.destroy(); this.laneGlow?.destroy(); this.destroyViews(); this.bars.destroy(); }
+  destroy(): void { this.zfx.destroy(); this.shapes.destroy(); this.marks?.destroy(); this.laneGlow?.destroy(); this.destroyViews(); this.bars.destroy(); }
 }

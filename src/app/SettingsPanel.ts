@@ -4,6 +4,7 @@ import type { ProgressStore } from './progress';
 import { exportProgress, importProgress } from './saveTransfer';
 import { confirmDialog, openDialog } from './ui/dialog';
 import { h } from './ui/dom';
+import { icon } from './ui/icons';
 
 /** Penghubung data progres (Stage 09 B): store progres + panggilan balik setelah progres diganti/direset. */
 export interface SettingsData { progress: ProgressStore; changed(kind: 'reset' | 'import'): void }
@@ -26,7 +27,8 @@ export class SettingsPanel {
     this.trigger.type = 'button';
     this.trigger.className = 'settings__trigger';
     this.trigger.id = 'settings-trigger';
-    this.trigger.textContent = 'Pengaturan';
+    const trigLabel = doc.createElement('span'); trigLabel.textContent = 'Pengaturan';
+    this.trigger.append(icon('gear'), trigLabel);
     this.trigger.setAttribute('aria-haspopup', 'dialog');
     this.trigger.setAttribute('aria-expanded', 'false');
     this.trigger.setAttribute('aria-controls', 'settings-panel');

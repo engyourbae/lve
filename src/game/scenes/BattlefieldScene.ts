@@ -8,7 +8,7 @@ import { spriteKey, spriteFrame } from '../art/sprites';
 import { cellCenter, cellRect, computeLayout, pointToCell, type BoardLayout } from '../systems/layout';
 import { WeatherSystem } from '../systems/weather';
 import { RippleSystem } from '../systems/ripples';
-import { motionPolicy, type MotionPolicy } from '../systems/motion';
+import { BURST_POOL, motionPolicy, type MotionPolicy } from '../systems/motion';
 import { puddleCells } from '../data/envEffects';
 import { LightPools } from '../views/LightPools';
 import { PorchView } from '../views/PorchView';
@@ -49,7 +49,7 @@ export class BattlefieldScene extends Phaser.Scene {
   create(): void {
     this.session = this.registry.get('session') as GameSession;
     this.hl = this.add.graphics().setDepth(5);
-    this.fx = new FxPool(this);
+    this.fx = new FxPool(this, BURST_POOL);
     this.world = new WorldView(this, this.fx);
     this.build();
 
@@ -117,7 +117,8 @@ export class BattlefieldScene extends Phaser.Scene {
     this.porch = new PorchView(this, l, this.clock);
     if (new URLSearchParams(location.search).has('qa')) { // pengait QA (hanya dengan ?qa=…): bukti reduced motion & FPS di e2e
       (window as unknown as { __lveQa?: unknown }).__lveQa = {
-        particles: () => this.fx.active + (this.weather?.visibleParticles() ?? 0) + (this.ripples?.visibleCount() ?? 0),
+        particles: () => this.fx.active + this.world.shapeCount + (this.weather?.visibleParticles() ?? 0) + (this.ripples?.visibleCount() ?? 0),
+        fxPoolSize: () => this.fx.size,
         layout: () => ({ ...this.layout }),
         bgCache: () => backgroundCacheStats(),
         boxes: () => this.world.displayBoxes()

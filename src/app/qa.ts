@@ -26,6 +26,23 @@ export function applyQaScenario(session: GameSession, name: string): void {
     sim.qaAddZombie('abdul', 2, 1.4);
     return;
   }
+  if (name === 'win') { // Stage 09-V5: paksa kemenangan segera (hanya QA) untuk memotret layar hasil
+    const w = sim as unknown as { waveDone: boolean[]; waveStarted: number };
+    w.waveStarted = sim.totalWaves; w.waveDone.fill(true);
+    return;
+  }
+  if (name === 'fx') { // Stage 09-V5: tiap tanaman beraksi (penembak, petir, akar, meriam, kabut, Luti'o, penyembuh) di depan zombie tangguh
+    const put = (pl: PlantId, row: number, col: number) => { sim.qaAddPlant(pl, row, col); return [...sim.plants.values()].find((q) => q.plant === pl && q.row === row && q.col === col); };
+    put('barabiji', 0, 0); put('petirpandan', 0, 1);
+    put('rotanranger', 1, 0); put('akarjerat', 1, 1);
+    put('meriamnangka', 2, 0); put('kabutmelati', 2, 1);
+    const lu = put('lutio', 3, 0); if (lu) lu.ultTimer = 2.5;
+    put('embunmadu', 3, 1);
+    const sp = put('suryasprout', 4, 1); if (sp) sp.hp = Math.round(sp.maxHp * 0.3);
+    put('pakuperisai', 4, 0);
+    sim.qaAddZombie('tono', 0, 4.4); sim.qaAddZombie('joko', 1, 4.6); sim.qaAddZombie('bangjago', 2, 4.8); sim.qaAddZombie('joko', 3, 4.5);
+    return;
+  }
   if (name === 'plants') { // Stage 09-V2: ke-10 tanaman di papan, dua kolom pertama, tanpa zombie (untuk tangkapan layar & cek terpotong)
     MIX.forEach((p, i) => sim.qaAddPlant(p, i % 5, Math.floor(i / 5) * 2 + 1));
     return;

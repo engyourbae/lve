@@ -10,8 +10,6 @@
 
 /* Tombol bisu */
 .play .topright .btn--mute{padding:0 8px}
-.play .ico--sound{width:26px;height:26px;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><path d='M6 18h8l10-8v28l-10-8H6z' fill='%23fff1c9' stroke='%233a210e' stroke-width='2.5' stroke-linejoin='round'/><path d='M31 17c4 4 4 10 0 14M36 12c7 7 7 17 0 24' stroke='%233a210e' stroke-width='2.8' stroke-linecap='round' fill='none'/></svg>")}
-.play .btn--mute[aria-pressed="true"] .ico--sound{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><path d='M6 18h8l10-8v28l-10-8H6z' fill='%23cdbf9c' stroke='%233a210e' stroke-width='2.5' stroke-linejoin='round'/><path d='M32 17l12 14M44 17L32 31' stroke='%23e5352f' stroke-width='3.4' stroke-linecap='round'/></svg>")}
 
 /* Transisi muat: tutup layar memakai warna lingkungan lalu memudar (tanpa kedip hijau/hitam) */
 .play .loading{background:linear-gradient(180deg,var(--env-sky,#6ec6ff),var(--env-grass,#58b04a));transition:opacity .45s var(--ease)}

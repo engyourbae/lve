@@ -6,6 +6,7 @@ import { plantCost } from '../../game/data/combat';
 import { spriteDataUrl } from '../../game/art/sprites';
 import type { AppCtx, ScreenInstance } from '../router';
 import { button, h, img } from '../ui/dom';
+import { icon } from '../ui/icons';
 import { openIntro } from '../ui/intro';
 import { introItems } from '../../game/data/tips';
 
@@ -53,7 +54,7 @@ export function cardsScreen(ctx: AppCtx, level: LevelDef): ScreenInstance {
         else if (picked.size < level.maxCards) picked.add(id);
         sync();
       }) as EventListener },
-      img(spriteDataUrl('plant', id)), h('span', { class: 'pick__name' }, d.name), h('span', { class: 'pick__cost' }, String(cost))) as HTMLButtonElement;
+      img(spriteDataUrl('plant', id)), h('span', { class: 'pick__name' }, d.name), h('span', { class: 'pick__cost' }, icon('sun'), String(cost)), icon('check', 'pick__check')) as HTMLButtonElement;
     buttons.set(id, b); grid.append(b);
   }
   sync();

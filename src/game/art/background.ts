@@ -267,7 +267,7 @@ export function renderFxTextures(): Record<string, HTMLCanvasElement> {
       c.fillStyle = 'rgba(255,255,255,0.7)'; for (const [x, y, r] of puffs) { c.beginPath(); c.arc(x - r * 0.28, y - r * 0.32, r * 0.5, 0, Math.PI * 2); c.fill(); }
       c.globalCompositeOperation = 'source-over';
     }),
-    'fx:ripple': mk(48, 24, (c) => { c.strokeStyle = 'rgba(235,248,255,0.95)'; c.lineWidth = 3; c.beginPath(); c.ellipse(24, 12, 20, 8, 0, 0, Math.PI * 2); c.stroke(); c.lineWidth = 1.5; c.strokeStyle = 'rgba(235,248,255,0.55)'; c.beginPath(); c.ellipse(24, 12, 11, 4.5, 0, 0, Math.PI * 2); c.stroke(); }),
+    'fx:ripple': mk(48, 24, (c) => { c.strokeStyle = 'rgba(40,90,130,0.45)'; c.lineWidth = 5; c.beginPath(); c.ellipse(24, 12.5, 20, 8, 0, 0, Math.PI * 2); c.stroke(); c.strokeStyle = 'rgba(235,248,255,0.95)'; c.lineWidth = 3; c.beginPath(); c.ellipse(24, 12, 20, 8, 0, 0, Math.PI * 2); c.stroke(); c.lineWidth = 1.6; c.strokeStyle = 'rgba(235,248,255,0.6)'; c.beginPath(); c.ellipse(24, 12, 11, 4.5, 0, 0, Math.PI * 2); c.stroke(); }),
     'fx:cloudshadow': mk(160, 64, (c) => { const g = c.createRadialGradient(80, 32, 4, 80, 32, 72); g.addColorStop(0, 'rgba(10,30,10,0.55)'); g.addColorStop(1, 'rgba(10,30,10,0)'); c.save(); c.scale(1, 0.44); c.translate(0, 40); c.fillStyle = g; c.fillRect(0, -40, 160, 160); c.restore(); }),
     'fx:fogveil': mk(256, 8, (c) => { const g = c.createLinearGradient(0, 0, 256, 0); g.addColorStop(0, 'rgba(236,244,247,0)'); g.addColorStop(0.45, 'rgba(236,244,247,0.34)'); g.addColorStop(1, 'rgba(236,244,247,0.66)'); c.fillStyle = g; c.fillRect(0, 0, 256, 8); }),
     'fx:leaf': mk(14, 8, (c) => { c.fillStyle = '#6cc35a'; c.beginPath(); c.ellipse(7, 4, 6, 2.6, 0.3, 0, Math.PI * 2); c.fill(); }),

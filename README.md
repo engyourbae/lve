@@ -69,6 +69,7 @@ prompts/        prompt tahap    .github/workflows/  deploy + e2e
 Dokumen penting: `docs/ARCHITECTURE.md`, `docs/BALANCE.md`, `docs/ASSET-REGISTER.md` (kredit dan lisensi), `docs/QA-MATRIX.md`, `docs/PROGRESS-LOG.md` (apa yang sudah dan belum diuji).
 
 ## Panduan pemilik
+- **UI & efek (V5)**: ikon SVG orisinal di `src/app/ui/icons.ts`; palet kayu+kertas di `tokens.css` + `styles/stage09v5.css`; efek per tanaman di `views/WorldView.ts` + `views/FxShapes.ts`. Asset Pack hanya acuan gaya dan tidak dikirim.
 - **Mengganti gambar**: taruh PNG 256×256 bernama sesuai pola di `docs/ASSET-REGISTER.md` ke `public/art/`; yang tidak ada tetap digambar dari kode. Catat setiap aset baru di register.
 - **Mengganti audio**: isi jalur berkas di `public/audio/manifest.json` (kunci sudah ada); `null` = suara prosedural. Catat sumber dan lisensi per berkas.
 - **Menambah tanaman/zombie/level/tantangan**: ubah data di `src/game/data/` (`plants.ts`, `zombies.ts`, `levels.ts`, `challenges.ts`); balance lewat data, lalu jalankan `npm test` (bot balance menjaga kemenangan/kekalahan).

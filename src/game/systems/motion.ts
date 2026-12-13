@@ -35,6 +35,13 @@ export const PARTICLE_BUDGET = {
   ripples: 8
 } as const;
 
+/**
+ * Stage 09-V5: efek berbentuk (petir, akar, ledakan, tebasan, ...) mengambil jatah dari anggaran `burst`, BUKAN tambahan di atasnya:
+ * kolam partikel di scene berukuran BURST_POOL, bentuk-bentuk berukuran FX_SHAPE_SLOTS; jumlah keduanya = PARTICLE_BUDGET.burst.
+ */
+export const FX_SHAPE_SLOTS = 8;
+export const BURST_POOL: number = PARTICLE_BUDGET.burst - FX_SHAPE_SLOTS;
+
 export const totalParticleBudget = (): number => Object.values(PARTICLE_BUDGET).reduce((a, b) => a + b, 0);
 
 /** Tinggi lompatan lajur (px) pada progres k (0..1); selalu 0 saat reduced motion. */

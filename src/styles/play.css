@@ -38,9 +38,8 @@
 .play .shovel[aria-pressed="true"]{box-shadow:0 0 0 3px #ffb347,0 0 12px 3px rgba(255,179,71,.8);background:linear-gradient(180deg,#ffe0a8,#e9ac5c)}
 .play .shovel__txt{font-size:clamp(8px,calc(var(--hud-h)*.15),11px);line-height:1}
 .play .ico{display:block;background:center/contain no-repeat}
-.play .ico--shovel{width:60%;height:62%;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><path d='M30 4l7 7-5 5-7-7z' fill='%23b07a3a' stroke='%233a210e' stroke-width='2.5' stroke-linejoin='round'/><path d='M27 12L20 19' stroke='%233a210e' stroke-width='6' stroke-linecap='round'/><path d='M27 12L20 19' stroke='%23c99456' stroke-width='3' stroke-linecap='round'/><path d='M22 17l9 9-4 12c-2 4-8 6-13 1S9 30 13 28z' fill='%23d5dbe1' stroke='%233a210e' stroke-width='2.5' stroke-linejoin='round'/><path d='M17 30l6 6' stroke='%23fff' stroke-width='2' stroke-linecap='round' opacity='.7'/></svg>")}
-.play .ico--sun{width:26px;height:26px;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><g stroke='%23c27a00' stroke-width='3' stroke-linecap='round'><path d='M24 3v7M24 38v7M3 24h7M38 24h7M9 9l5 5M34 34l5 5M39 9l-5 5M14 34l-5 5'/></g><circle cx='24' cy='24' r='11' fill='%23ffd23a' stroke='%23a45e00' stroke-width='2.5'/><circle cx='20' cy='20' r='3.5' fill='%23fff7c4'/></svg>")}
-.play .ico--book{width:26px;height:26px;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><path d='M6 10c7-3 13-2 18 3 5-5 11-6 18-3v28c-7-3-13-2-18 3-5-5-11-6-18-3z' fill='%23fff1c9' stroke='%233a210e' stroke-width='2.5' stroke-linejoin='round'/><path d='M24 13v28' stroke='%233a210e' stroke-width='2.5'/><path d='M11 17c3-1 6-1 9 1M11 24c3-1 6-1 9 1M28 18c3-2 6-2 9-1M28 25c3-2 6-2 9-1' stroke='%23a9803f' stroke-width='2' stroke-linecap='round' fill='none'/></svg>")}
+.play .ico--sun{width:26px;height:26px}
+.play .ico--book{width:26px;height:26px}
 
 /* --- kanan atas: Ambil Sun, Ensiklopedia, Jeda --- */
 .play .topright{position:absolute;z-index:6;right:max(6px,env(safe-area-inset-right));top:5px;display:flex;gap:6px;align-items:center}

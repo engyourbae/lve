@@ -458,3 +458,34 @@ Hanya V4 yang dikerjakan. Simulasi, balance, hitbox, level, progres (skema v1), 
 - FPS belum diukur (latar statis di-cache, jadi beban per frame tidak bertambah; awan/cuaca Phaser tidak diubah selain tekstur awan). Waktu muat saat boot: thumbnail dilukis malas saat layar peta dibuka (7 × 320×160) dan latar judul 960×540 sekali; mohon dicek di HP.
 - Jendela/pintu teras bergantung pada lebar dinding yang sempit di 844×350 (seperti sebelumnya); NPC menutupi jendela persis seperti V3 sebelumnya.
 - Efek, proyektil, ikon HUD, dan item belum disentuh (V5).
+
+## Stage 09-V5 — UI, ikon, efek, item, penutup (2026-12-13)
+
+**Yang dikerjakan**
+- **Ikon**: `ui/icons.ts` (25 ikon SVG). Dipasang di HUD (Sun, Ambil Sun, sekop, buku, suara/senyap, Jeda/Lanjut, label progres, harga kartu), dialog (kepala + tombol aksi), banner, peta (kunci, bintang), kartu pilih (centang, harga), Pengaturan (gear).
+- **Tema**: tombol, panel, dialog, Pengaturan, topbar, badge, banner, toast dalam game, kartu level dan kartu pilih bergaya kayu+kertas bergaris tebal; dialog memakai token lokal supaya isinya terbaca di atas kertas.
+- **Hasil menang/kalah**: kepala hijau/merah dengan piala/zombie, bintang SVG "pop" bertahap, 14 bintang+koin berjatuhan (tidak dibuat saat reduced motion), "Rekor baru!" sebagai status terpisah.
+- **Efek per tanaman**: BaraBiji (biji bara berekor api), RotanRanger (sumpit + serpihan), PetirPandan (petir bergerigi), AkarJerat (akar menyembul), MeriamNangka (ledakan + cincin + pecahan), KabutMelati (awan ungu + kelopak), Luti'o (tebasan; ultimate: tebasan emas + kerlip + bintang; kerlip saat siap), EmbunMadu (tanda sembuh + tetes), zombie diperlambat (kristal es). Item: Sun dirombak + kerlip saat diambil, hujan bintang saat menang, debu/pecahan/tetes/kelopak bertekstur.
+- **Anggaran**: kolam partikel scene 48 + 8 slot efek berbentuk = jatah `burst` 56; total tetap 56+56+8 = 120. Reduced motion mematikan partikel dan efek berbentuk.
+- **QA**: `?qa=fx` (semua tanaman beraksi) dan `?qa=win` (menang paksa), hanya aktif dengan `?qa=`.
+- Tidak ada perubahan simulasi, balance, hitbox, skema progres, PWA, logo engyourbae. Efek hanya MEMBACA state sim untuk memilih posisi.
+
+**Hasil yang dijalankan (sandbox ini, Chrome sistem + renderer perangkat lunak)**
+| Langkah | Hasil |
+|---|---|
+| typecheck (`tsc -b`) | lulus |
+| `npm test` | 34 berkas, **414 tes lulus** (380 lama + 34 baru) |
+| `npm run build` | lulus |
+| e2e seluruh suite | 77 lulus, 1 gagal (tes HUD V5 mengukur tombol dialog saat animasi buka: 47,3px). Tes diperbaiki (tunggu animasi); berkas V5 dijalankan ulang **7/7 lulus**. Seluruh suite TIDAK dijalankan ulang setelah perbaikan itu. |
+| partikel aktif maks teramati (`?qa=fx`) | 59 (batas 120) |
+| FPS (`perf.spec`, 5 lajur penuh + 12 zombie, renderer perangkat lunak) | **34,9 fps** — bukan angka HP |
+
+**Screenshot asli**: `docs/qa-screenshots/stage09v5-*.png` (HUD, jeda, efek ×2, menang, kalah, judul, peta, kartu, pengaturan 844×350; judul 360×800).
+
+**Ukur FPS di HP**: buka `/lve/?qa=perf`, mulai level Hujan; sambungkan HP ke Chrome desktop (chrome://inspect) dan jalankan di konsol: `let n=0,t0=performance.now();(function f(t){n++;t-t0<5000?requestAnimationFrame(f):console.log(n*1000/(t-t0))})(t0)`. Ulangi dengan `?qa=fx`.
+
+**Audit konsistensi gaya**: judul, peta, briefing, pilih kartu, HUD, jeda, hasil, Pengaturan seragam. Belum dipotret satu per satu: ensiklopedia, Survival/Challenge, Kenalan Dulu/tutorial (mewarisi gaya tombol/dialog baru).
+
+**Terverifikasi**: tabel di atas, termasuk reduced motion tanpa partikel, kontras token ≥ 4.5:1, target sentuh.
+**Belum diuji**: HP nyata (FPS, sentuhan, ukuran ikon di layar kecil); 360×800 hanya judul; dialog hasil di 915×412/800×360/1280×720; ensiklopedia.
+**Keterbatasan**: posisi efek berbentuk mencerminkan pemilihan target sim di sisi tampilan, jadi pada kasus tepi (zombie baru mati) bisa meleset sedikit. Konfeti = 14 elemen DOM. Berikutnya: Stage 10 (rilis).

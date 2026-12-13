@@ -1,8 +1,9 @@
 import { button, h } from './dom';
+import { icon, type IconName } from './icons';
 
-export interface DialogAction { label: string; kind?: 'primary' | 'danger' | 'ghost'; onClick?: () => void; keepOpen?: boolean; autofocus?: boolean }
+export interface DialogAction { label: string; kind?: 'primary' | 'danger' | 'ghost'; onClick?: () => void; keepOpen?: boolean; autofocus?: boolean; /** Ikon dekoratif di depan label (V5). */ icon?: IconName }
 export interface DialogOptions {
-  title: string; body: HTMLElement | string; actions: DialogAction[]; variant?: string; dismissible?: boolean; onClose?: () => void;
+  title: string; body: HTMLElement | string; actions: DialogAction[]; variant?: string; dismissible?: boolean; onClose?: () => void; /** Ikon dekoratif di kepala dialog (V5). */ icon?: IconName;
 }
 export interface DialogHandle { close(): void; root: HTMLElement }
 
@@ -16,7 +17,7 @@ export function openDialog(o: DialogOptions): DialogHandle {
   const appEl = document.getElementById('app');
   const body = typeof o.body === 'string' ? h('p', {}, o.body) : o.body;
   const box = h('div', { class: `dialog ${o.variant ? `dialog--${o.variant}` : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': `${id}-t`, tabindex: '-1' },
-    h('div', { class: 'dialog__head' }, h('h2', { class: 'dialog__title', id: `${id}-t` }, o.title)),
+    h('div', { class: 'dialog__head' }, o.icon ? icon(o.icon) : null, h('h2', { class: 'dialog__title', id: `${id}-t` }, o.title)),
     h('div', { class: 'dialog__body' }, body));
   const overlay = h('div', { class: 'overlay' }, box);
   let closed = false;
@@ -33,6 +34,7 @@ export function openDialog(o: DialogOptions): DialogHandle {
   let first: HTMLElement | null = null;
   for (const a of o.actions) {
     const b = button(a.label, () => { if (!a.keepOpen) close(); a.onClick?.(); }, a.kind === 'primary' ? 'btn--primary' : a.kind === 'danger' ? 'btn--danger' : a.kind === 'ghost' ? 'btn--ghost' : '');
+    if (a.icon) b.prepend(icon(a.icon));
     if (a.autofocus && !first) first = b;
     actions.append(b);
   }
