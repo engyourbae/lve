@@ -99,3 +99,6 @@ lve/
 - `src/game/sim/` is pure TS (no Phaser/DOM): `Simulation.step(dt)` advances rules in a fixed order (cooldowns → sky Sun → waves → plants → projectiles → zombies → guards → Sun → cleanup → win check). Time is a fixed 1/60 s step; per-frame delta clamped to 0.25 s and ≤ 6 steps (no spiral of death after a hidden tab). Deterministic for (map, seed, command order); `stateHash()` is used by replay tests.
 - Views never hold rules: `views/WorldView.ts` reconciles sim entities → Phaser objects from `GameEvent`s; `systems/fxPool.ts` is a fixed-size particle pool.
 - Restart = new `Simulation` (old one disposed) + `WorldView.reset`; resize rebuilds views from sim state.
+
+## Amendment 2026-12-14 (Stage 10 R5)
+Phaser berada di chunk `phaser-*.js` terpisah (dimuat malas). `createGame.ts` memasang `captureDocumentListeners` selama konstruksi Phaser dan melepasnya saat `DESTROY` (Phaser tidak melepas `visibilitychange`). Konteks WebGL dibuat tanpa MSAA (`antialiasGL: false`); hanya `?qa=…&aagl=1` yang menyalakannya.

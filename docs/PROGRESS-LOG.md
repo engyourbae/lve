@@ -571,3 +571,28 @@ Hanya V4 yang dikerjakan. Simulasi, balance, hitbox, level, progres (skema v1), 
 **Belum diuji**: HP nyata, pemasangan PWA, tampilan pratinjau di aplikasi chat/media sosial, Safari/iOS, deploy.
 
 **Keterbatasan**: og-preview ±586 KB; PWA yang sudah terpasang bisa lambat mengganti ikon. Membuat ulang aset: `npm run build && LVE_CHROME_EXE=<chrome> node tools/make-brand-assets.mjs && npm run build`.
+
+## Stage 10 — R5 (performa dan pemuatan)
+
+**Perubahan** (sim, balance, hitbox, progres v1, logo tidak diubah)
+- `render.antialiasGL: false` (`createGame.ts`): konteks WebGL tanpa MSAA; filter tekstur sprite tidak berubah. `?qa=…&aagl=1` menyalakannya lagi (hanya dengan `qa`).
+- Kebocoran nyata diperbaiki: Phaser 4.2.1 `VisibilityHandler` memasang pendengar `visibilitychange` di `document` yang tak pernah dilepas (menahan Game, kanvas, konteks WebGL). `systems/docListeners.ts` menangkap dan melepasnya saat `DESTROY`; ditambah `loseContext()` dan `window.onblur/onfocus = null`.
+- Phaser dipisah ke chunk `phaser-*.js` (`vite.config.ts`); kode gim tidak lagi berubah hash bersama Phaser. Judul tetap tidak memuat Phaser.
+- Pengait QA: `__lveQa.stats()`/`scene` (hanya `?qa=`), `performance.measure('lve:textures')` di BootScene.
+- Alat: `tools/profile-r5.mjs` (perf|fx|boot|leak|layers|floor), `tools/listener-audit-r5.mjs`.
+
+**Angka (SwiftShader, 844×350, Chrome 158; BUKAN angka HP)**
+| | Sebelum | Sesudah |
+|---|---|---|
+| FPS ?qa=perf | 9,8–10,8 | 21–23 |
+| FPS ?qa=fx | 14,8–17,1 | 34,1–34,6 |
+| Pendengar setelah 20× mulai/keluar | 90 → 110 | 87 → 87 |
+| Chunk terbesar (gzip) | createGame 374,9 kB | phaser 356,8 kB + createGame 18,7 kB |
+
+Profil: JS ±1–2 ms/frame; draw call ±9, 52 bindTexture, ±64 KB buffer per frame; tanpa unggah tekstur per frame. Heap 10,28 → 12,07 MB lalu mendatar (putaran 16–21 +0,00). Partikel maks teramati 104 (≤120). Pembuatan tekstur boot 477–583 ms di sandbox (mayoritas unggah tekstur Phaser) — tidak diubah.
+Selisih visual tanpa MSAA (adegan statis ?qa=plants): dpr 1 → 0,013% piksel >8 tingkat; dpr 2,5 → 1,09% >8 tetapi 0,001% >40; potongan gambar identik.
+
+**Terverifikasi**: typecheck bersih; `npm test` 433 lulus (37 berkas); build sukses; e2e seluruh 131 tes (4 project, Chrome sistem, dijalankan per kelompok) lulus, termasuk `stage10-r5` 4/4.
+**Belum diuji**: FPS/memori di HP nyata; adegan bergerak vs MSAA secara piksel; Safari/iOS.
+**Keterbatasan**: bergantung pada perilaku Phaser 4.2.1 (ulangi `listener-audit-r5.mjs` saat naik versi); tekstur boot tetap dibuat semua sekaligus; Phaser belum dipangkas.
+**Saran**: buat tekstur varian jarang-pakai secara malas dengan penjaga `ensureTexture`; custom build Phaser; atlas untuk menekan 148 tekstur.

@@ -15,6 +15,7 @@ export class BootScene extends Phaser.Scene {
   constructor() { super('boot'); }
 
   create(): void {
+    const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
     for (const s of ALL_SPRITES) {
       for (const v of s.variants) {
         const key = spriteKey(s.kind, s.id, v);
@@ -28,6 +29,8 @@ export class BootScene extends Phaser.Scene {
       const png = overrideImage(k.replace(':', '-')); // mis. fx-sun.png menggantikan 'fx:sun'
       this.textures.addCanvas(k, png ? imageToCanvas(png) : cv);
     }
+    // R5: lama pembuatan tekstur dari kode (ms) — dibaca tools/profile-r5.mjs lewat performance.getEntriesByName('lve:textures')
+    if (typeof performance !== 'undefined' && performance.measure) { try { performance.measure('lve:textures', { start: t0, end: performance.now() }); } catch { /* tidak kritis */ } }
     this.scene.start('battlefield');
   }
 }

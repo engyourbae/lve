@@ -102,3 +102,13 @@ Viewports: 360×800 (touch), 800×600, 1440×900. Flow per viewport: title → s
 | Manifest, nama, tautan ikon ada di dist/, jalur /lve/ | `e2e/stage10-r4.spec.ts` | Lulus |
 | Maskable di zona aman; ikon tersedia offline; scope SW /lve/ | `e2e/stage10-r4.spec.ts` | Lulus |
 | Pasang PWA dan pratinjau tautan di HP | manual oleh pemilik | Belum diuji |
+
+## Stage 10 R5 — performa
+| Pemeriksaan | Bukti | Status |
+|---|---|---|
+| Keluar-masuk level 6×: pendengar/simpul DOM/kanvas tidak bertambah | `e2e/stage10-r5.spec.ts` | Lulus |
+| Phaser dimuat malas, chunk di dist dan precache | `e2e/stage10-r5.spec.ts` | Lulus |
+| WebGL tanpa MSAA bawaan; `?aagl=1` hanya dengan `qa` | `e2e/stage10-r5.spec.ts` | Lulus |
+| Partikel ≤ 120, objek scene stabil (?qa=perf) | `e2e/stage10-r5.spec.ts` | Lulus |
+| Tangkap/lepas pendengar document | `tests/stage10-r5.test.ts` | Lulus |
+| FPS/memori di HP | docs/PERFORMANCE.md | Belum diuji |

@@ -121,7 +121,9 @@ export class BattlefieldScene extends Phaser.Scene {
         fxPoolSize: () => this.fx.size,
         layout: () => ({ ...this.layout }),
         bgCache: () => backgroundCacheStats(),
-        boxes: () => this.world.displayBoxes()
+        boxes: () => this.world.displayBoxes(),
+        stats: () => this.perfStats(),
+        scene: this
       };
     }
     if (this.firstBuild) { // transisi bersih: fade dari warna langit lingkungan (tanpa kedip), dilewati saat reduced motion
@@ -130,6 +132,13 @@ export class BattlefieldScene extends Phaser.Scene {
     }
     this.world.reset(this.session.sim, l, this.clock);
     this.updateGhost();
+  }
+
+  /** Untuk QA (`?qa=…`, tools/profile-r5.mjs): jumlah objek tampil, tekstur, dan jenis renderer. Tidak dipakai pemain. */
+  private perfStats(): { renderer: string; objects: number; visible: number; textures: number; sceneObjects: number } {
+    const list = this.children.list as Phaser.GameObjects.GameObject[];
+    const visible = list.reduce((n, o) => n + ((o as Phaser.GameObjects.Image).visible !== false ? 1 : 0), 0);
+    return { renderer: this.sys.game.config.renderType === Phaser.WEBGL ? 'WebGL' : 'Canvas', objects: list.length, visible, textures: this.textures.getTextureKeys().length, sceneObjects: list.length };
   }
 
   private onRestart(): void {

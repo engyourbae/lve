@@ -51,6 +51,11 @@ export default defineConfig({
       workbox: { maximumFileSizeToCacheInBytes: 4 * 1024 * 1024, cleanupOutdatedCaches: true, navigateFallback: `${BASE_PATH}index.html` }
     })
   ],
-  build: { chunkSizeWarningLimit: 1500 }, // bundle Phaser besar by design; dipecah lebih lanjut jika perlu
+  build: {
+    // R5: Phaser (±1,4 MB) dipisah ke chunk `phaser-*.js` sendiri. Kode gim (yang sering berubah antar rilis) tidak lagi ikut berubah hash-nya
+    // bersama Phaser, sehingga pembaruan PWA hanya mengunduh chunk kecil yang berubah, bukan ulang ±375 KB gzip. Phaser tetap dimuat malas (hanya saat level dimulai).
+    rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'phaser', test: /node_modules[\\/]phaser[\\/]/ }] } } },
+    chunkSizeWarningLimit: 1500 // Phaser besar by design (tidak ada build Phaser yang dipangkas)
+  },
   server: { host: true }
 });
