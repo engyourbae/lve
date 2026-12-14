@@ -18,7 +18,7 @@ import { Toast } from '../ui/Toast';
 import { applyQaScenario, qaName } from '../qa';
 import { resultCast } from '../ui/npcView';
 import { NPC_LINES } from '../../game/data/npcs';
-import { SfxEngine, sfxForEvent } from '../../game/audio/sfx';
+import { SfxEngine, sfxForEvent, STINGER_MS } from '../../game/audio/sfx';
 import { MusicEngine, type MusicId } from '../../game/audio/music';
 import { icon, starRow, type IconName } from '../ui/icons';
 
@@ -249,7 +249,8 @@ export function playScreen(ctx: AppCtx, run: PlayRun): ScreenInstance {
   session.on('restart', () => { lastSun = -1; lastFrac.clear(); lastThreat = ''; syncHud(); syncThreat(); });
 
   function onSim(e: GameEvent): void {
-    const id = sfxForEvent(e); if (id) sfx.play(id);
+    const id = sfxForEvent(e);
+    if (id && sfx.play(id)) { const d = STINGER_MS[id]; if (d) music.duckFor(d); }
     switch (e.type) {
       case 'resource-changed': case 'wave-completed': syncHud(); break;
       case 'zombie-defeated': if (survival) syncHud(); break;

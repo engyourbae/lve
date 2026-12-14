@@ -55,6 +55,8 @@ export function stagesScreen(ctx: AppCtx): ScreenInstance {
   let firstOpen: HTMLElement | null = null;
   /** Level yang baru terbuka (belum pernah tampil di peta): diberi pita "Baru" dan animasi pop (mati saat reduced motion). */
   const fresh: string[] = [];
+  /** Level berikutnya yang layak dimainkan: yang terbuka pertama kali dan belum selesai (penanda "Lanjut", tanpa mengubah tata letak). */
+  const nextId = LEVELS.find((l) => statusOf(progress, l.id) === 'open')?.id;
   for (const ch of CHAPTERS) {
     const cs = chapterStats(progress, ch.n);
     const grid = h('div', { class: 'stage-grid level-map', 'data-chapter': String(ch.n) });
@@ -71,8 +73,10 @@ export function stagesScreen(ctx: AppCtx): ScreenInstance {
         h('p', { class: `stars stars--${stars}`, role: 'img', 'aria-label': `${stars} dari 3 bintang` }, starRow(stars)));
       const isNew = status === 'open' && !ctx.shell.progress.hasSeen(seenKey.level(lv.id));
       if (isNew) { fresh.push(seenKey.level(lv.id)); art.append(h('span', { class: 'stage-card__new', 'aria-hidden': 'true' }, 'Baru')); }
-      const label = `Level ${lv.id} ${lv.name}, ${st.name}. ${status === 'locked' ? 'Terkunci' : status === 'done' ? `Selesai, ${stars} bintang` : isNew ? 'Terbuka, baru' : 'Terbuka'}`;
-      const card = h('button', { type: 'button', class: `stage-card stage-card--${status}${isNew ? ' is-new' : ''}`, 'data-level': lv.id, 'data-status': status, 'aria-label': label,
+      const isNext = lv.id === nextId;
+      if (isNext && !isNew) art.append(h('span', { class: 'stage-card__next', 'aria-hidden': 'true' }, 'Lanjut'));
+      const label = `Level ${lv.id} ${lv.name}, ${st.name}. ${status === 'locked' ? 'Terkunci' : status === 'done' ? `Selesai, ${stars} bintang` : isNew ? 'Terbuka, baru' : isNext ? 'Terbuka, level berikutnya' : 'Terbuka'}`;
+      const card = h('button', { type: 'button', class: `stage-card stage-card--${status}${isNew ? ' is-new' : ''}${isNext ? ' is-next' : ''}`, 'data-level': lv.id, 'data-status': status, 'aria-label': label,
         ...(status === 'locked' ? { 'aria-disabled': 'true', disabled: true } : {}),
         onClick: (() => { if (status !== 'locked') briefing(lv, () => ctx.pick(lv)); }) as EventListener }, art, body);
       if (status === 'open' && !firstOpen) firstOpen = card;
@@ -82,13 +86,15 @@ export function stagesScreen(ctx: AppCtx): ScreenInstance {
       h('div', { class: 'chapter__head' },
         h('h3', { id: `chapter-${ch.n}-h` }, ch.name),
         h('span', { class: 'badge chapter__stars', 'aria-label': `${cs.stars} dari ${cs.max} bintang di bab ${ch.n}` }, `★ ${cs.stars} / ${cs.max}`),
+        h('div', { class: 'chapter__meter meter', role: 'progressbar', 'aria-label': `Level selesai di bab ${ch.n}`, 'aria-valuemin': '0', 'aria-valuemax': String(cs.total), 'aria-valuenow': String(cs.done), 'aria-valuetext': `${cs.done} dari ${cs.total} level selesai` },
+          h('i', { style: `--v:${(cs.done / cs.total) * 100}%` }), h('span', { class: 'chapter__meter-txt' }, `${cs.done}/${cs.total} selesai`)),
         h('p', { class: 'chapter__blurb' }, ch.blurb)),
       grid));
   }
   const portrait = npcPortrait('wakwe', 'calm'); portrait.alt = ''; portrait.setAttribute('aria-hidden', 'true');
   const say = h('div', { class: 'wakwe-say', 'aria-label': 'Komentar Wak We' }, portrait, h('p', {}, h('b', {}, 'Wak We: '), `“${wakweMapComment(progress.levels)}”`));
   const el = h('section', { class: 'page page--map', 'aria-labelledby': 'stages-h' },
-    h('div', { class: 'page__head' }, back, h('h2', { id: 'stages-h' }, 'Peta Level'), h('span', { class: 'badge' }, `★ ${totalStars(progress)} / ${LEVELS.length * 3}`)),
+    h('div', { class: 'page__head' }, back, h('h2', { id: 'stages-h' }, 'Peta Level'), h('span', { class: 'page__badges' }, h('span', { class: 'badge' }, `★ ${totalStars(progress)} / ${LEVELS.length * 3}`), h('span', { class: 'badge', 'aria-label': `${LEVELS.filter((l) => progress.levels[l.id]).length} dari ${LEVELS.length} level selesai` }, `✓ ${LEVELS.filter((l) => progress.levels[l.id]).length} / ${LEVELS.length}`))),
     say, chapters);
   const mapUrl = sceneDataUrl('belakang', 'map'); if (mapUrl) el.style.setProperty('--map-bg', `url("${mapUrl}")`);
   // Tandai sudah tampil agar animasi hanya berjalan sekali per level.
