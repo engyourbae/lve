@@ -9,6 +9,7 @@ LvE terinspirasi dari genre lane-defense secara umum. Seluruh karakter, gambar, 
 - **Adventure**: 2 bab × 7 level di 6 lingkungan (halaman, belakang, tanah basah, malam, kabut, hujan), 10 tanaman, 12 zombie, bos.
 - **Survival**: gelombang tanpa akhir per lingkungan, rekor tersimpan.
 - **Challenge**: 10 tantangan dengan aturan khusus, terbuka bertahap setelah Bab 1 selesai, bintang 1–3.
+- Campuran suara terukur: docs/AUDIO-MIX.md.
 - Ensiklopedia, pemandu Wak We, musik dan efek suara prosedural (tanpa berkas audio), opsi kurangi gerakan.
 
 ## Menjalankan
