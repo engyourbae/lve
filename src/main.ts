@@ -4,6 +4,7 @@ import './styles/stage07.css';
 import './styles/stage08.css';
 import './styles/stage09.css';
 import './styles/stage09v5.css';
+import './styles/stage10.css';
 import { buildShell, PROGRESS_CHANGED } from './app/shell';
 import { Toast } from './app/ui/Toast';
 import { openDialog } from './app/ui/dialog';
