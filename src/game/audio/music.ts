@@ -33,7 +33,7 @@ export const TRACKS: Readonly<Record<MusicId, TrackDef>> = {
   malam:      { id: 'malam',      bpm: 66,  root: 57, scale: [0, 3, 5, 7, 10], seed: 404, density: 0.34, chords: [0, 3, 4, 3], lead: 'sine',     bass: 'sine',     pad: 'triangle', mix: { lead: 0.8, bass: 0.7, pad: 0.45 } },
   kabut:      { id: 'kabut',      bpm: 58,  root: 52, scale: [0, 2, 3, 7, 9],  seed: 505, density: 0.22, chords: [0, 0, 2, 0], lead: 'sine',     bass: 'sine',     pad: 'sine',     mix: { lead: 0.7, bass: 0.6, pad: 0.55 } },
   hujan:      { id: 'hujan',      bpm: 72,  root: 62, scale: [0, 3, 5, 7, 10], seed: 606, density: 0.5,  chords: [0, 2, 3, 4], lead: 'triangle', bass: 'sine',     pad: 'sine',     mix: { lead: 0.75, bass: 0.65, pad: 0.4 } },
-  boss:       { id: 'boss',       bpm: 132, root: 57, scale: [0, 1, 4, 5, 7, 8], seed: 707, density: 0.78, chords: [0, 0, 1, 0], lead: 'square',   bass: 'sawtooth', pad: 'sawtooth', mix: { lead: 0.45, bass: 0.6, pad: 0.22 } }
+  boss:       { id: 'boss',       bpm: 132, root: 57, scale: [0, 1, 4, 5, 7, 8], seed: 707, density: 0.78, chords: [0, 0, 1, 0], lead: 'square',   bass: 'sawtooth', pad: 'sawtooth', mix: { lead: 0.75, bass: 1.0, pad: 0.37 } }
 };
 
 const midiHz = (m: number): number => 440 * Math.pow(2, (m - 69) / 12);
@@ -71,14 +71,16 @@ export function buildPattern(t: TrackDef): StepNotes[] {
 export const stepSeconds = (t: TrackDef): number => 60 / t.bpm / 2;
 export const loopSeconds = (t: TrackDef): number => stepSeconds(t) * LOOP_STEPS;
 
-/** Penguat bus musik 0..1 dari pengaturan; musik lebih pelan daripada efek. */
+/** Penguat bus musik 0..1 dari pengaturan; musik ±3 dB lebih pelan daripada Stage 07 agar efek tetap terdengar (R6; angka di docs/AUDIO-MIX.md). */
 export function musicGain(master: number, music: number, muted: boolean): number {
   if (muted) return 0;
   const c = (v: number) => Math.min(100, Math.max(0, Number.isFinite(v) ? v : 0)) / 100;
-  return c(master) * c(music) * 0.22;
+  return c(master) * c(music) * 0.155;
 }
 
 export const DUCK = 0.25;
+/** Peredaman singkat (−6 dB) saat fanfare/peringatan gelombang besar agar jelas terdengar. */
+export const STINGER_DUCK = 0.5;
 export const FADE_SECONDS = 1.6;
 const LOOKAHEAD = 0.35;
 
@@ -95,6 +97,8 @@ export class MusicEngine {
   private bus: GainNode | null = null;
   private level = 0;
   private ducked = false;
+  private stinger = false;
+  private stingerTimer: ReturnType<typeof setTimeout> | null = null;
   private voices: Voice[] = [];
   private want: MusicId | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -121,12 +125,20 @@ export class MusicEngine {
     return true;
   }
 
-  private target(): number { return this.level * (this.ducked ? DUCK : 1); }
+  private target(): number { return this.level * Math.min(this.ducked ? DUCK : 1, this.stinger ? STINGER_DUCK : 1); }
   private applyBus(): void { if (this.bus && this.ctx) this.bus.gain.setTargetAtTime(this.target(), this.ctx.currentTime, 0.12); }
 
   setLevels(master: number, music: number, muted: boolean): void { this.level = musicGain(master, music, muted); this.applyBus(); }
   /** Jeda → musik mengecil (bukan berhenti). */
   setPaused(paused: boolean): void { this.ducked = paused; this.applyBus(); }
+  /** Redam musik sebentar (ms) lalu naik lagi; dipanggil saat fanfare/peringatan. Pemanggilan berulang memperpanjang, tidak menumpuk. */
+  duckFor(ms: number): void {
+    if (this.disposed) return;
+    this.stinger = true; this.applyBus();
+    if (this.stingerTimer) clearTimeout(this.stingerTimer);
+    this.stingerTimer = setTimeout(() => { this.stinger = false; this.stingerTimer = null; this.applyBus(); }, Math.max(0, ms));
+  }
+  get isStingerDucked(): boolean { return this.stinger; }
   /** Tab tersembunyi → suspend; kembali → lanjut. */
   setHidden(hidden: boolean): void {
     if (!this.ctx) return;
@@ -196,6 +208,7 @@ export class MusicEngine {
 
   dispose(): void {
     this.disposed = true;
+    if (this.stingerTimer) { clearTimeout(this.stingerTimer); this.stingerTimer = null; }
     if (this.timer) { this.timers.clear(this.timer); this.timer = null; }
     const c = this.ctx; this.ctx = null; this.bus = null; this.voices = [];
     if (c) void c.close().catch(() => undefined);

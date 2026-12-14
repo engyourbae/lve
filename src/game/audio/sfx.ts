@@ -29,6 +29,18 @@ export const SFX_DEFS: Readonly<Record<SfxId, readonly Tone[]>> = {
   stage_lose: [{ type: 'triangle', f0: 392, f1: 392, at: 0, dur: 0.25, vol: 0.4 }, { type: 'triangle', f0: 330, f1: 330, at: 0.22, dur: 0.25, vol: 0.4 }, { type: 'triangle', f0: 262, f1: 196, at: 0.44, dur: 0.7, vol: 0.45 }]
 };
 
+/**
+ * R6 — penyetelan kenyaringan (dB) per efek, diukur dengan Web Audio nyata (`tools/audio-mix-r6.mjs`, OfflineAudioContext, master 80 · efek 80).
+ * Sasaran: RMS selama bunyi ≈ −33 dBFS untuk efek sesekali, ≈ −34…−36 dBFS untuk efek yang sering berulang (tembakan, kena, zombie kalah).
+ * Sebelum penyetelan selisih terkeras–terpelan 7,9 dB (tembakan −38,7 · kena −40,2 vs menang −32,9); sesudahnya ≤ 3 dB. Nilai tercatat di docs/AUDIO-MIX.md.
+ */
+export const SFX_TRIM_DB: Readonly<Record<SfxId, number>> = {
+  plant_place: -0.7, sun_collect: -1, plant_attack: 3.7, projectile_hit: 4.2, zombie_defeat: 4.4, wave_warning: 1.8, guard_launch: 3.4, stage_win: 0, stage_lose: 0
+};
+/** Efek yang meredam musik sebentar (ms) agar jelas terdengar: peringatan gelombang besar dan fanfare akhir. */
+export const STINGER_MS: Readonly<Partial<Record<SfxId, number>>> = { wave_warning: 1700, stage_win: 1300, stage_lose: 1300 };
+export const sfxTrim = (id: SfxId): number => Math.pow(10, SFX_TRIM_DB[id] / 20);
+
 /** Jeda minimum antar pemutaran id yang sama (ms) agar tidak berisik saat banyak tembakan. */
 export const SFX_MIN_GAP_MS: Readonly<Record<SfxId, number>> = { plant_place: 60, sun_collect: 40, plant_attack: 90, projectile_hit: 60, zombie_defeat: 80, wave_warning: 1500, guard_launch: 500, stage_win: 2000, stage_lose: 2000 };
 export const MAX_VOICES = 10;
@@ -53,6 +65,13 @@ export function sfxGain(master: number, sfx: number, muted: boolean): number {
   if (muted) return 0;
   const c = (v: number) => Math.min(100, Math.max(0, Number.isFinite(v) ? v : 0)) / 100;
   return c(master) * c(sfx) * 0.6;
+}
+
+/** Kurva tanh untuk pembatas lembut; murni dan deterministik (diuji). */
+export function softClipCurve(n = 1025): Float32Array<ArrayBuffer> {
+  const c = new Float32Array(n);
+  for (let i = 0; i < n; i++) c[i] = Math.tanh((i / (n - 1)) * 2 - 1);
+  return c;
 }
 
 type Ctor = new () => AudioContext;
@@ -83,7 +102,12 @@ export class SfxEngine {
     if (!this.ctx) {
       try {
         this.ctx = new this.ctor();
-        this.master = this.ctx.createGain(); this.master.gain.value = this.gain; this.master.connect(this.ctx.destination);
+        this.master = this.ctx.createGain(); this.master.gain.value = this.gain;
+        // Pembatas lembut tanh: hampir linear di level normal (puncak ≈ −13 dBFS), tidak pernah klip saat banyak suara serentak / volume 100.
+        // (DynamicsCompressor sengaja tidak dipakai: dukungan makeup-gain-nya mengubah kenyaringan efek pendek secara tak terduga — terukur di R6.)
+        const ws = typeof this.ctx.createWaveShaper === 'function' ? this.ctx.createWaveShaper() : null;
+        if (ws) { ws.curve = softClipCurve(); this.master.connect(ws); ws.connect(this.ctx.destination); }
+        else this.master.connect(this.ctx.destination);
       } catch { this.ctx = null; return false; }
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => undefined);
@@ -107,11 +131,11 @@ export class SfxEngine {
     if (now - (this.last.get(id) ?? -1e9) < SFX_MIN_GAP_MS[id]) return false;
     if (this.voices >= MAX_VOICES) return false;
     this.last.set(id, now);
-    const ctx = this.ctx, t0 = ctx.currentTime;
+    const ctx = this.ctx, t0 = ctx.currentTime, trim = sfxTrim(id);
     for (const tn of SFX_DEFS[id]) {
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, t0 + tn.at);
-      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, tn.vol), t0 + tn.at + 0.008);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, tn.vol * trim), t0 + tn.at + 0.008);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + tn.at + tn.dur);
       let src: AudioScheduledSourceNode;
       if (tn.type === 'noise') {
