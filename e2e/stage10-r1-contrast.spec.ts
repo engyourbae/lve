@@ -40,6 +40,8 @@ async function contrast(page: Page, screen: string, scope = 'body', waitNotice =
       // terpotong oleh leluhur overflow? pakai irisan
       for (let a: Element | null = el.parentElement; a && a !== document.body; a = a.parentElement) { const s = getComputedStyle(a); if (s.overflow !== 'visible' || s.overflowX !== 'visible' || s.overflowY !== 'visible') { const b = a.getBoundingClientRect(); x0 = Math.max(x0, b.left); y0 = Math.max(y0, b.top); x1 = Math.min(x1, b.right); y1 = Math.min(y1, b.bottom); } }
       if (x1 - x0 < 3 || y1 - y0 < 3) continue;
+      // R6: teks yang tertutup elemen lain (mis. di bawah toolbar yang menempel saat digulir) tidak terlihat, jadi bukan bahan ukur
+      { const top = document.elementFromPoint((x0 + x1) / 2, (y0 + y1) / 2); if (top && !el.contains(top) && !top.contains(el)) continue; }
       let op = 1; for (let a: Element | null = el; a; a = a.parentElement) op *= parseFloat(getComputedStyle(a).opacity || '1');
       out.push({ sel: `${el.tagName.toLowerCase()}${el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : ''}`, text: (n.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 40), color: cs.color, op, size: parseFloat(cs.fontSize), bold: parseInt(cs.fontWeight, 10) >= 700, x: x0, y: y0, w: x1 - x0, h: y1 - y0, disabled: !!el.closest('button:disabled,input:disabled,[aria-disabled="true"]') && !!el.closest('button:disabled,input:disabled') });
     }
