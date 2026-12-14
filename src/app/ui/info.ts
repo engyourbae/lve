@@ -6,8 +6,8 @@ import { h } from './dom';
 export const LICENSES: readonly (readonly [string, string])[] = [
   ['Gambar karakter, zombie, latar, efek, ikon HUD', 'Orisinal (engyourbae), digambar dari kode'],
   ['Efek suara dan musik', 'Orisinal (engyourbae), dibangkitkan dari kode; tanpa berkas audio'],
-  ['Logo engyourbae dan ikon aplikasi', 'Diberikan pemilik proyek; hanya untuk branding LvE'],
-  ['Gambar pratinjau tautan', 'Orisinal (engyourbae), dipotret dari layar judul yang digambar kode'],
+  ['Logo engyourbae, ikon aplikasi, dan ilustrasi sampul', 'Diberikan pemilik proyek; hanya untuk branding LvE'],
+  ['Gambar pratinjau tautan', 'Disusun dari ilustrasi sampul pemilik (skala seragam, tanpa peregangan)'],
   ['Phaser 4.2.1', 'Lisensi MIT'],
   ['Workbox (window, core, precaching, routing) 7.4.1', 'Lisensi MIT'],
   ['Huruf', 'Huruf sistem perangkat; tidak ada font web']
