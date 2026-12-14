@@ -54,6 +54,7 @@ export function titleScreen(ctx: AppCtx): ScreenInstance {
     h('div', { class: 'cloud cloud--1' }), h('div', { class: 'cloud cloud--2' }), cast);
 
   paintEnvArt(art, 'halaman', 'title');
+  const sceneBg = art.style.backgroundImage;   // dipakai lagi (diburamkan) di belakang panel kaca
   const panel = h('div', { class: 'title__panel' },
     h('div', { class: 'title__logo' }, h('h1', { class: 'title__wordmark', 'aria-label': `${APP_INFO.shortName}: ${APP_INFO.tagline}` }, titleLogo())),
     menu,
@@ -61,5 +62,7 @@ export function titleScreen(ctx: AppCtx): ScreenInstance {
       h('span', { class: 'brand-plate' }, img(asset('branding/engyourbae-logo-original.png'), APP_INFO.developer)),
       h('span', {}, APP_INFO.copyright)));
 
-  return { el: h('section', { class: 'title', 'aria-label': 'Layar judul' }, art, panel), focus: () => first.focus() };
+  const root = h('section', { class: 'title', 'aria-label': 'Layar judul' }, art, panel);
+  if (sceneBg) root.style.setProperty('--scene', sceneBg);
+  return { el: root, focus: () => first.focus() };
 }
