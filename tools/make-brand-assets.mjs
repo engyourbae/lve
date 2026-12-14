@@ -1,75 +1,60 @@
 /**
- * Membuat ikon (dari logo engyourbae) dan gambar pratinjau 1200x630 (dari layar judul game).
- * Logo hanya dipangkas tepi kosongnya dan diskalakan seragam (tanpa peregangan); berkas asli tidak disentuh.
- * Pakai: npm run build && LVE_CHROME_EXE=<chrome> node tools/make-brand-assets.mjs && npm run build
+ * Membuat ikon aplikasi, favicon, gambar pratinjau 1200x630 dan ilustrasi Kredit dari gambar ikon pemilik
+ * (tools/assets/lve-icon-source.png, 1254x1254, persegi). Semua diskalakan seragam (tanpa peregangan).
+ * Logo engyourbae (public/branding/engyourbae-logo-original.png) TIDAK disentuh.
+ * Pakai: LVE_CHROME_EXE=<chrome> node tools/make-brand-assets.mjs && npm run build
  */
 import { chromium } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { preview } from 'vite';
 
 const exe = process.env.LVE_CHROME_EXE;
 const browser = await chromium.launch(exe ? { executablePath: exe, args: ['--no-sandbox'] } : {});
 const page = await browser.newPage();
-const logo = `data:image/png;base64,${readFileSync('public/branding/engyourbae-logo-original.png', 'base64')}`;
+const src = `data:image/png;base64,${readFileSync('tools/assets/lve-icon-source.png', 'base64')}`;
 
-const out = await page.evaluate(async (src) => {
-  const img = new Image(); img.src = src; await img.decode();
-  const S = img.width;
-  const sc = Object.assign(document.createElement('canvas'), { width: S, height: S }).getContext('2d');
-  sc.drawImage(img, 0, 0);
-  const d = sc.getImageData(0, 0, S, S).data;
-  const ink = (limitY) => {
-    const p = [];
-    for (let y = 0; y < limitY; y++) for (let x = 0; x < S; x++) if (d[(y * S + x) * 4] < 160) p.push([x, y]);
-    const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]);
-    const box = [xs.reduce((a, b) => Math.min(a, b)), ys.reduce((a, b) => Math.min(a, b)), xs.reduce((a, b) => Math.max(a, b)), ys.reduce((a, b) => Math.max(a, b))];
-    const cx = (box[0] + box[2]) / 2, cy = (box[1] + box[3]) / 2;
-    return { box, cx, cy, w: box[2] - box[0] + 1, h: box[3] - box[1] + 1, r: p.reduce((m, q) => Math.max(m, Math.hypot(q[0] - cx, q[1] - cy)), 0) };
+const out = await page.evaluate(async (url) => {
+  const img = new Image(); img.src = url; await img.decode();
+  const S = img.width; if (img.width !== img.height) throw new Error('sumber harus persegi');
+  const cv = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const hq = (c) => { const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; return g; };
+  const png = (c) => c.toDataURL('image/png');
+  const plain = (size) => { const c = cv(size, size), g = hq(c); g.drawImage(img, 0, 0, size, size); return png(c); };
+  const BG = '#0b1020';
+  /** Gambar persegi `k` di (x,y) dengan tepi memudar ke warna latar, supaya menyatu tanpa sambungan. */
+  const feathered = (g, x, y, k, edges, fade) => {
+    g.drawImage(img, x, y, k, k);
+    const f = k * fade, solid = 'rgba(11,16,32,1)', clear = 'rgba(11,16,32,0)';
+    const side = (x0, y0, x1, y1, rx, ry, rw, rh) => { const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, solid); gr.addColorStop(1, clear); g.fillStyle = gr; g.fillRect(rx, ry, rw, rh); };
+    if (edges.includes('t')) side(0, y, 0, y + f, x, y, k, f);
+    if (edges.includes('b')) side(0, y + k, 0, y + k - f, x, y + k - f, k, f);
+    if (edges.includes('l')) side(x, 0, x + f, 0, x, y, f, k);
+    if (edges.includes('r')) side(x + k, 0, x + k - f, 0, x + k - f, y, f, k);
   };
-  const full = ink(S);
-  // Emblem "e" saja (di atas tulisan) untuk favicon: tulisan nama tidak terbaca pada 16-32px.
-  const emblem = ink(Math.round(S * 0.635));
-  const draw = (size, m, scale) => {
-    const c = Object.assign(document.createElement('canvas'), { width: size, height: size });
-    const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
-    g.fillStyle = `rgb(${d[0]},${d[1]},${d[2]})`; g.fillRect(0, 0, size, size);
-    g.drawImage(img, size / 2 - m.cx * scale, size / 2 - m.cy * scale, S * scale, S * scale);
-    return c.toDataURL('image/png');
+  // Maskable: zona aman = lingkaran 40% → seni diskalakan 0,76, tepi memudar ke latar gelap yang sama dengan tepi gambar.
+  const maskable = (size) => {
+    const c = cv(size, size), g = hq(c); g.fillStyle = BG; g.fillRect(0, 0, size, size);
+    const k = size * 0.76; feathered(g, (size - k) / 2, (size - k) / 2, k, 'tblr', 0.07); return png(c);
   };
-  const fit = (size, m, frac) => draw(size, m, (size * frac) / Math.max(m.w, m.h));
-  // Catatan: emblem digambar dengan memotong bagian bawah (tulisan) lewat bidang penutup.
-  const fav = (size) => {
-    const c = Object.assign(document.createElement('canvas'), { width: size, height: size });
-    const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
-    g.fillStyle = `rgb(${d[0]},${d[1]},${d[2]})`; g.fillRect(0, 0, size, size);
-    const k = (size * 0.94) / Math.max(emblem.w, emblem.h);
-    g.drawImage(img, emblem.box[0], emblem.box[1], emblem.w, emblem.h, (size - emblem.w * k) / 2, (size - emblem.h * k) / 2, emblem.w * k, emblem.h * k);
-    return c.toDataURL('image/png');
+  // Favicon: kepala Luti'o saja (gambar penuh tidak terbaca pada 16–32 px).
+  const head = { x: 290, y: 215, s: 495 };
+  const fav = (size) => { const c = cv(size, size), g = hq(c); g.drawImage(img, head.x, head.y, head.s, head.s, 0, 0, size, size); return png(c); };
+  // Pratinjau 1200×630: latar gelap polos + seni persegi di tengah dengan tepi kiri-kanan memudar.
+  const og = () => {
+    const c = cv(1200, 630), g = hq(c); g.fillStyle = BG; g.fillRect(0, 0, 1200, 630);
+    const rg = g.createRadialGradient(600, 300, 60, 600, 300, 700); rg.addColorStop(0, 'rgba(60,78,48,.35)'); rg.addColorStop(1, 'rgba(11,16,32,0)'); g.fillStyle = rg; g.fillRect(0, 0, 1200, 630);
+    feathered(g, 285, 0, 630, 'lr', 0.1);
+    return png(c);
   };
+  const art = () => { const c = cv(960, 960), g = hq(c); g.drawImage(img, 0, 0, 960, 960); return c.toDataURL('image/webp', 0.86); };
   return {
-    'icons/icon-192.png': fit(192, full, 0.86),
-    'icons/icon-512.png': fit(512, full, 0.86),
-    'icons/apple-touch-icon.png': fit(180, full, 0.82),
-    // Zona aman maskable = lingkaran berjari-jari 40%: seluruh tinta logo ada di dalamnya.
-    'icons/maskable-512.png': draw(512, full, (512 * 0.39) / full.r),
-    'icons/favicon-32.png': fav(32),
-    favicon96: fav(96)
+    'icons/icon-192.png': plain(192), 'icons/icon-512.png': plain(512), 'icons/apple-touch-icon.png': plain(180),
+    'icons/maskable-512.png': maskable(512), 'icons/favicon-32.png': fav(32), favicon96: fav(96),
+    'branding/og-preview.png': og(), 'branding/lve-art.webp': art(), size: S
   };
-}, logo);
+}, src);
 
-const { favicon96, ...pngs } = out;
-for (const [f, url] of Object.entries(pngs)) writeFileSync(`public/${f}`, Buffer.from(url.split(',')[1], 'base64'));
+const { favicon96, size, ...files } = out;
+for (const [f, url] of Object.entries(files)) writeFileSync(`public/${f}`, Buffer.from(url.split(',')[1], 'base64'));
 writeFileSync('public/favicon.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><clipPath id="r"><rect width="96" height="96" rx="20"/></clipPath><image width="96" height="96" clip-path="url(#r)" href="${favicon96}"/></svg>\n`);
-
-const server = await preview({ preview: { port: 4188 } });
-const og = await browser.newPage({ viewport: { width: 1200, height: 630 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
-await og.goto('http://localhost:4188/lve/');
-await og.locator('.title').waitFor();
-await og.addStyleTag({ content: `
-  body > :not(#app), #settings-trigger, .app-notice, .title__panel nav, .title__panel > :not(.title__logo):not(.title__foot), .title__foot span:not(.brand-plate), footer, header { display: none !important; }
-  .title { position: fixed !important; inset: 0; width: 1200px; height: 630px; z-index: 99; }
-  .title__panel { justify-content: center !important; align-items: center !important; gap: 70px; background: #15223c !important; padding: 0 !important; }
-  .title__logo { transform: scale(1.12); width: 400px; } .title__foot { justify-content: center !important; width: 100%; } .brand-plate { transform: scale(2); }` });
-await og.screenshot({ path: 'public/branding/og-preview.png' });
-await server.close();
 await browser.close();
+console.log('selesai; sumber', size, 'px; berkas:', Object.keys(files).join(', '));
