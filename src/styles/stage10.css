@@ -1,0 +1,48 @@
+/* Stage 10 R6 — ensiklopedia (saring/urut), peta level (progres bab, penanda Lanjut), transisi layar. Hanya CSS; tanpa perubahan sim. */
+
+/* ===== Transisi layar: fade + geser singkat; mati total saat reduced motion (aturan global ui.css) ===== */
+.screen-enter{animation:screenEnter .22s var(--ease,ease-out) both}
+@keyframes screenEnter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* ===== Ensiklopedia ===== */
+.dialog--ency{width:min(100%,46rem)}
+.ency{display:grid;gap:var(--sp-2);position:relative}
+.ency__bar{display:flex;flex-wrap:wrap;gap:var(--sp-1) var(--sp-4);align-items:center;padding:var(--sp-1) 0 var(--sp-2);background:var(--c-paper);border-bottom:2px solid var(--c-wood-1)}
+.ency__group{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1)}
+.ency__group[hidden]{display:none}
+.ency__glabel{font-size:var(--fs-xs);font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--c-paper-dim);margin-right:2px}
+.btn--chip{min-height:44px;padding:0 var(--sp-3);font-size:var(--fs-sm);border-radius:var(--radius-pill)}
+.ency__content{display:grid;gap:var(--sp-3)}
+.ency__list{display:grid;gap:var(--sp-2);grid-template-columns:1fr}
+.ency__row{background:var(--c-paper-2);border:2px solid var(--c-wood-1);align-items:center}
+.ency__row img{width:60px;height:60px}
+.ency__txt{min-width:0}
+.ency__txt b{margin-right:var(--sp-2)}
+.ency__tag{display:inline-block;padding:0 8px;border-radius:var(--radius-pill);background:var(--c-paper-3);border:1px solid var(--c-wood-1);font-size:var(--fs-xs);font-weight:800;color:var(--c-paper-ink);vertical-align:middle}
+.ency__txt p{overflow-wrap:anywhere}
+.ency__env{padding:var(--sp-2);border-radius:var(--radius);background:var(--c-paper-2);border:2px solid var(--c-wood-1)}
+.ency__locks{display:inline-flex;gap:3px;flex-wrap:wrap}
+.ency__locks i{display:grid;place-items:center;width:22px;height:22px;border-radius:6px;background:var(--c-paper-3);border:1px solid var(--c-wood-1);opacity:.8}
+.ency__locks .ico{width:14px;height:14px}
+@media (min-width:640px){.ency__list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (orientation:landscape) and (max-height:520px){
+  .ency__bar{position:sticky;top:-12px;z-index:2;margin-top:-4px;padding-bottom:var(--sp-1)}
+  .ency{gap:var(--sp-1)}
+  .ency__sec h3{font-size:1rem}
+  .ency__row{padding:6px var(--sp-2)}
+  .ency__row img{width:44px;height:44px}
+  .ency__glabel{display:none}
+}
+
+/* ===== Peta level: progres bab + penanda Lanjut (absolut → tidak menggeser tata letak) ===== */
+.chapter__meter{position:relative;flex:1 1 120px;min-width:96px;max-width:240px;height:18px;border-radius:99px;background:var(--c-bg-deep);border:2px solid var(--c-wood-ink);overflow:hidden}
+.chapter__meter>i{display:block;height:100%;width:var(--v,0%);background:linear-gradient(180deg,#b7ff8a,#4fc043)}
+.chapter__meter-txt{position:absolute;inset:0;display:grid;place-items:center;font-size:.7rem;font-weight:900;color:#fff;text-shadow:0 1px 0 #000,0 0 3px #000}
+.stage-card__art{position:relative}
+.stage-card__next{position:absolute;left:6px;bottom:6px;z-index:2;padding:0 8px;border-radius:var(--radius-pill);background:#fff7e0;border:2px solid var(--c-wood-ink);color:var(--c-paper-ink);font-size:.7rem;font-weight:900;line-height:1.5}
+.stage-card.is-next{box-shadow:0 0 0 3px #ffd24a,0 4px 0 var(--c-wood-ink),0 8px 14px rgba(0,0,0,.35)}
+@media (orientation:landscape) and (max-height:520px){
+  .chapter__meter{flex:0 0 auto;width:100%;max-width:none;min-width:0;height:16px}
+  .stage-card__next{left:4px;bottom:4px;padding:0 6px}
+}
+.page__badges{display:inline-flex;gap:var(--sp-2);margin-left:auto}
