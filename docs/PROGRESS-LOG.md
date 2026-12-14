@@ -614,3 +614,13 @@ Selisih visual tanpa MSAA (adegan statis ?qa=plants): dpr 1 → 0,013% piksel >8
 
 **Belum diuji**: HP nyata (didengarkan lewat speaker/earphone, sentuhan); Safari/iOS; seluruh suite tidak dijalankan sekali jalan sesudah perubahan terakhir (lihat catatan shard).
 **Keterbatasan**: `public/audio/manifest.json` hanya daftar kunci; pemuat berkas audio belum ada (README menyebut penggantian audio lewat manifest — perbaiki di R7). Ducking tidak per dialog. Toast "Siap dimainkan tanpa internet" menutup bagian bawah dialog 4 detik pertama.
+
+## Stage 10 — Pembaruan setelah R6: ikon aplikasi, Kredit, menu kaca
+**Perubahan (atas permintaan pemilik)**
+- Ikon aplikasi (192/512/maskable/apple-touch/favicon) dan gambar pratinjau 1200×630 kini diturunkan dari ilustrasi "Luti'o vs Everybody" kiriman pemilik (`tools/make-brand-assets.mjs`, sumber di `tools/assets/`). Skala seragam; maskable 76% di tengah dengan tepi memudar; favicon = potongan kepala Luti'o. Logo engyourbae asli tidak disentuh (hash dijaga `tests/project.test.ts`).
+- Layar Kredit ditulis ulang: hero dengan ilustrasi sampul, angka isi game dari data (level/tanaman/zombie/lingkungan), kartu pengembang, penghuni kebun (Luti'o, Wak We, Nia, Belang), teknologi, sumber dan lisensi, penutup. Gaya kaca. Ilustrasi diprecache (offline).
+- Panel menu judul: kaca cair (blur + kilap + tepi terang) di atas pemandangan yang diburamkan; tombol kayu/kertas tetap (retro × modern). Cadangan bila `backdrop-filter` tidak ada, dan untuk `prefers-reduced-transparency`.
+- Teks lisensi diperbarui (ikon dan ilustrasi sampul dari pemilik). `e2e/stage10-r4.spec.ts`: uji zona aman maskable disesuaikan dengan gambar gelap (isi terang ≤ radius 40%). Pemeriksa kontras R1 melewati teks yang tertutup.
+**Terverifikasi**: `tsc -b` bersih; `npm test` 449 lulus (39 berkas); e2e baru `stage10-brand.spec.ts` 11/11; ulang lulus: R4 3/3, R3, R1 keyboard/kontras/kontrol (18/18), R2 layar + R6 (31/31), smoke/screenshots/stage08/R5 (28/28), stage09v4/v5. Screenshot: `docs/qa-screenshots/stage10-brand-*.png`. Chromium 158 (@sparticuz/chromium).
+**Belum diuji**: tampilan kaca di HP nyata (blur berat di perangkat lemah), pemasangan ulang PWA agar ikon baru muncul (hapus PWA lama lalu pasang lagi / cache ikon peramban), shard e2e lain yang tidak menyentuh judul/Kredit tidak dijalankan ulang.
+**Keterbatasan**: ikon baru berisi tulisan yang kecil pada ukuran favicon (karena itu favicon hanya kepala Luti'o). Asal-usul gambar ikon dicatat pemilik (lihat ASSET-REGISTER).

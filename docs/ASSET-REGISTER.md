@@ -3,9 +3,10 @@
 | Asset | Path | Source / owner | License | Status |
 |---|---|---|---|---|
 | engyourbae logo original | `public/branding/engyourbae-logo-original.png` | Supplied by project owner | Owner-supplied; use only for LvE branding | Included |
-| PWA icons (192/512/maskable/apple-touch) | `public/icons/` | Logo pemilik dipangkas tepi kosong + skala seragam (tanpa peregangan) di atas putih latar logo; `tools/make-brand-assets.mjs` | Same as logo | Included |
-| Favicon | `public/favicon.svg`, `public/icons/favicon-32.png` | Potongan emblem "e" dari logo pemilik (tulisan nama dibuang agar terbaca kecil), skala seragam | Same as logo | Included |
-| Gambar pratinjau tautan 1200×630 | `public/branding/og-preview.png` | Potret layar judul (seni dari kode) + logo pemilik; `tools/make-brand-assets.mjs` | Original + logo pemilik | Included |
+| Ilustrasi ikon/sampul "Luti'o vs Everybody" (sumber 1254×1254) | `tools/assets/lve-icon-source.png` (tidak dikirim ke pemain), turunan `public/branding/lve-art.webp` | Diberikan pemilik proyek (Stage 10, setelah R6). **Asal pembuatan dan lisensi dicatat pemilik** — jika gambar ini berasal dari Asset Pack, aturan C (jangan taruh di public/) berlaku | Owner-supplied; hanya untuk branding LvE | Included (turunan webp 960px) |
+| PWA icons (192/512/maskable/apple-touch) | `public/icons/` | Diturunkan dari ilustrasi di atas: skala seragam tanpa peregangan; maskable = 76% di tengah, tepi memudar ke latar gelap yang sama; `tools/make-brand-assets.mjs` | Same as ilustrasi | Included |
+| Favicon | `public/favicon.svg`, `public/icons/favicon-32.png` | Potongan persegi kepala Luti'o dari ilustrasi pemilik (gambar penuh tidak terbaca pada 16–32 px) | Same as ilustrasi | Included |
+| Gambar pratinjau tautan 1200×630 | `public/branding/og-preview.png` | Ilustrasi pemilik di tengah latar gelap polos, tepi memudar; `tools/make-brand-assets.mjs` | Same as ilustrasi | Included |
 | Plant sprites (10 × 5 ekspresi) | `src/game/art/drawPlants.ts`, toolkit di `src/game/art/primitives.ts` (`cel`, `faceV2`) | Original procedural Canvas2D; Stage 09-V2: cel-shading (bayangan tegas, cahaya kiri-atas, rim light, garis tepi tebal), desain ulang 10 tanaman | Original (engyourbae) | Code-drawn; PNG override supported |
 | Zombie sprites (12 × ekspresi/tahap armor) | `src/game/art/drawZombies.ts`, wajah `zface` di `src/game/art/primitives.ts` | Original procedural Canvas2D; Stage 09-V3: cel-shading (sama dengan tanaman V2), desain ulang 12 zombie, ekspresi eat/hurt/dead. Acuan gaya hanya uraian prompt; asset pack TIDAK dipakai/dikirim | Original (engyourbae) | Code-drawn; PNG override supported |
 | Battlefield (lawn, porch, fence, path, sky) | `src/game/art/background.ts` | Original procedural; Stage 05C rewrite, rendered at devicePixelRatio | Original | Code-drawn |
@@ -107,7 +108,7 @@ Alat build/uji yang **tidak** terkirim ke pemain: Vite, TypeScript, Vitest, jsdo
 | Audio | Semua prosedural (Web Audio); tidak ada berkas audio |
 | Font | Tidak ada font web. UI memakai tumpukan font sistem (`--font-ui`); nama "Inter" hanya preferensi bila terpasang di perangkat |
 | Ikon HUD (sekop, matahari, buku, suara) | SVG inline orisinal di CSS |
-| Logo engyourbae | Diberikan pemilik; hanya dipakai untuk branding LvE. Ikon PWA/favicon diturunkan tanpa peregangan di atas putih latar logo (Stage 10 R4) |
+| Logo engyourbae | Diberikan pemilik; hanya dipakai untuk branding LvE. Logo asli tidak diubah; tampil di footer, menu judul, dan Kredit. Ikon PWA/favicon sejak setelah R6 diturunkan dari ilustrasi "Luti'o vs Everybody" milik pemilik |
 
 ### Yang BELUM bisa dipastikan oleh audit ini
 - Kepemilikan/hak atas logo engyourbae dicatat sebagai "diberikan pemilik"; audit tidak bisa memverifikasi bukti hak cipta di luar pernyataan itu.
