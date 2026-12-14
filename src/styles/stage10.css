@@ -46,3 +46,57 @@
   .stage-card__next{left:4px;bottom:4px;padding:0 6px}
 }
 .page__badges{display:inline-flex;gap:var(--sp-2);margin-left:auto}
+
+/* ===== Menu judul: kaca cair (liquid glass) di atas pemandangan — retro (tombol kayu/kertas) × modern (kaca buram) ===== */
+.title::before{content:'';position:absolute;inset:-12px;background:var(--scene,none) center bottom/cover no-repeat;filter:blur(5px) saturate(1.2) brightness(.92)}
+.title__art{z-index:1;-webkit-mask-image:linear-gradient(90deg,#000 80%,transparent 100%);mask-image:linear-gradient(90deg,#000 80%,transparent 100%)}
+.title__art.has-scene::after{display:none}
+.title__panel{position:relative;z-index:2;isolation:isolate;margin:10px 12px 10px 0;border-radius:26px;
+  background:linear-gradient(135deg,rgba(255,255,255,.26) 0%,rgba(255,255,255,.08) 45%,rgba(255,255,255,.14) 100%),rgba(10,22,46,.34);
+  -webkit-backdrop-filter:blur(20px) saturate(1.7);backdrop-filter:blur(20px) saturate(1.7);
+  border:1.5px solid rgba(255,255,255,.55);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.8),inset 0 -22px 36px rgba(255,255,255,.07),inset 0 0 0 1px rgba(255,255,255,.12),0 22px 48px rgba(5,10,28,.5)}
+.title__panel::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(120% 55% at 12% 0,rgba(255,255,255,.42),rgba(255,255,255,0) 62%),radial-gradient(70% 40% at 100% 100%,rgba(140,220,255,.18),rgba(140,220,255,0) 70%)}
+.title__foot{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.7)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.title__panel{background:rgba(14,26,52,.88)}}
+@media (prefers-reduced-transparency:reduce){.title__panel{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(14,26,52,.94)}}
+@media (max-width:767px){.title__panel{margin:0 10px 10px}.title__art{-webkit-mask-image:linear-gradient(180deg,#000 82%,transparent 100%);mask-image:linear-gradient(180deg,#000 82%,transparent 100%)}}
+@media (max-width:767px) and (max-height:520px){.title__panel{margin:8px 10px 8px 0}.title__art{-webkit-mask-image:linear-gradient(90deg,#000 80%,transparent 100%);mask-image:linear-gradient(90deg,#000 80%,transparent 100%)}}
+
+/* ===== Kredit: kartu kaca di atas ilustrasi sampul yang diburamkan ===== */
+.page--credits{background:linear-gradient(180deg,rgba(8,14,30,.8),rgba(8,14,30,.95)),var(--cr-art) center/cover,#0b1226}
+.credits.cr{max-width:60rem;width:100%;margin:0 auto;gap:var(--sp-3)}
+.cr-card,.cr-hero,.cr-stats li,.cr-thanks{background:linear-gradient(135deg,rgba(255,255,255,.16),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.3);border-radius:20px;
+  -webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 10px 28px rgba(0,0,0,.32)}
+.cr-card{padding:var(--sp-3) var(--sp-4);display:grid;gap:var(--sp-2)}
+.cr-card h3{margin:0;font-size:var(--fs-sm);text-transform:uppercase;letter-spacing:.08em;color:var(--c-sun)}
+.cr-card p{margin:0}
+.cr-hero{display:grid;grid-template-columns:minmax(110px,220px) 1fr;gap:var(--sp-4);padding:var(--sp-3);align-items:center}
+.cr-hero__art{width:100%;aspect-ratio:1;object-fit:cover;border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.5),0 0 0 2px rgba(255,255,255,.35)}
+.cr-hero__txt{display:grid;gap:var(--sp-2);min-width:0}
+.cr-hero__title{margin:0;font-size:var(--fs-xl);line-height:1.1}
+.cr-hero__sub{margin:0;color:var(--c-text-dim)}
+.cr-badges,.cr-chips{list-style:none;display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0}
+.cr-badges li,.cr-chips li{padding:3px 12px;border-radius:var(--radius-pill);background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.32);font-size:var(--fs-sm);font-weight:700}
+.cr-stats{list-style:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--sp-2);margin:0;padding:0}
+.cr-stats li{display:grid;place-items:center;padding:var(--sp-2) 4px;border-radius:16px}
+.cr-stats b{font-size:var(--fs-xl);line-height:1.1;color:var(--c-sun)}
+.cr-stats span{font-size:var(--fs-sm)}
+.cr-who-list{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--sp-2);margin:0;padding:0}
+.cr-who{display:flex;gap:var(--sp-3);align-items:center;padding:var(--sp-2);border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14)}
+.cr-who img{flex:none;width:56px;height:56px;object-fit:contain}
+.cr-who b,.cr-who small{display:block}
+.cr-who small{color:var(--c-text-dim)}
+.cr-who p{margin:2px 0 0;font-size:var(--fs-sm)}
+.cr-dev{display:flex;gap:var(--sp-3);align-items:center}
+.cr-dev b{display:block;font-size:var(--fs-lg)}
+.credits .cr-dev .brand-plate img{width:72px;height:72px}
+.cr-thanks{display:grid;gap:4px;justify-items:center;text-align:center;padding:var(--sp-4)}
+.cr-thanks p{margin:0}
+.cr-thanks__ico .ico{width:32px;height:32px}
+.cr-small{font-size:var(--fs-sm);color:var(--c-text-dim)}
+.cr-copy{font-weight:800}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.cr-card,.cr-hero,.cr-stats li,.cr-thanks{background:rgba(20,32,62,.92)}}
+@media (max-width:560px){.cr-hero{grid-template-columns:1fr}.cr-hero__art{max-width:240px;justify-self:center}.cr-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (orientation:landscape) and (max-height:520px){.cr-hero{grid-template-columns:120px 1fr;gap:var(--sp-3)}.cr-hero__title{font-size:var(--fs-lg)}.cr-card{padding:var(--sp-2) var(--sp-3)}.cr-stats b{font-size:var(--fs-lg)}}
