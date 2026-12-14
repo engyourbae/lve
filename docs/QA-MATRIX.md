@@ -112,3 +112,13 @@ Viewports: 360×800 (touch), 800×600, 1440×900. Flow per viewport: title → s
 | Partikel ≤ 120, objek scene stabil (?qa=perf) | `e2e/stage10-r5.spec.ts` | Lulus |
 | Tangkap/lepas pendengar document | `tests/stage10-r5.test.ts` | Lulus |
 | FPS/memori di HP | docs/PERFORMANCE.md | Belum diuji |
+
+## Stage 10 R6 — suara, ensiklopedia, peta, transisi, onboarding
+| Pemeriksaan | Bukti | Status |
+|---|---|---|
+| Kenyaringan efek/musik, pembatas, ducking (Web Audio nyata) | `e2e/stage10-r6-audio.spec.ts` → `docs/AUDIO-MIX-measured.md` | Lulus |
+| Ensiklopedia: saring, urut, terkunci tanpa bocor, 5 ukuran | `e2e/stage10-r6.spec.ts`, `tests/stage10-r6.test.ts` | Lulus |
+| Peta: meteran, Lanjut, CLS < 0,01, posisi stabil | `e2e/stage10-r6.spec.ts` | Lulus |
+| Transisi layar + reduced motion | `e2e/stage10-r6.spec.ts` | Lulus |
+| Onboarding pemain baru ≤ 6 ketukan | `e2e/stage10-r6.spec.ts` | Lulus |
+| Kenyaringan di speaker/earphone HP | — | Belum diuji |

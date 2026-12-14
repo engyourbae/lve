@@ -596,3 +596,21 @@ Selisih visual tanpa MSAA (adegan statis ?qa=plants): dpr 1 → 0,013% piksel >8
 **Belum diuji**: FPS/memori di HP nyata; adegan bergerak vs MSAA secara piksel; Safari/iOS.
 **Keterbatasan**: bergantung pada perilaku Phaser 4.2.1 (ulangi `listener-audit-r5.mjs` saat naik versi); tekstur boot tetap dibuat semua sekaligus; Phaser belum dipangkas.
 **Saran**: buat tekstur varian jarang-pakai secara malas dengan penjaga `ensureTexture`; custom build Phaser; atlas untuk menekan 148 tekstur.
+
+## Stage 10 — R6 (suara, ensiklopedia, peta level, transisi, onboarding)
+
+**Perubahan** (sim, balance, hitbox, progres v1, logo tidak diubah)
+- Suara (`docs/AUDIO-MIX.md`): trim per efek `SFX_TRIM_DB`, bus musik 0,22 → 0,155, campuran lagu bos dinaikkan, pembatas lembut tanh, ducking −6 dB singkat saat fanfare/peringatan (`music.duckFor`, `STINGER_MS`). Diukur dengan Web Audio nyata (OfflineAudioContext).
+- Ensiklopedia: saring (Semua/Tanaman/Zombie/Lingkungan), urut (Bawaan/A–Z/Biaya·HP), petak gembok untuk entri terkunci (tanpa nama/gambar/angka), dialog lebih lebar di landscape (2 kolom), angka dari data yang sama dengan simulasi.
+- Peta: meteran level selesai per bab, lencana ✓ n/14, penanda "Lanjut" (absolut, tanpa menggeser tata letak).
+- Transisi layar `screen-enter` (fade-slide 0,22 dtk, mati saat reduced motion). Onboarding: alur pemain baru 5 ketukan; level 1-1 sengaja tanpa Kenalan Dulu.
+- Pemeriksa kontras R1 kini melewati teks yang tertutup elemen lain (toolbar menempel saat digulir).
+
+**Terverifikasi (hasil perintah, Chromium 158 dari @sparticuz/chromium; tidak ada Chrome sistem)**
+- `tsc -b` bersih; `npm test`: 38 berkas, **446 lulus**; `npm run build` sukses.
+- e2e seluruh suite dijalankan per shard (1–10 dari 10, 2 worker): shard 1 20/20, 2 15/15, 3 12/12, 4 18/18, 5 15/16 lalu kontras diperbaiki dan 9/9 lulus, 6 13/13, 7 20/20, 8 7/7, 9 24/24, 10 6/6. Shard 1–5 dijalankan sebelum perbaikan akhir kontras/status; spesifikasi terkait (R6, R6-audio, stage08-polish, R1-keyboard, R1-contrast) dijalankan ulang sesudahnya dan lulus (30/30 dan 9/9).
+- Suara: RMS-bunyi efek −32,7…−36,4 dBFS (sebelumnya selisih 7,5 dB); semua lagu dalam ≤ 1,5 dB; stres puncak −7,8 dBFS.
+- Screenshot: `docs/qa-screenshots/stage10-r6-*.png` (ensiklopedia 5 ukuran × 2 keadaan, peta, onboarding).
+
+**Belum diuji**: HP nyata (didengarkan lewat speaker/earphone, sentuhan); Safari/iOS; seluruh suite tidak dijalankan sekali jalan sesudah perubahan terakhir (lihat catatan shard).
+**Keterbatasan**: `public/audio/manifest.json` hanya daftar kunci; pemuat berkas audio belum ada (README menyebut penggantian audio lewat manifest — perbaiki di R7). Ducking tidak per dialog. Toast "Siap dimainkan tanpa internet" menutup bagian bawah dialog 4 detik pertama.
