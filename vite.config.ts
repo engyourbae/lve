@@ -26,7 +26,7 @@ export default defineConfig({
     artList(),
     VitePWA({
       registerType: 'prompt',
-      includeAssets: ['favicon.svg', 'icons/favicon-32.png', 'icons/apple-touch-icon.png', 'branding/engyourbae-logo-original.png', 'audio/manifest.json'],
+      includeAssets: ['favicon.svg', 'icons/favicon-32.png', 'icons/apple-touch-icon.png', 'branding/engyourbae-logo-original.png', 'branding/lve-art.webp', 'audio/manifest.json'],
       manifest: {
         id: BASE_PATH,
         name: "LvE — Luti'o vs Everybody",
