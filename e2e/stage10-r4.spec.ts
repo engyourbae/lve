@@ -31,7 +31,7 @@ test('manifest, ikon, metadata: semua jalur /lve/ dan berkas ada di dist/', asyn
   expect(await size('/lve/branding/og-preview.png')).toBe('1200x630');
 });
 
-test('maskable: seluruh tinta logo berada di zona aman (radius 40%)', async ({ page }) => {
+test('maskable: seluruh isi terang gambar (bulan, daun, tulisan) berada di zona aman (radius 40%); latar gelap polos di luarnya', async ({ page }) => {
   await page.goto('/lve/');
   const r = await page.evaluate(async () => {
     const i = new Image(); i.src = '/lve/icons/maskable-512.png'; await i.decode();
@@ -39,7 +39,7 @@ test('maskable: seluruh tinta logo berada di zona aman (radius 40%)', async ({ p
     g.drawImage(i, 0, 0);
     const d = g.getImageData(0, 0, 512, 512).data;
     let max = 0;
-    for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) if (d[(y * 512 + x) * 4]! < 160) max = Math.max(max, Math.hypot(x - 256, y - 256));
+    for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) { const o = (y * 512 + x) * 4; if (0.3 * d[o]! + 0.59 * d[o + 1]! + 0.11 * d[o + 2]! > 110) max = Math.max(max, Math.hypot(x - 256, y - 256)); }
     return max / 512;
   });
   expect(r).toBeGreaterThan(0.3);
