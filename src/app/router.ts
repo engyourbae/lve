@@ -33,6 +33,8 @@ export class App implements AppCtx {
     this.shell.root.classList.toggle('app--play', name === 'play');
     const inst = this.factories[name](this, arg);
     this.current = inst; this.current_name = name;
+    // R6: masuk layar dengan fade-slide singkat (kelas hanya untuk layar non-main; mati total saat reduced motion lewat aturan global ui.css)
+    if (name !== 'play') inst.el.classList.add('screen-enter');
     this.shell.screenHost.append(inst.el);
     inst.focus?.();
   }
